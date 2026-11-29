@@ -113,9 +113,18 @@ class MainActivity : ComponentActivity() {
             var showAppearance by rememberSaveable { mutableStateOf(false) }
             var showTrips by rememberSaveable { mutableStateOf(false) }
             var showOffline by rememberSaveable { mutableStateOf(false) }
+            // Από την κάρτα διαδρομής («Δεδομένα διαδρομών»).
+            androidx.compose.runtime.LaunchedEffect(app.motonav.routing.RoutingData.openOfflineScreen) {
+                if (app.motonav.routing.RoutingData.openOfflineScreen) {
+                    showOffline = true
+                    app.motonav.routing.RoutingData.openOfflineScreen = false
+                }
+            }
             var showMarker by rememberSaveable { mutableStateOf(false) }
             var showGroup by rememberSaveable { mutableStateOf(false) }
             var showBookmarks by rememberSaveable { mutableStateOf(false) }
+            var showPlanner by rememberSaveable { mutableStateOf(false) }
+            var plannerEdit by rememberSaveable { mutableStateOf<String?>(null) }
             var settingsPage by rememberSaveable { mutableStateOf("main") }
             if (openGroup) { showGroup = true; openGroup = false }
             val marker by repo.marker.collectAsStateWithLifecycle(initialValue = app.motonav.ui.MarkerPrefs())
@@ -127,7 +136,7 @@ class MainActivity : ComponentActivity() {
                         .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED),
             )
             // Κρύβουμε τη γραμμή του κινητού στον χάρτη (φαίνεται για λίγο αν σύρεις από πάνω).
-            val overlay = showSettings || showAppearance || showTrips || showOffline || showMarker || showGroup || showBookmarks
+            val overlay = showSettings || showAppearance || showTrips || showOffline || showMarker || showGroup || showBookmarks || showPlanner
             app.motonav.nav.KeyBus.overlay = overlay
             androidx.compose.runtime.LaunchedEffect(display.keyMap) { app.motonav.nav.KeyBus.load(display.keyMap) }
             // Και σε κάθε περιστροφή: το Android ξαναδείχνει τη γραμμή του και έπεφτε πάνω στη δική μας.
@@ -167,6 +176,7 @@ class MainActivity : ComponentActivity() {
                             onOpenMarker = { showMarker = true },
                             onOpenGroup = { showGroup = true },
                             onOpenBookmarks = { showBookmarks = true },
+                            onOpenPlanner = { plannerEdit = null; showPlanner = true },
                             page = settingsPage,
                             onPage = { settingsPage = it },
                             onBack = { showSettings = false },
@@ -204,7 +214,23 @@ class MainActivity : ComponentActivity() {
                                 showBookmarks = false
                                 showSettings = false
                             },
+                            onEditRoute = { r -> plannerEdit = r.id; showPlanner = true; showBookmarks = false },
                         )
+                    }
+                    if (showPlanner && !inPip) {
+                        androidx.compose.runtime.key(plannerEdit) {
+                            app.motonav.ui.PlannerScreen(
+                                tomtomKey = display.tomtomKey,
+                                editId = plannerEdit,
+                                onStart = { pts, name ->
+                                    app.motonav.car.CarBridge.phoneSession?.followTrack(pts, name)
+                                    showPlanner = false
+                                    showSettings = false
+                                },
+                                onOpenOffline = { showOffline = true },
+                                onBack = { showPlanner = false },
+                            )
+                        }
                     }
                     if (showOffline && !inPip) {
                         app.motonav.ui.OfflineMapsScreen(onBack = { showOffline = false })
@@ -229,12 +255,13 @@ class MainActivity : ComponentActivity() {
                     // «Τι νέο υπάρχει» μία φορά μετά από ενημέρωση.
                     if (!inPip) app.motonav.ui.WhatsNewOverlay()
                 }
-                BackHandler(enabled = showSettings && !showAppearance && !showTrips && !showOffline && !showMarker && !showGroup && !showBookmarks) {
+                BackHandler(enabled = showSettings && !showAppearance && !showTrips && !showOffline && !showMarker && !showGroup && !showBookmarks && !showPlanner) {
                     if (settingsPage != "main") settingsPage = "main" else showSettings = false
                 }
                 BackHandler(enabled = showMarker) { showMarker = false }
                 BackHandler(enabled = showGroup) { showGroup = false }
                 BackHandler(enabled = showBookmarks) { showBookmarks = false }
+                BackHandler(enabled = showPlanner && !showOffline) { showPlanner = false }
                 BackHandler(enabled = showOffline) { showOffline = false }
                 BackHandler(enabled = showTrips) { showTrips = false }
                 BackHandler(enabled = showAppearance) { showAppearance = false }

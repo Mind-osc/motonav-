@@ -334,6 +334,8 @@ object RouteLayers {
     fun setAlternatives(style: Style, alts: List<app.motonav.routing.Alternative>, mainS: Double?) {
         val lines = style.getSource(SRC_ALT) as? GeoJsonSource ?: return
         val labels = style.getSource(SRC_ALT_LABEL) as? GeoJsonSource ?: return
+        // Τα «+1′» πάνω από κάμερες και σημεία (που μπαίνουν στον χάρτη μετά): ξανά στην κορυφή, κάτω από το βελάκι.
+        style.getLayer(L_ALT_LABEL)?.let { l -> if (alts.isNotEmpty()) { style.removeLayer(l); addBelowPuck(style, l) } }
         lines.setGeoJson(FeatureCollection.fromFeatures(alts.mapIndexed { i, a ->
             Feature.fromGeometry(LineString.fromLngLats(a.route.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
                 addNumberProperty("idx", i)

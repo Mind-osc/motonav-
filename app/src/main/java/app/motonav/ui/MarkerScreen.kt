@@ -112,19 +112,22 @@ fun MarkerScreen(prefs: MarkerPrefs, onChange: (MarkerPrefs) -> Unit, onBack: ()
     }
 
     Box(Modifier.fillMaxSize().background(c.base.bg)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(Space.lg)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Space.md),
-        ) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Τίτλος και «Πίσω» μένουν πάντα πάνω· κυλάει μόνο το περιεχόμενο.
+            Box(Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RideIconButton(Icons.AutoMirrored.Filled.ArrowBack, tr("Πίσω"), onBack, size = Touch.min)
                 Spacer(Modifier.width(Space.md))
                 Text(tr("Βελάκι και γραμμή"), style = MotoType.title, color = c.base.text)
             }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
 
             Preview(prefs, customVersion)
 
@@ -180,6 +183,7 @@ fun MarkerScreen(prefs: MarkerPrefs, onChange: (MarkerPrefs) -> Unit, onBack: ()
             }
 
             TextChoice(tr("Επαναφορά στα αρχικά"), selected = false, onClick = { onChange(MarkerPrefs()) }, modifier = Modifier.fillMaxWidth())
+        }
         }
     }
 }

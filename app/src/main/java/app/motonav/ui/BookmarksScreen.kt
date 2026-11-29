@@ -72,7 +72,7 @@ val BOOKMARK_COLORS = listOf(
  * εισαγωγή από GPX/KML, κοινοποίηση λίστας ως GPX, πάτημα σε μέρος = διαδρομή εκεί.
  */
 @Composable
-fun BookmarksScreen(onGo: (Place) -> Unit, onBack: () -> Unit, onFollowRoute: (app.motonav.trips.SavedRoute) -> Unit = {}) {
+fun BookmarksScreen(onGo: (Place) -> Unit, onBack: () -> Unit, onFollowRoute: (app.motonav.trips.SavedRoute) -> Unit = {}, onEditRoute: (app.motonav.trips.SavedRoute) -> Unit = {}) {
     val c = LocalAppColors.current
     val context = LocalContext.current
     val repo = remember { SettingsRepo(context.applicationContext) }
@@ -168,6 +168,8 @@ fun BookmarksScreen(onGo: (Place) -> Unit, onBack: () -> Unit, onFollowRoute: (a
                                             Text(String.format(java.util.Locale("el", "GR"), tr("%.1f km · πάτα για «Ακολούθησε»"), r.lengthM / 1000), style = MotoType.label, color = c.base.textMuted)
                                         }
                                     }
+                                    // Από τον editor: ξανανοίγει εκεί για αλλαγές.
+                                    if (app.motonav.trips.SavedRoutes.hasPlan(context, r.id)) TextChoice("🗺", selected = false, onClick = { onEditRoute(r) })
                                     TextChoice("✎", selected = renameTo != null, onClick = { renameTo = if (renameTo == null) r.name else null })
                                     TextChoice("✕", selected = false, onClick = { app.motonav.trips.SavedRoutes.delete(context, r.id) })
                                 }

@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "moto-nav"
 include(":app")
+include(":brouter")

@@ -59,25 +59,32 @@ fun OfflineMapsScreen(onBack: () -> Unit) {
     fun n(v: Long) = String.format(Locale("el", "GR"), "%,d", v)
 
     Box(Modifier.fillMaxSize().background(c.base.bg)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(Space.lg)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Space.md),
-        ) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Τίτλος και «Πίσω» μένουν πάντα πάνω· κυλάει μόνο το περιεχόμενο.
+            Box(Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RideIconButton(Icons.AutoMirrored.Filled.ArrowBack, tr("Πίσω"), onBack, size = Touch.min)
                 Spacer(Modifier.width(Space.md))
                 Text(tr("Χάρτες χωρίς internet"), style = MotoType.title, color = c.base.text)
             }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
             Text(
-                tr("Κατέβασέ τους με Wi‑Fi. Μετά ο χάρτης φαίνεται και χωρίς σήμα. Η διαδρομή δουλεύει ήδη offline (BRouter). ") +
+                tr("Κατέβασέ τα με Wi‑Fi: τα δεδομένα διαδρομών και τους χάρτες. Μετά βγαίνουν διαδρομές και φαίνεται ο χάρτης και χωρίς σήμα. ") +
                     tr("Η αναζήτηση, η κίνηση, ο καιρός, η σκίαση βουνών και οι ισοϋψείς θέλουν internet."),
                 style = MotoType.label,
                 color = c.base.textMuted,
             )
+
+            RoutingDataSection()
+
+            Text(tr("Χάρτες"), style = MotoType.title, color = c.base.text)
 
             TextChoice(
                 trf("Όλη η Ελλάδα · κύριοι δρόμοι και πόλεις ({0} κομμάτια)", n(greeceTiles)),
@@ -117,7 +124,7 @@ fun OfflineMapsScreen(onBack: () -> Unit) {
             )
             if (showCountries) {
                 Text(
-                    tr("Κύριοι δρόμοι και πόλεις, όπως η Ελλάδα. Για διαδρομές εκεί, κατέβασε και στο BRouter τα αντίστοιχα τετράγωνα."),
+                    tr("Κύριοι δρόμοι και πόλεις, όπως η Ελλάδα, μαζί με τα δεδομένα διαδρομών της χώρας: διαδρομές και χωρίς internet."),
                     style = MotoType.label,
                     color = c.base.textMuted,
                 )
@@ -128,7 +135,12 @@ fun OfflineMapsScreen(onBack: () -> Unit) {
                     TextChoice(
                         if (have) "${country.name} ✓" else trf("{0} ({1} κομμάτια)", country.name, n(tiles)),
                         selected = false,
-                        onClick = { if (!OfflineMaps.busy && !have) OfflineMaps.download(context, country.name, b, OfflineMaps.GREECE_MAX_ZOOM) },
+                        onClick = {
+                            if (!OfflineMaps.busy && !have) OfflineMaps.download(context, country.name, b, OfflineMaps.GREECE_MAX_ZOOM)
+                            // και τα δεδομένα διαδρομών της (μέσα στο Streetwolf, χωρίς την εφαρμογή BRouter)
+                            val missing = app.motonav.routing.RoutingData.tilesForBounds(b).filterNot { app.motonav.routing.RoutingData.has(context, it) }
+                            if (missing.isNotEmpty()) app.motonav.routing.RoutingData.download(context, missing)
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -179,5 +191,52 @@ fun OfflineMapsScreen(onBack: () -> Unit) {
                 }
             }
         }
+        }
     }
+}
+
+/**
+ * Δεδομένα διαδρομών χωρίς internet: τα κατεβάζει το ίδιο το Streetwolf (δεν χρειάζεται η εφαρμογή BRouter).
+ * Χωρίς αυτά οι διαδρομές βγαίνουν από τον server του BRouter, με internet.
+ */
+@Composable
+private fun RoutingDataSection() {
+    val c = LocalAppColors.current
+    val context = LocalContext.current
+    val rd = app.motonav.routing.RoutingData
+    @Suppress("UNUSED_VARIABLE") val v = rd.version
+    val tiles = rd.GREECE
+    val have = tiles.count { rd.has(context, it) }
+    val remoteMb by androidx.compose.runtime.produceState(0L) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { tiles.sumOf { rd.remoteSize(it) } } / 1_048_576
+    }
+    var confirmDelete by remember { mutableStateOf(false) }
+    Text(tr("Διαδρομές χωρίς internet"), style = MotoType.title, color = c.base.text)
+    Text(
+        when {
+            have == tiles.size -> trf("Ελλάδα: έτοιμα · {0} MB · {1}", rd.sizeBytes(context) / 1_048_576,
+                rd.updatedAt(context)?.let { java.text.SimpleDateFormat("d/M/yyyy", Locale.US).format(java.util.Date(it)) } ?: "")
+            have > 0 -> trf("Ελλάδα: {0} από {1} κομμάτια", have, tiles.size)
+            else -> tr("Δεν έχουν κατέβει ακόμα. Μέχρι τότε οι διαδρομές βγαίνουν με internet (ή από την εφαρμογή BRouter, αν την έχεις).")
+        },
+        style = MotoType.label, color = c.base.textMuted,
+    )
+    val busyText = rd.progress
+    TextChoice(
+        when {
+            busyText != null -> busyText
+            have < tiles.size -> if (remoteMb > 0) trf("Κατέβασε δεδομένα διαδρομών Ελλάδας (~{0} MB)", remoteMb) else tr("Κατέβασε δεδομένα διαδρομών Ελλάδας")
+            else -> tr("Ενημέρωση δεδομένων διαδρομών")
+        },
+        selected = have < tiles.size && busyText == null,
+        onClick = { if (!rd.busy) rd.download(context, tiles) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (have > 0 && busyText == null) TextChoice(
+        if (confirmDelete) tr("Σίγουρα; Πάτα ξανά") else tr("Σβήσε δεδομένα διαδρομών"),
+        selected = false,
+        onClick = { if (confirmDelete) { rd.delete(context, tiles); confirmDelete = false } else confirmDelete = true },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    rd.error?.let { Text(it, style = MotoType.label, color = c.base.danger) }
 }

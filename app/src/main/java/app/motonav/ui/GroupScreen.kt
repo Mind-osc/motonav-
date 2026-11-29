@@ -83,19 +83,22 @@ fun GroupScreen(onScan: () -> Unit, onBack: () -> Unit) {
     )
 
     Box(Modifier.fillMaxSize().background(c.base.bg)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(Space.lg)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Space.md),
-        ) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Τίτλος και «Πίσω» μένουν πάντα πάνω· κυλάει μόνο το περιεχόμενο.
+            Box(Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RideIconButton(Icons.AutoMirrored.Filled.ArrowBack, tr("Πίσω"), onBack, size = Touch.min)
                 Spacer(Modifier.width(Space.md))
                 Text(tr("Παρέα"), style = MotoType.title, color = c.base.text)
             }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
             if (!GroupLink.available) {
                 Text(
                     tr("Η παρέα δεν είναι ενεργή σε αυτό το build: λείπει η σύνδεση με το Firebase (google-services.json)."),
@@ -248,6 +251,7 @@ fun GroupScreen(onScan: () -> Unit, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(tr("Βγαίνεις από την παρέα και η εφαρμογή δεν συνδέεται πια για την Παρέα."), style = MotoType.label, color = c.base.textMuted)
+        }
         }
     }
 }

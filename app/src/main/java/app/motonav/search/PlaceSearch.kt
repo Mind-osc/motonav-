@@ -5,6 +5,7 @@ import app.motonav.geo.LatLon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,6 +56,8 @@ enum class Category(val label: String, val filter: String, val fallbackName: Str
  * Η offline αναζήτηση έρχεται μαζί με τον offline χάρτη.
  */
 class PlaceSearch(private val tomtomKey: String = "") {
+    /** Το τελευταίο λάθος δικτύου (για διάγνωση όταν βγαίνουν αποτελέσματα «χωρίς internet»). */
+    @Volatile var lastError: String? = null
 
     /**
      * Photon σε κάθε γράμμα· με «Αναζήτηση»/φωνή (thorough) και Nominatim. Μαζί (το Nominatim ξέρει καλύτερα δήμους και ελληνικά ονόματα),
@@ -83,7 +86,12 @@ class PlaceSearch(private val tomtomKey: String = "") {
         val streetOnly = async(Dispatchers.IO) {
             if (split == null) return@async Result.success(emptyList<Place>())
             runCatching {
-                (listOf(split.first) + PlaceParsers.accentVariants(split.first)).flatMap { PlaceParsers.photon(get(photonUrl(it))) }
+                // όλες οι εκδοχές μαζί (όχι η μία μετά την άλλη: ήταν αργό)
+                coroutineScope {
+                    (listOf(split.first) + PlaceParsers.accentVariants(split.first))
+                        .map { v -> async { runCatching { PlaceParsers.photon(get(photonUrl(v))) }.getOrDefault(emptyList()) } }
+                        .flatMap { it.await() }
+                }
             }
         }
         val nominatim = async(Dispatchers.IO) {
@@ -118,17 +126,26 @@ class PlaceSearch(private val tomtomKey: String = "") {
                 PlaceParsers.tomtom(get(url))
             }
         }
-        val a = photon.await()
-        val av = accented.map { it.await() }
-        val b = nominatim.await()
-        val c = streetOnly.await()
-        val t = tomtom.await()
+        // Όριο χρόνου: όποια πηγή αργεί (συνήθως το Photon) δεν κρατάει όλη την αναζήτηση.
+        val deadline = System.currentTimeMillis() + (if (thorough) 10_000L else 4_500L)
+        suspend fun <T> kotlinx.coroutines.Deferred<Result<T>>.within(): Result<T> {
+            val left = (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
+            return kotlinx.coroutines.withTimeoutOrNull(left) { await() } ?: run { cancel(); Result.failure(IOException("timeout")) }
+        }
+        val t = tomtom.within()
+        val a = photon.within()
+        val av = accented.map { it.within() }
+        val b = nominatim.within()
+        val c = streetOnly.within()
+        // Ακυρώθηκε (έγραψες άλλο γράμμα): όχι «χωρίς internet» από τα αποτυχημένα (ακυρωμένα) αιτήματα.
+        ensureActive()
+        lastError = (t.exceptionOrNull() ?: a.exceptionOrNull())?.let { it.javaClass.simpleName + ": " + (it.message ?: "") }
         if (a.isFailure && b.isFailure && c.isFailure && t.isFailure && av.all { it.isFailure }) {
             // Χωρίς internet: πόλεις, χωριά και κορυφές από τη λίστα μέσα στην εφαρμογή.
             val crossings = crossing.await() + runCatching { app.motonav.data.ImportedPois.search(q, near) }.getOrDefault(emptyList())
             if (crossings.isNotEmpty()) return@coroutineScope crossings
             val offline = withContext(Dispatchers.IO) { OfflineGazetteer.search(split?.first ?: q, near) }
-            if (offline.isNotEmpty()) return@coroutineScope offline
+            if (offline.isNotEmpty()) return@coroutineScope PlaceParsers.markMissingNumber(offline, split?.second)
             throw (a.exceptionOrNull() ?: IOException("search"))
         }
         val ranked = PlaceParsers.rank(
@@ -138,8 +155,38 @@ class PlaceSearch(private val tomtomKey: String = "") {
             near,
         )
         val mine = runCatching { app.motonav.data.ImportedPois.search(q, near) }.getOrDefault(emptyList())
-        val result = crossing.await() + mine + PlaceParsers.markMissingNumber(ranked, split?.second)
-        result.ifEmpty { withContext(Dispatchers.IO) { OfflineGazetteer.search(split?.first ?: q, near) } }
+        var online = ranked
+        // Online τίποτα (π.χ. «μωραιτινη 35», ενώ η οδός γράφεται «Μωραΐτίνη»): ξαναρωτάμε με το όνομα όπως
+        // είναι γραμμένο στα δεδομένα της εφαρμογής, για να βγει και ο αριθμός.
+        val offline = if (online.isEmpty()) withContext(Dispatchers.IO) { OfflineGazetteer.search(split?.first ?: q, near) } else emptyList()
+        if (online.isEmpty() && offline.isNotEmpty()) {
+            val names = offline.map { it.name }.distinct().take(2)
+            val retry = names.map { n ->
+                val qq = if (split != null) "$n ${split.second}" else n
+                async(Dispatchers.IO) {
+                    runCatching {
+                        val tt = if (tomtomKey.isBlank()) emptyList() else PlaceParsers.tomtom(get(buildString {
+                            append("https://api.tomtom.com/search/2/search/")
+                            append(enc(qq).replace("+", "%20"))
+                            append(".json?limit=10&countrySet=GR&language=el-GR&typeahead=false&key=")
+                            append(enc(tomtomKey))
+                            if (near != null) append(String.format(Locale.US, "&lat=%.5f&lon=%.5f", near.lat, near.lon))
+                        }))
+                        tt to runCatching { PlaceParsers.photon(get(photonUrl(qq))) }.getOrDefault(emptyList())
+                    }.getOrNull()
+                }
+            }.mapNotNull { it.within2(deadline + 3_000L) }
+            online = PlaceParsers.rank(q, retry.flatMap { it.second }, retry.flatMap { it.first }, near)
+                .filter { p -> offline.any { o -> PlaceParsers.normalize(p.name).startsWith(PlaceParsers.normalize(o.name).take(5)) } }
+        }
+        // Μαγαζιά/σημεία (π.χ. φαρμακεία από εισαγωγή) πρώτα μόνο αν δεν ψάχνεις δρόμο/πόλη που βρέθηκε.
+        val addressHit = online.any { it.kind in PlaceParsers.streetOrPlaceKinds && PlaceParsers.textScore(split?.first ?: q, it.name.replace(Regex("\\s*\\d+\\p{L}?$"), "")) <= 1 }
+        val marked = PlaceParsers.markMissingNumber(online, split?.second)
+        val result = crossing.await() + (if (addressHit || split != null) marked + mine else mine + marked)
+        // Με internet: τα αποτελέσματα από τη λίστα της εφαρμογής χωρίς τη σημείωση «χωρίς internet».
+        result.ifEmpty {
+            PlaceParsers.markMissingNumber(offline.map { it.copy(detail = it.detail.removeSuffix(tr(" · χωρίς internet"))) }, split?.second)
+        }
     }
 
     /**
@@ -190,9 +237,16 @@ class PlaceSearch(private val tomtomKey: String = "") {
                 listOf(pl.name, pl.detail.substringBefore(",")).filter { it.isNotBlank() }.distinct().joinToString(", ")
             }
         }.getOrNull()
+            // Χωρίς internet (ή το Photon δεν βρήκε τίποτα): η πιο κοντινή διασταύρωση από τα δεδομένα της εφαρμογής.
+            ?: runCatching { OfflineCross.nearest(p) }.getOrNull()
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    private suspend fun <T> kotlinx.coroutines.Deferred<T?>.within2(deadline: Long): T? {
+        val left = (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
+        return kotlinx.coroutines.withTimeoutOrNull(left) { await() } ?: run { cancel(); null }
+    }
 
     private fun get(url: String): String = request(url, null)
 
@@ -383,6 +437,9 @@ object PlaceParsers {
         }
     }
 
+    /** Δρόμοι και οικισμοί (όχι μαγαζιά/σημεία). */
+    val streetOrPlaceKinds: Set<String> get() = streetKinds + placeKinds
+
     /** Πεζά, χωρίς τόνους, ς → σ. */
     fun normalize(s: String): String {
         val d = java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
@@ -462,7 +519,9 @@ object PlaceParsers {
         // Όχι όταν ψάχνεις πόλη/χωριό (πρώτο αποτέλεσμα οικισμός με ίδιο όνομα).
         val top = out.firstOrNull()
         val streetKinds = setOf("house", "residential", "street", "road", "primary", "secondary", "tertiary", "unclassified", "living_street", "service", "trunk", "motorway", "pedestrian", "footway", "track", "path")
-        if (near != null && number == null && !(top != null && top.kind in placeKinds && textScore(nameQuery, top.name) == 0)) {
+        // Όχι όταν ψάχνεις διεύθυνση: αν βρέθηκε δρόμος με αυτό το όνομα, δεν πετάγονται μπροστά φαρμακεία κ.λπ. «κοντά σου».
+        val streetHit = out.any { it.kind in streetKinds && textScore(nameQuery, it.name) <= 1 }
+        if (near != null && number == null && !streetHit && !(top != null && top.kind in placeKinds && textScore(nameQuery, top.name) == 0)) {
             val close = out.filter { it.kind !in placeKinds && it.kind !in streetKinds && Geo.distance(near, it.latLon) <= 5000 && looseMatch(nameQuery, it.name) }
                 .sortedBy { Geo.distance(near, it.latLon) }
             if (close.isNotEmpty()) return (close + out.filter { it !in close }).take(20)

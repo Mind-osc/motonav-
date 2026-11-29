@@ -93,4 +93,37 @@ object OfflineCross {
             .take(limit)
             .map { h -> Place("${h.a} & ${h.b}", tr("Διασταύρωση"), h.p.lat, h.p.lon, "crossing") }
     }
+
+    /**
+     * Χωρίς internet: όνομα για ένα σημείο του χάρτη από την πιο κοντινή διασταύρωση
+     * («Σκουφά & Κανάρη», ή «κοντά σε …» αν είναι πιο μακριά από 60 m). null αν δεν υπάρχει ως 300 m.
+     */
+    fun nearest(p: LatLon, maxM: Double = 300.0): String? {
+        val ctx = appContext ?: return null
+        val dLat = maxM / 111_000.0
+        val dLon = dLat / Math.cos(Math.toRadians(p.lat)).coerceAtLeast(0.2)
+        var best: String? = null
+        var bestD = maxM
+        runCatching {
+            ctx.assets.open("places/gr-cross.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                for (line in lines) {
+                    val t1 = line.indexOf('\t'); if (t1 < 0) continue
+                    val t2 = line.indexOf('\t', t1 + 1); if (t2 < 0) continue
+                    val t3 = line.indexOf('\t', t2 + 1); if (t3 < 0) continue
+                    val lat = line.substring(t2 + 1, t3).toDoubleOrNull() ?: continue
+                    if (Math.abs(lat - p.lat) > dLat) continue
+                    val t4 = line.indexOf('\t', t3 + 1)
+                    val lon = line.substring(t3 + 1, if (t4 < 0) line.length else t4).toDoubleOrNull() ?: continue
+                    if (Math.abs(lon - p.lon) > dLon) continue
+                    val d = Geo.distance(p, LatLon(lat, lon))
+                    if (d < bestD) {
+                        bestD = d
+                        best = "${line.substring(0, t1)} & ${line.substring(t1 + 1, t2)}"
+                    }
+                }
+            }
+        }
+        val b = best ?: return null
+        return if (bestD <= 60.0) b else app.motonav.i18n.trf("κοντά σε {0}", b)
+    }
 }

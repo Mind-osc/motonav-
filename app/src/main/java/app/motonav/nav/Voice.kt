@@ -76,13 +76,17 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
     private var holdUntil = 0L
 
     /** Λέει τη φράση και δεν την αφήνει να κοπεί για holdMs· ό,τι έρθει στο μεταξύ περιμένει τη σειρά του. */
+    internal fun speakable(t: String): String = t.replace(Regex("([Σσ]τρίψε) (?!,)"), "$1, ")
+
     fun sayProtected(text: String, holdMs: Long = 5_000) {
         say(text, interrupt = true)
         holdUntil = android.os.SystemClock.elapsedRealtime() + holdMs
     }
 
-    fun say(text: String, interrupt: Boolean = true) {
+    fun say(raw: String, interrupt: Boolean = true) {
         if (muted) return
+        // Οι φωνές «τρώνε» το ε στο «στρίψε δεξιά» («στριψ δεξιά»). Ένα κόμμα (μόνο στη φωνή, όχι στην οθόνη) το κρατάει.
+        val text = speakable(raw)
         val cut = interrupt && android.os.SystemClock.elapsedRealtime() >= holdUntil
         val s = ElevenStore.load(appContext)
         // Αν το ElevenLabs απέτυχε πρόσφατα, όλα με τη φωνή του κινητού για 10′ — όχι μισά-μισά

@@ -278,18 +278,18 @@ fun QuickActionsPanel(
                     SectionTitle(tr("Γρήγοροι διακόπτες"))
                     Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface) {
                         Column {
-                            SwitchRow(tr("Φωνή πλοήγησης"), null, !muted) { onMute() }
-                            SwitchRow(tr("Φωνή για κάμερες"), null, display.cameraVoice) { onDisplayChange(display.copy(cameraVoice = it)) }
-                            SwitchRow(tr("Βορράς πάνω"), tr("Αλλιώς η κατεύθυνσή σου πάνω"), CameraPrefs.northUp) { if (it != CameraPrefs.northUp) onToggleNorth() }
-                            SwitchRow(tr("Λιγότερη κλίση χάρτη"), tr("Στην πλοήγηση: 40° αντί για 56°"), display.navTilt < 50) { onDisplayChange(display.copy(navTilt = if (it) 40 else 56)) }
-                            SwitchRow(tr("Χρώμα κλίσης στη γραμμή"), tr("Κίτρινο 4–7 %, πορτοκαλί 7–10 %, κόκκινο > 10 %"), display.slopeColors) {
+                            SwitchRow(tr("Φωνή πλοήγησης"), null, !muted, compact = true) { onMute() }
+                            SwitchRow(tr("Φωνή για κάμερες"), null, display.cameraVoice, compact = true) { onDisplayChange(display.copy(cameraVoice = it)) }
+                            SwitchRow(tr("Βορράς πάνω"), tr("Αλλιώς η κατεύθυνσή σου πάνω"), CameraPrefs.northUp, compact = true) { if (it != CameraPrefs.northUp) onToggleNorth() }
+                            SwitchRow(tr("Λιγότερη κλίση χάρτη"), tr("Στην πλοήγηση: 40° αντί για 56°"), display.navTilt < 50, compact = true) { onDisplayChange(display.copy(navTilt = if (it) 40 else 56)) }
+                            SwitchRow(tr("Χρώμα κλίσης στη γραμμή"), tr("Κίτρινο 4–7 %, πορτοκαλί 7–10 %, κόκκινο > 10 %"), display.slopeColors, compact = true) {
                                 onDisplayChange(display.copy(slopeColors = it))
                             }
-                            SwitchRow(tr("Φωτισμός όταν περνάς το όριο"), null, display.overspeedGlow) { onDisplayChange(display.copy(overspeedGlow = it)) }
-                            SwitchRow(tr("Μέρη για μηχανόβιους"), null, display.showSpots) { onDisplayChange(display.copy(showSpots = it)) }
-                            SwitchRow(tr("Ανάγλυφο βουνών"), null, display.showRelief) { onDisplayChange(display.copy(showRelief = it)) }
-                            SwitchRow(tr("Εξοικονόμηση ενέργειας"), null, display.powerSave) { onDisplayChange(display.copy(powerSave = it)) }
-                            SwitchRow(tr("Αυτοκίνητο"), tr("Διαδρομές για αυτοκίνητο"), display.car) { onDisplayChange(display.copy(car = it)) }
+                            SwitchRow(tr("Φωτισμός όταν περνάς το όριο"), null, display.overspeedGlow, compact = true) { onDisplayChange(display.copy(overspeedGlow = it)) }
+                            SwitchRow(tr("Μέρη για μηχανόβιους"), null, display.showSpots, compact = true) { onDisplayChange(display.copy(showSpots = it)) }
+                            SwitchRow(tr("Ανάγλυφο βουνών"), null, display.showRelief, compact = true) { onDisplayChange(display.copy(showRelief = it)) }
+                            SwitchRow(tr("Εξοικονόμηση ενέργειας"), null, display.powerSave, compact = true) { onDisplayChange(display.copy(powerSave = it)) }
+                            SwitchRow(tr("Αυτοκίνητο"), tr("Διαδρομές για αυτοκίνητο"), display.car, compact = true) { onDisplayChange(display.copy(car = it)) }
                         }
                     }
                     SectionTitle(tr("Επόμενα στη διαδρομή"))

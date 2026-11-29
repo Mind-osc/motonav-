@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
@@ -330,7 +331,8 @@ fun SearchScreen(
                             PlaceRow(place, near, modifier = Modifier.animateItem(), icon = ImageVector.vectorResource(R.drawable.ic_history)) { onPick(place) }
                         }
                         items(results.filter { r -> past.none { Geo.distance(it.latLon, r.latLon) < 60 } }, key = { "${it.name}|${it.lat}|${it.lon}" }) { place ->
-                            PlaceRow(place, near, modifier = Modifier.animateItem()) { choose(place) }
+                            // Πάτημα: κατευθείαν διαδρομή. Κράτημα: η κάρτα (Σπίτι/Δουλειά/★/Διόρθωση).
+                            PlaceRow(place, near, modifier = Modifier.animateItem(), onLongClick = { choose(place) }) { onPick(place) }
                         }
                     }
                 }
@@ -574,13 +576,14 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun PlaceRow(place: Place, near: LatLon?, onRemove: (() -> Unit)? = null, modifier: Modifier = Modifier, icon: ImageVector? = null, number: Int? = null, onClick: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun PlaceRow(place: Place, near: LatLon?, onRemove: (() -> Unit)? = null, modifier: Modifier = Modifier, icon: ImageVector? = null, number: Int? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = LocalAppColors.current
     Row(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.md))
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .heightIn(min = 54.dp)
             .padding(horizontal = Space.xs, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,

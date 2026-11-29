@@ -853,8 +853,8 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Εν κινήσει χωρίς internet: συνεχίζουμε offline με το BRouter.
-                if (navigating) router.route(listOf(from) + via + dest, heading, avoidMotorways, RouteType.FASTEST, avoidTolls) else throw e
+                // Χωρίς internet (ή το TomTom δεν απαντά): η γρήγορη διαδρομή από το BRouter, χωρίς κίνηση.
+                router.route(listOf(from) + via + dest, heading, avoidMotorways, RouteType.FASTEST, avoidTolls)
             }
         }
         return router.route(listOf(from) + via + dest, heading, avoidMotorways, routeType, avoidTolls)

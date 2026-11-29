@@ -107,9 +107,13 @@ object Terrain {
      */
     private fun smoothRoads(style: Style) {
         style.layers.forEach { l ->
-            if (l is LineLayer && l.sourceLayer == "transportation") {
+            // Όχι σε γέφυρες, τούνελ και γραμμές τρένου: εκεί οι στρογγυλές άκρες βγαίνουν σαν «μπαλώματα».
+            val skip = listOf("bridge", "tunnel", "rail", "transit").any { it in l.id }
+            if (l is LineLayer && l.sourceLayer == "transportation" && !skip) {
+                // Περίγραμμα (casing) με ίσιο τέλος: αλλιώς η άκρη μιας ράμπας φαίνεται σαν στρογγυλό «κομμάτι»
+                // με σκούρο περίγραμμα πάνω στον δρόμο που ενώνεται. Το εσωτερικό μένει στρογγυλό και σβήνει μέσα του.
                 l.setProperties(
-                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineCap(if ("casing" in l.id) Property.LINE_CAP_BUTT else Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 )
             }

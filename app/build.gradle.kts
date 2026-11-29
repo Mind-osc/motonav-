@@ -91,6 +91,8 @@ android {
 }
 
 dependencies {
+    // Η μηχανή διαδρομών BRouter (MIT) μέσα στην εφαρμογή: δεν χρειάζεται η εφαρμογή BRouter.
+    implementation(project(":brouter"))
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
 

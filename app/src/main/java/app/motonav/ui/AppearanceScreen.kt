@@ -70,14 +70,9 @@ fun AppearanceScreen(
             .fillMaxSize()
             .background(c.base.bg)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(Space.lg),
-            verticalArrangement = Arrangement.spacedBy(Space.xl),
-        ) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Τίτλος και «Πίσω» μένουν πάντα πάνω· κυλάει μόνο το περιεχόμενο.
+            Box(Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RideIconButton(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -88,6 +83,14 @@ fun AppearanceScreen(
                 Spacer(Modifier.width(Space.lg))
                 Text(tr("Εμφάνιση"), style = MotoType.street, color = c.base.text)
             }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.xl),
+            ) {
 
             PreviewCard()
 
@@ -182,6 +185,7 @@ fun AppearanceScreen(
                 color = c.base.textMuted,
             )
             Spacer(Modifier.height(Space.xxl))
+        }
         }
     }
 }

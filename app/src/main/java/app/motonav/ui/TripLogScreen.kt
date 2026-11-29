@@ -245,15 +245,18 @@ private fun TripDetail(
     var confirmDelete by remember { mutableStateOf(false) }
     LaunchedEffect(t.id) { track = withContext(Dispatchers.IO) { repo.track(t.id) } }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(Space.lg),
-        verticalArrangement = Arrangement.spacedBy(Space.md),
-    ) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        // Τίτλος και «Πίσω» μένουν πάντα πάνω· κυλάει μόνο το περιεχόμενο.
+        Box(Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.sm)) {
         Header(dateFmt.format(Date(t.startMs)), onBack)
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
+        ) {
 
         // Σχήμα της διαδρομής
         Surface(
@@ -345,6 +348,7 @@ private fun TripDetail(
             modifier = Modifier.fillMaxWidth(),
         )
         Text(trf("Αρχείο GPX: Android/data/app.motonav/files/trips/{0}.gpx", t.id), style = MotoType.label, color = c.base.textMuted)
+    }
     }
 }
 

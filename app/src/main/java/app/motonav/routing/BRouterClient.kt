@@ -30,9 +30,9 @@ enum class RouteType {
 }
 
 /**
- * Υπολογισμός διαδρομής χωρίς internet μέσω της εφαρμογής BRouter (btools.routingapp).
- * Το BRouter κρατάει τα δεδομένα διαδρομών (.rd5) και τα προφίλ. Εμείς του στέλνουμε σημεία
- * και παίρνουμε πίσω GeoJSON με τη γραμμή και τις οδηγίες στροφών.
+ * Υπολογισμός διαδρομής με το BRouter: τη μηχανή μέσα στην εφαρμογή (δεδομένα .rd5 που κατεβάζει το Streetwolf),
+ * ή την εφαρμογή BRouter αν είναι εγκατεστημένη, ή τον server του BRouter με internet (βλ. RoutingSources).
+ * Στέλνουμε σημεία και παίρνουμε πίσω GeoJSON με τη γραμμή και τις οδηγίες στροφών.
  */
 class BRouterClient(context: Context) {
     private val app = context.applicationContext
@@ -259,23 +259,25 @@ class BRouterClient(context: Context) {
         return withContext(Dispatchers.Default) { BRouterJson.parse(result) }
     }
 
+    /**
+     * Η «υπηρεσία» που παίρνει όλος ο κώδικας: η μηχανή μέσα στην εφαρμογή, η εφαρμογή BRouter ή ο server
+     * (βλ. RoutingSources). Η εφαρμογή BRouter συνδέεται μόνο αν χρειαστεί.
+     */
     private suspend fun <T> withService(block: suspend (IBRouterService) -> T): T {
-        if (!isInstalled()) {
-            throw RoutingException(tr("Δεν βρέθηκε η εφαρμογή BRouter."), RoutingException.Kind.NOT_INSTALLED)
-        }
-        val conn = Connection()
-        val service = try {
-            withTimeout(15_000) { connect(conn) }
-        } catch (e: RoutingException) {
-            throw e
-        } catch (e: Exception) {
-            runCatching { app.unbindService(conn) }
-            throw RoutingException(tr("Το BRouter δεν απάντησε. Άνοιξέ το μία φορά και ξαναδοκίμασε."), RoutingException.Kind.OTHER)
+        var conn: Connection? = null
+        var bound: IBRouterService? = null
+        val sources = RoutingSources(app) {
+            if (bound == null && conn == null && isInstalled()) {
+                val c = Connection()
+                conn = c
+                bound = runCatching { kotlinx.coroutines.runBlocking { withTimeout(15_000) { connect(c) } } }.getOrNull()
+            }
+            bound
         }
         try {
-            return block(service)
+            return block(sources)
         } finally {
-            runCatching { app.unbindService(conn) }
+            conn?.let { runCatching { app.unbindService(it) } }
         }
     }
 

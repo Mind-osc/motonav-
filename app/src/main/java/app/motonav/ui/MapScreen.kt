@@ -940,9 +940,12 @@ fun MapScreen(
             if (selectedFriend != null) { kotlinx.coroutines.delay(10_000); selectedFriend = null }
         }
         // Η κάμερα γέρνει (50°) μόνο στην πλοήγηση: τότε το βελάκι τεντώνεται για να μη φαίνεται πατημένο.
-        LaunchedEffect(style, cameraTilt, markerPrefs, c) {
+        // Το βελάκι στέκεται πάντα «όρθιο» προς την οθόνη (pitch viewport): με όποια κλίση και περιστροφή
+        // με δύο δάχτυλα δεν παραμορφώνεται. (Παλιά τεντωνόταν, και στραβωνόταν όταν ο χάρτης δεν κοίταζε μπροστά.)
+        LaunchedEffect(style, cameraTilt, markerPrefs, c, hasLocation) {
             val s = style ?: return@LaunchedEffect
-            s.addImage(PUCK_IMAGE, PuckArt.bitmap(context, markerPrefs, c.accent.toArgb(), puckStretch(cameraTilt.toDouble())))
+            s.addImage(PUCK_IMAGE, PuckArt.bitmap(context, markerPrefs, c.accent.toArgb(), 1f))
+            puckUpright(s)
         }
         // Ζουμ ανάλογα με την ταχύτητα (κάθε ~3 s, μόνο όταν η κάμερα σε ακολουθεί).
         var lastAutoZoomAt by remember { mutableStateOf(0L) }
@@ -2206,7 +2209,8 @@ private fun DestinationCard(
             if (!collapsed) {
             // Από κάτω: ο προορισμός με λευκά, και κάτω του οι συντεταγμένες (πάτημα = αντιγραφή), κίνηση, στροφές.
             session.destinationName?.let { name ->
-                Text(name, style = MotoType.body, color = c.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // ίδιο μέγεθος με το «11 λεπτά · 5,0 km» από πάνω
+                Text(name, style = MotoType.title.copy(fontSize = 26.sp, lineHeight = 30.sp), color = c.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Text(
@@ -2441,7 +2445,9 @@ private fun DestinationCard(
                 val primary: Pair<String, () -> Unit>? = when {
                     route != null -> tr("Ξεκίνα") to session::start
                     err?.kind == RoutingException.Kind.NOT_INSTALLED -> tr("Εγκατάσταση BRouter") to { openBRouterInStore(context) }
-                    err?.kind == RoutingException.Kind.NO_DATA || err?.kind == RoutingException.Kind.NO_PROFILE ->
+                    err?.kind == RoutingException.Kind.NO_DATA ->
+                        tr("Δεδομένα διαδρομών") to { app.motonav.routing.RoutingData.openOfflineScreen = true }
+                    err?.kind == RoutingException.Kind.NO_PROFILE ->
                         tr("Άνοιγμα BRouter") to { openBRouter(context) }
                     err != null && !session.planning -> tr("Ξανά") to session::plan
                     else -> null
@@ -2480,7 +2486,7 @@ private fun DestinationCard(
 
 /** Τύπος διαδρομής: μικρό κουμπί με εικονίδιο· το επιλεγμένο στο χρώμα του θέματος. */
 @Composable
-private fun RouteTypeButton(icon: Int, description: String, selected: Boolean, onClick: () -> Unit) {
+internal fun RouteTypeButton(icon: Int, description: String, selected: Boolean, onClick: () -> Unit) {
     val c = LocalAppColors.current
     Surface(
         shape = RoundedCornerShape(Radius.md),
@@ -2576,7 +2582,7 @@ private fun TalkButton(size: androidx.compose.ui.unit.Dp, onRecording: (Boolean)
 }
 
 @Composable
-private fun AvoidButton(icon: Int, description: String, avoided: Boolean, onToggle: () -> Unit) {
+internal fun AvoidButton(icon: Int, description: String, avoided: Boolean, onToggle: () -> Unit) {
     val c = LocalAppColors.current
     Surface(
         shape = RoundedCornerShape(Radius.md),
@@ -2656,7 +2662,7 @@ private fun ErrorText(e: RoutingException) {
         RoutingException.Kind.NOT_INSTALLED ->
             tr("Για διαδρομές χωρίς internet χρειάζεται η δωρεάν εφαρμογή BRouter.")
         RoutingException.Kind.NO_DATA ->
-            trf("Λείπουν δεδομένα διαδρομών εδώ. BRouter → Download Manager → τετράγωνα Ελλάδας.\n({0})", e.message)
+            tr("Χωρίς internet και χωρίς δεδομένα διαδρομών για εδώ. Κατέβασέ τα μία φορά με Wi‑Fi: «Δεδομένα διαδρομών».")
         RoutingException.Kind.NO_PROFILE ->
             trf("Το BRouter δεν έχει προφίλ αυτοκινήτου (car-fast, car-eco).\n({0})", e.message)
         RoutingException.Kind.NO_FIX -> e.message ?: ""
@@ -3012,8 +3018,22 @@ private const val PUCK_IMAGE = "moto-puck"
 /** Τέντωμα του βελακιού ώστε με κλίση κάμερας tiltDeg να φαίνεται με τις σωστές αναλογίες. */
 internal fun puckStretch(tiltDeg: Double): Float = (1.0 / kotlin.math.cos(Math.toRadians(tiltDeg.coerceIn(0.0, 70.0)))).toFloat()
 
+/** Τα layers του βελακιού χωρίς προοπτική: ίδιο σχήμα σε κάθε κλίση/περιστροφή του χάρτη. */
+internal fun puckUpright(style: Style) {
+    listOf(
+        org.maplibre.android.location.LocationComponentConstants.FOREGROUND_LAYER,
+        org.maplibre.android.location.LocationComponentConstants.BACKGROUND_LAYER,
+        org.maplibre.android.location.LocationComponentConstants.SHADOW_LAYER,
+        org.maplibre.android.location.LocationComponentConstants.BEARING_LAYER,
+    ).forEach { id ->
+        (style.getLayer(id) as? org.maplibre.android.style.layers.SymbolLayer)?.setProperties(
+            org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment(org.maplibre.android.style.layers.Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+        )
+    }
+}
+
 private fun showMyLocation(context: Context, map: MapLibreMap, style: Style, c: AppColors, marker: MarkerPrefs, tiltDeg: Double = 0.0) {
-    style.addImage(PUCK_IMAGE, PuckArt.bitmap(context, marker, c.accent.toArgb(), puckStretch(tiltDeg)))
+    style.addImage(PUCK_IMAGE, PuckArt.bitmap(context, marker, c.accent.toArgb(), 1f))
     val options = LocationComponentOptions.builder(context)
         // Βελάκι με περίγραμμα (εικόνα στο στυλ του χάρτη), με διακριτική σκιά. Χωρίς κύκλο ακρίβειας.
         .gpsDrawable(R.drawable.puck_arrow)
@@ -3041,6 +3061,7 @@ private fun showMyLocation(context: Context, map: MapLibreMap, style: Style, c: 
     } else {
         lc.applyStyle(options)
     }
+    puckUpright(style)
 }
 
 private fun hasLocationPermission(context: Context): Boolean =

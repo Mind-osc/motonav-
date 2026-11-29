@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -59,6 +62,7 @@ fun SettingsScreen(
     onOpenMarker: () -> Unit = {},
     onOpenGroup: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
+    onOpenPlanner: () -> Unit = {},
     /** Ποια σελίδα: "main", "look", "map", "gauges", "cameras", "about". */
     page: String = "main",
     onPage: (String) -> Unit = {},
@@ -75,14 +79,7 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(c.base.bg)
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(Space.lg),
-            verticalArrangement = Arrangement.spacedBy(Space.lg),
-        ) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             val titles = mapOf(
                 "main" to tr("Ρυθμίσεις"),
                 "look" to tr("Εμφάνιση"),
@@ -94,6 +91,8 @@ fun SettingsScreen(
                 "backup" to tr("Αντίγραφο ασφαλείας"),
                 "keys" to tr("Χειριστήριο τιμονιού"),
             )
+            // Τίτλος και «Πίσω» μένουν πάντα πάνω· κυλάει μόνο το περιεχόμενο.
+            Box(Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RideIconButton(
                     Icons.AutoMirrored.Filled.ArrowBack,
@@ -104,6 +103,14 @@ fun SettingsScreen(
                 Spacer(Modifier.width(Space.lg))
                 Text(titles[page] ?: tr("Ρυθμίσεις"), style = MotoType.street, color = c.base.text)
             }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.lg),
+            ) {
 
             when (page) {
                 "look" -> {
@@ -134,6 +141,9 @@ fun SettingsScreen(
                     }
                 }
                 "map" -> {
+                    Group {
+                        LinkRow(tr("Χάρτες χωρίς internet"), tr("Κατέβασε χάρτες και δεδομένα διαδρομών"), onOpenOffline)
+                    }
                     Group {
                         SwitchRow(tr("Εναλλακτικές διαδρομές"), tr("Έως 4 λογικές, με «+3′» δίπλα. Κάτω από 5 km ή κλειστό εδώ: κουμπί «⇄ Εναλλακτικές» στην κάρτα."), display.showAlternatives) {
                             onDisplayChange(display.copy(showAlternatives = it))
@@ -213,9 +223,6 @@ fun SettingsScreen(
                         SwitchRow(tr("Ανάγλυφο βουνών"), tr("Σκίαση στα βουνά και κορυφές με υψόμετρο"), display.showRelief) {
                             onDisplayChange(display.copy(showRelief = it))
                         }
-                    }
-                    Group {
-                        LinkRow(tr("Χάρτες χωρίς internet"), tr("Κατέβασε την Ελλάδα ή μια περιοχή"), onOpenOffline)
                     }
             Text(tr("Live κίνηση (TomTom)"), style = MotoType.title, color = c.base.text)
             Group {
@@ -316,7 +323,7 @@ fun SettingsScreen(
                 InfoRow(tr("Ισοϋψείς"), tr("© MapTiler, με δικό σου κλειδί"))
                 InfoRow(tr("Ανάγλυφο"), tr("Terrain Tiles (Mapzen, AWS Open Data), SRTM/NASA κ.ά."))
                 InfoRow(tr("Απεικόνιση χάρτη"), "MapLibre Native (BSD)")
-                InfoRow(tr("Διαδρομές"), tr("BRouter (MIT), offline στο κινητό"))
+                InfoRow(tr("Διαδρομές"), tr("BRouter (MIT), μέσα στην εφαρμογή, χωρίς internet· με internet και ο server brouter.de"))
                 InfoRow(tr("Αναζήτηση"), tr("Photon (komoot) και Overpass API, από OpenStreetMap"))
                 InfoRow(tr("Σημεία ενδιαφέροντος"), "OpenStreetMap")
                 InfoRow(tr("Σημεία 4GPS"), tr("© 4GPS · pois.4gps.gr · forum.4gps.gr. Βενζινάδικα, κάμερες κ.ά. όταν τα εισάγεις, με την άδεια του 4GPS. Ευχαριστούμε!"))
@@ -327,6 +334,9 @@ fun SettingsScreen(
                 }
                 else -> {
                     LanguagePicker()
+                    Group {
+                        LinkRow(tr("Σχεδίαση διαδρομής"), tr("Φτιάξε διαδρομή στον χάρτη σημείο-σημείο, με εναλλακτικές, και κράτα την για όποτε θες"), onOpenPlanner)
+                    }
                     Group {
                         LinkRow(tr("Εμφάνιση"), tr("Θέμα, χρώματα, βελάκι, γραμμή, μέγεθος, ώρα και μπαταρία"), { onPage("look") })
                         LinkRow(tr("Χάρτης"), tr("Κίνηση, εναλλακτικές, χωματόδρομοι, ανάγλυφο, ισοϋψείς, offline"), { onPage("map") })
@@ -382,6 +392,7 @@ fun SettingsScreen(
             }
             Spacer(Modifier.heightIn(min = Space.xxl))
         }
+        }
     }
 }
 
@@ -413,13 +424,13 @@ internal fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, compact: Boolean = false, onChange: (Boolean) -> Unit) {
     val c = LocalAppColors.current
     Surface(color = c.base.surface, onClick = { onChange(!checked) }, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier
-                .heightIn(min = 64.dp)
-                .padding(horizontal = Space.lg, vertical = Space.sm),
+                .heightIn(min = if (compact) 54.dp else 64.dp)
+                .padding(horizontal = Space.lg, vertical = if (compact) Space.xs else Space.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -541,31 +552,32 @@ private fun ImportedPoisSection() {
     }
 }
 
-/** Γλώσσα / Language: πάντα και στις δύο γλώσσες, για να τη βρίσκει όποιος δεν ξέρει την άλλη. */
+/** Γλώσσα / Language: δύο λεπτά κουμπιά, «Ελληνικά | English», χωρίς άλλο κείμενο. */
 @Composable
 private fun LanguagePicker() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val c = LocalAppColors.current
-    Group {
-        Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-            Text("Γλώσσα · Language", style = MotoType.body, color = c.base.text)
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                listOf(
-                    app.motonav.i18n.Lang.AUTO to (if (app.motonav.i18n.Lang.english) "Phone" else "Κινητό"),
-                    app.motonav.i18n.Lang.GREEK to "Ελληνικά",
-                    app.motonav.i18n.Lang.ENGLISH to "English",
-                ).forEach { (m, label) ->
-                    TextChoice(label, selected = app.motonav.i18n.Lang.mode == m, onClick = {
+    val en = app.motonav.i18n.Lang.english
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(c.base.surface2),
+    ) {
+        listOf(false to "Ελληνικά", true to "English").forEach { (isEn, label) ->
+            val sel = en == isEn
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(Radius.md))
+                    .background(if (sel) c.accent else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable {
+                        val m = if (isEn) app.motonav.i18n.Lang.ENGLISH else app.motonav.i18n.Lang.GREEK
                         // Αλλάζει όλη η εφαρμογή μαζί: ξανανοίγει.
                         if (app.motonav.i18n.Lang.set(context, m)) app.motonav.data.Backup.restart(context)
-                    }, modifier = Modifier.weight(1f))
-                }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = MotoType.label, color = if (sel) c.onAccent else c.base.text)
             }
-            Text(
-                if (app.motonav.i18n.Lang.english) "«Phone»: English unless the phone is set to Greek. The app restarts when the language changes."
-                else "«Κινητό»: ελληνικά αν το κινητό είναι στα ελληνικά, αλλιώς αγγλικά. Η εφαρμογή ξανανοίγει στην αλλαγή.",
-                style = MotoType.label, color = c.base.textMuted,
-            )
         }
     }
 }
