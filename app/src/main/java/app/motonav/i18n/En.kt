@@ -890,7 +890,7 @@ private fun en7(m: HashMap<String, String>) {
     m["Κομμάτι {0} → {1}: διάλεξε (ή πάτα τη γραμμή στον χάρτη)"] = "Leg {0} → {1}: choose (or tap the line on the map)"
     m["Κυκλική (πίσω στην αρχή)"] = "Loop (back to start)"
     m["Οι διαδρομές σου (από τον editor)"] = "Your routes (from the planner)"
-    m["Πάτα στον χάρτη το σημείο εκκίνησης, ή «Από εδώ»."] = "Tap the start point on the map, or «From here»."
+    m["Πάτα στον χάρτη το σημείο εκκίνησης."] = "Tap the start point on the map."
     m["Πάτα το επόμενο σημείο: βγαίνουν εναλλακτικές για να διαλέξεις."] = "Tap the next point: alternatives appear for you to choose."
     m["Προτεινόμενη"] = "Suggested"
     m["Σημείο {0}"] = "Point {0}"
@@ -907,4 +907,5 @@ private fun en7(m: HashMap<String, String>) {
     m["Η αναζήτηση online απέτυχε: {0}"] = "Online search failed: {0}"
     m["χωρίς internet"] = "offline"
     m["{0} κομμάτια"] = "{0} legs"
+    m["Περιοχή αποφυγής"] = "Avoid area"
 }

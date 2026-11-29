@@ -28,7 +28,7 @@ import app.motonav.i18n.trf
  * progressM: πού είσαι τώρα (στην πλοήγηση), με κάθετη γραμμή και κουκίδα.
  */
 @Composable
-fun ElevationChart(profile: ElevationProfile, progressM: Double? = null, modifier: Modifier = Modifier, height: Dp = 52.dp) {
+fun ElevationChart(profile: ElevationProfile, progressM: Double? = null, modifier: Modifier = Modifier, height: Dp = 52.dp, middle: (@Composable () -> Unit)? = null) {
     val c = LocalAppColors.current
     val accent = c.accent
     val muted = c.base.textMuted
@@ -69,6 +69,7 @@ fun ElevationChart(profile: ElevationProfile, progressM: Double? = null, modifie
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             val left = if (progressM != null) trf("μένει ↑ {0}", m(profile.ascentFrom(progressM))) else "↑ ${m(profile.ascentM)}  ↓ ${m(profile.descentM)}"
             Text(left, style = MotoType.label, color = text)
+            middle?.invoke()
             Text("${m(profile.minM)} – ${m(profile.maxM)}", style = MotoType.label, color = muted)
         }
     }

@@ -2162,7 +2162,7 @@ private fun DestinationCard(
 
             // Πάνω αριστερά μεγάλα: χρόνος · χιλιόμετρα. Δεξιά ★ και ＋ στάση.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Box(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f)) {
                     when {
                         session.loopPlanning -> Text(tr("Ψάχνω κυκλική βόλτα… (έως 1–2 λεπτά)"), style = MotoType.body, color = c.base.textMuted)
                         session.planning -> Text(
@@ -2195,6 +2195,10 @@ private fun DestinationCard(
                         err != null -> ErrorText(err)
                         crow != null -> Text(trf("{0} σε ευθεία", formatKm(crow)), style = MotoType.body, color = c.base.textMuted)
                     }
+                    // Ο προορισμός ακριβώς κάτω από τον χρόνο, δίπλα στα ★ ＋ (πιο μικρή κάρτα).
+                    if (!collapsed) session.destinationName?.let { name ->
+                        Text(name, style = MotoType.title.copy(fontSize = 21.sp, lineHeight = 25.sp), color = c.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 // Γεμάτο αστέρι = ήδη αποθηκευμένο· περίγραμμα = όχι ακόμα.
                 RideIconButton(
@@ -2202,16 +2206,12 @@ private fun DestinationCard(
                     if (savedAs != null) tr("Αποθηκευμένο") else tr("Αποθήκευση"),
                     { saveOpen = !saveOpen },
                     kind = if (saveOpen) ButtonKind.PRIMARY else ButtonKind.SECONDARY,
-                    size = 56.dp,
+                    size = 52.dp,
                 )
-                if (!session.followingTrack) RideIconButton(Icons.Filled.Add, tr("Στάση"), onAddStop, size = 56.dp)
+                if (!session.followingTrack) RideIconButton(Icons.Filled.Add, tr("Στάση"), onAddStop, size = 52.dp)
             }
             if (!collapsed) {
             // Από κάτω: ο προορισμός με λευκά, και κάτω του οι συντεταγμένες (πάτημα = αντιγραφή), κίνηση, στροφές.
-            session.destinationName?.let { name ->
-                // ίδιο μέγεθος με το «11 λεπτά · 5,0 km» από πάνω
-                Text(name, style = MotoType.title.copy(fontSize = 26.sp, lineHeight = 30.sp), color = c.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Text(
                     if (copied) "$coords ✓" else coords,
@@ -2253,24 +2253,6 @@ private fun DestinationCard(
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
-                Text(
-                    "⊘",
-                    style = MotoType.label,
-                    color = if (nogoOpen) c.accent else c.base.textMuted,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radius.sm))
-                        .clickable { nogoOpen = !nogoOpen }
-                        .padding(horizontal = 6.dp),
-                )
-                Text(
-                    "⚑",
-                    style = MotoType.label,
-                    color = if (reportOpen) c.accent else c.base.textMuted,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radius.sm))
-                        .clickable { reportOpen = !reportOpen; reportState = null }
-                        .padding(horizontal = 6.dp),
-                )
                 if (route != null) {
                     val delay = if (session.trafficKnown) session.trafficDelayS else route.trafficDelayS
                     if (delay >= 60) {
@@ -2279,8 +2261,12 @@ private fun DestinationCard(
                         // Ο χρόνος είναι ακόμα χωρίς κίνηση (έρχεται σε λίγα δευτερόλεπτα από το TomTom).
                         Text(tr("χωρίς κίνηση"), style = MotoType.label, color = c.base.textMuted)
                     }
-                    Text("●".repeat(route.twistinessStars) + "○".repeat(5 - route.twistinessStars), style = MotoType.label, color = c.accent)
+                    // Χωρίς υψομετρικό, οι κουκκίδες στροφών μένουν εδώ (αλλιώς πάνε στη μέση κάτω από το γράφημα).
+                    if (elevation == null) Text("●".repeat(route.twistinessStars) + "○".repeat(5 - route.twistinessStars), style = MotoType.label, color = c.accent)
                 }
+                // Περιοχή αποφυγής και αναφορά: κουμπάκια ακριβώς κάτω από τα ★ και ＋ (ίδιο πλάτος).
+                MiniButton("⊘", tr("Περιοχή αποφυγής"), nogoOpen, width = 52.dp) { nogoOpen = !nogoOpen }
+                MiniButton("⚑", tr("Αναφορά"), reportOpen, width = 52.dp) { reportOpen = !reportOpen; reportState = null }
             }
             info?.let { inf ->
                 inf.hours?.let { Text("🕑 $it", style = MotoType.label, color = c.base.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -2341,7 +2327,9 @@ private fun DestinationCard(
             }
             // Προφίλ υψομέτρου και βενζίνη πάνω στη διαδρομή.
             if (route != null && !session.planning) {
-                elevation?.let { ElevationChart(it, null, Modifier.fillMaxWidth(), height = 40.dp) }
+                elevation?.let { ElevationChart(it, null, Modifier.fillMaxWidth(), height = 40.dp, middle = route?.let { r ->
+                    { Text("●".repeat(r.twistinessStars) + "○".repeat(5 - r.twistinessStars), style = MotoType.label, color = c.accent) }
+                }) }
                 if (!fuel.isNullOrEmpty()) {
                     val gap = FuelOnRoute.longestGap(fuel, route.lengthM)
                     val text = when {
@@ -2485,6 +2473,22 @@ private fun DestinationCard(
 }
 
 /** Τύπος διαδρομής: μικρό κουμπί με εικονίδιο· το επιλεγμένο στο χρώμα του θέματος. */
+@Composable
+internal fun MiniButton(glyph: String, description: String, active: Boolean, width: androidx.compose.ui.unit.Dp = 40.dp, onClick: () -> Unit) {
+    val c = LocalAppColors.current
+    Surface(
+        shape = RoundedCornerShape(Radius.sm),
+        color = if (active) c.accent else c.base.surface2,
+        border = BorderStroke(1.dp, if (active) c.accent else c.outline),
+        onClick = onClick,
+        modifier = Modifier.size(width = width, height = 36.dp).semantics { contentDescription = description },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(glyph, style = MotoType.body, color = if (active) c.onAccent else c.base.text)
+        }
+    }
+}
+
 @Composable
 internal fun RouteTypeButton(icon: Int, description: String, selected: Boolean, onClick: () -> Unit) {
     val c = LocalAppColors.current

@@ -503,7 +503,7 @@ fun PlannerScreen(
                 }
                 if (points.size < 2) {
                     Text(
-                        if (points.isEmpty()) tr("Πάτα στον χάρτη το σημείο εκκίνησης, ή «Από εδώ».")
+                        if (points.isEmpty()) tr("Πάτα στον χάρτη το σημείο εκκίνησης.")
                         else tr("Πάτα το επόμενο σημείο: βγαίνουν εναλλακτικές για να διαλέξεις."),
                         style = MotoType.label.copy(fontWeight = FontWeight.Normal),
                         color = c.base.textMuted,
