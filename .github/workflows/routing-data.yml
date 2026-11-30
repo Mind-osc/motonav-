@@ -1,0 +1,39 @@
+name: Δεδομένα διαδρομών (αντίγραφο του brouter.de)
+
+# Αντίγραφο των τετραγώνων της Ελλάδας στο release «routing-data» του public repo, ώστε η εφαρμογή να τα
+# κατεβάζει από το GitHub ακόμα κι όταν το brouter.de δεν απαντά ή δεν βρίσκεται (DNS). Τρέχει μόνο στο public.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "17 3 3,17 * *"   # δύο φορές τον μήνα
+  push:
+    branches: [main]
+    paths: [".github/workflows/routing-data.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    if: github.repository == 'Mind-osc/motonav-'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Κατέβασμα από brouter.de
+        run: |
+          mkdir -p rd5 && cd rd5
+          for t in E20_N35 E20_N40 E25_N35 E25_N40 E15_N35 E20_N30; do
+            code=$(curl -s -o "$t.rd5" -w '%{http_code}' --retry 5 --retry-delay 30 -A Streetwolf "https://brouter.de/brouter/segments4/$t.rd5")
+            if [ "$code" = 404 ]; then rm -f "$t.rd5"; echo "$t: δεν υπάρχει (θάλασσα)"; continue; fi
+            [ "$code" = 200 ] || { echo "$t: HTTP $code"; exit 1; }
+            ls -la "$t.rd5"
+          done
+      - name: Ανέβασμα στο release routing-data
+        run: |
+          R=${{ github.repository }}
+          gh release view routing-data -R $R >/dev/null 2>&1 || \
+            gh release create routing-data -R $R --prerelease --title "Δεδομένα διαδρομών (BRouter)" \
+              --notes "Αντίγραφο των δεδομένων BRouter (brouter.de, © OpenStreetMap contributors, ODbL) για την Ελλάδα. Τα κατεβάζει η εφαρμογή· δεν είναι έκδοση της εφαρμογής."
+          gh release upload routing-data rd5/*.rd5 -R $R --clobber

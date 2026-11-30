@@ -25,6 +25,38 @@ import kotlin.math.floor
  */
 object RoutingData {
     const val BASE_URL = "https://brouter.de/brouter/segments4/"
+    /** Αντίγραφο στο GitHub (release «routing-data» του public repo): πρώτα από εκεί, μετά από το brouter.de. */
+    const val MIRROR_URL = "https://github.com/Mind-osc/motonav-/releases/download/routing-data/"
+
+    /**
+     * Ανοίγει σύνδεση για ένα τετράγωνο: πρώτα το αντίγραφο στο GitHub, αλλιώς το brouter.de
+     * (π.χ. όταν το brouter.de δεν βρίσκεται: «Unable to resolve host»). null = δεν υπάρχει πουθενά (θάλασσα).
+     */
+    private fun open(tile: String, method: String = "GET"): HttpURLConnection? {
+        var last: Exception? = null
+        var missing = 0
+        val urls = listOf(MIRROR_URL, BASE_URL)
+        for (base in urls) {
+            val conn = URL("$base$tile.rd5").openConnection() as HttpURLConnection
+            conn.requestMethod = method
+            conn.instanceFollowRedirects = true
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
+            conn.setRequestProperty("User-Agent", "Streetwolf")
+            try {
+                val code = conn.responseCode
+                if (code in 200..299) return conn
+                conn.disconnect()
+                if (code == 404) missing++ else last = java.io.IOException("HTTP $code")
+            } catch (e: Exception) {
+                conn.disconnect()
+                last = e
+            }
+        }
+        if (missing == urls.size) return null
+        // Αν το ένα έλειπε (404) και το άλλο δεν απάντησε, δεν ξέρουμε: λάθος.
+        throw last ?: java.io.IOException("HTTP 404")
+    }
 
     /** Τα τετράγωνα που καλύπτουν όλη την Ελλάδα (και την Κέρκυρα, και τη νότια Κρήτη). */
     val GREECE = listOf("E20_N35", "E20_N40", "E25_N35", "E25_N40", "E15_N35", "E20_N30")
@@ -105,11 +137,7 @@ object RoutingData {
 
     /** Πόσα MB είναι τα τετράγωνα στον server (για να το ξέρεις πριν κατεβάσεις). */
     fun remoteSize(tile: String): Long = runCatching {
-        val conn = URL("$BASE_URL$tile.rd5").openConnection() as HttpURLConnection
-        conn.requestMethod = "HEAD"
-        conn.connectTimeout = 8_000
-        conn.readTimeout = 8_000
-        conn.setRequestProperty("User-Agent", "Streetwolf")
+        val conn = open(tile, "HEAD") ?: return@runCatching 0L
         try { conn.contentLengthLong.coerceAtLeast(0) } finally { conn.disconnect() }
     }.getOrDefault(0L)
 
@@ -123,13 +151,8 @@ object RoutingData {
                 tiles.forEachIndexed { i, tile ->
                     val target = file(app, tile)
                     val part = File(target.parentFile, "$tile.rd5.part")
-                    val conn = URL("$BASE_URL$tile.rd5").openConnection() as HttpURLConnection
-                    conn.connectTimeout = 15_000
-                    conn.readTimeout = 30_000
-                    conn.setRequestProperty("User-Agent", "Streetwolf")
+                    val conn = open(tile) ?: return@forEachIndexed // θάλασσα: δεν υπάρχει αρχείο
                     try {
-                        if (conn.responseCode == 404) return@forEachIndexed // θάλασσα: δεν υπάρχει αρχείο
-                        if (conn.responseCode !in 200..299) throw java.io.IOException("HTTP ${conn.responseCode}")
                         val total = conn.contentLengthLong
                         var done = 0L
                         conn.inputStream.use { inp ->
