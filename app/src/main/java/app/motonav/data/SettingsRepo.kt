@@ -39,7 +39,7 @@ data class DisplayPrefs(
     /** Χωματόδρομοι με καφέ διακεκομμένη στον χάρτη. */
     val showDirt: Boolean = true,
     /** Μέρη για μηχανόβιους στον χάρτη (θέες, νερό, αυχένες, στέκια, συνεργεία μηχανών…). */
-    val showSpots: Boolean = true,
+    val showSpots: Boolean = false,
     /** Ποια είδη μερών μηχανόβιων ΔΕΝ θες να φαίνονται (ονόματα του SpotKind). */
     val hiddenSpots: Set<String> = emptySet(),
     /** Εναλλακτικές διαδρομές με τη διαφορά χρόνου, στην προεπισκόπηση. */
@@ -159,7 +159,7 @@ class SettingsRepo(private val context: Context) {
             maptilerKey = p[maptilerKeyKey] ?: "",
             showContours = p[contoursKey] ?: true,
             showDirt = p[dirtKey] ?: true,
-            showSpots = p[spotsKey] ?: true,
+            showSpots = p[spotsKey] ?: false, // καινούργια εγκατάσταση: κλειστά (τα ανοίγεις από Ρυθμίσεις ή Γρήγορες ενέργειες)
             hiddenSpots = p[hiddenSpotsKey]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             showAlternatives = p[altKey] ?: true,
             moreCurves = p[curvesKey] ?: false,
