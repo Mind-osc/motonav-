@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 4
       matrix:
         include:
           - { code: cy,   src: europe/cyprus }
@@ -68,7 +68,7 @@ jobs:
           pip install -q osmium
       - name: Geofabrik
         run: |
-          curl -fsSL --retry 5 --retry-delay 30 -o /tmp/in.pbf "https://download.geofabrik.de/${{ matrix.src }}-latest.osm.pbf"
+          curl -fsSL --retry 8 --retry-delay 60 --retry-all-errors -o /tmp/in.pbf "https://download.geofabrik.de/${{ matrix.src }}-latest.osm.pbf"
           ls -la /tmp/in.pbf
           if [ -n "${{ matrix.bbox }}" ]; then
             IFS=, read S W N E <<< "${{ matrix.bbox }}"
