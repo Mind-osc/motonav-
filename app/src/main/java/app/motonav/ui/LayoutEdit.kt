@@ -112,7 +112,7 @@ object LayoutPrefs {
  * Το στοιχείο `id` μετακινείται/μεγαλώνει/κρύβεται σύμφωνα με τη διάταξη. Στην επεξεργασία: περίγραμμα,
  * σύρσιμο με το δάχτυλο, πάτημα = επιλογή (για μέγεθος και απόκρυψη). Τα κουμπιά του δεν πατιούνται τότε.
  */
-fun Modifier.movable(id: String, label: String): Modifier = composed {
+fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange<Float>? = null): Modifier = composed {
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val p = LayoutPrefs.get(id, landscape)
     val editing = LayoutPrefs.editing
@@ -121,7 +121,8 @@ fun Modifier.movable(id: String, label: String): Modifier = composed {
     var m: Modifier = this
     if (p.hidden && !editing) return@composed m.requiredSize(0.dp)
     m = m
-        .offset { IntOffset((p.dx * density.density).roundToInt(), (p.dy * density.density).roundToInt()) }
+        // yRange (dp): όριο πάνω/κάτω, π.χ. τα zoom να μην πέφτουν πάνω στα όργανα/κάρτες του κάτω μέρους.
+        .offset { IntOffset((p.dx * density.density).roundToInt(), ((yRange?.let { p.dy.coerceIn(it) } ?: p.dy) * density.density).roundToInt()) }
         .graphicsLayer {
             scaleX = p.scale
             scaleY = p.scale
@@ -149,7 +150,10 @@ fun Modifier.movable(id: String, label: String): Modifier = composed {
                             moved += d
                             // Η μετακίνηση σε dp (η κλίμακα του στοιχείου επηρεάζει τις συντεταγμένες του αγγίγματος).
                             val k = p.scale / density.density
-                            LayoutPrefs.update(id, landscape) { it.copy(dx = it.dx + d.x * k, dy = it.dy + d.y * k) }
+                            LayoutPrefs.update(id, landscape) {
+                                val ny = it.dy + d.y * k
+                                it.copy(dx = it.dx + d.x * k, dy = yRange?.let { r -> ny.coerceIn(r) } ?: ny)
+                            }
                         }
                     }
                     if (abs(moved.x) + abs(moved.y) > 0f) LayoutPrefs.save()

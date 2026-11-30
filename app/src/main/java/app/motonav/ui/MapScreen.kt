@@ -1687,12 +1687,14 @@ fun MapScreen(
                 }
             }
             // Κουμπιά zoom ＋ / − (για γάντια / off-road): δεξιά στη μέση, αριστερά από τη λωρίδα g.
-            if (display.zoomButtons && !pip) {
+            // Όχι στην προεπισκόπηση διαδρομής στο όρθιο (η κάρτα «Ξεκίνα» πιάνει όλο το κάτω μέρος).
+            // Στο πλάγιο η κάρτα είναι αριστερά, οπότε τα zoom μένουν δεξιά.
+            if (display.zoomButtons && !pip && !(!landscape && !session.navigating && session.destination != null)) {
                 val dens = LocalDensity.current
                 val gW = if (display.showGMeter && !(!session.navigating && session.destination != null)) {
                     (if (landscape) sizes.speedBox * 1.15f else sizes.smallButton) + Space.sm
                 } else 0.dp
-                Box(
+                androidx.compose.foundation.layout.BoxWithConstraints(
                     Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.navigationBars))
@@ -1704,7 +1706,9 @@ fun MapScreen(
                         ),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    Column(Modifier.movable("zoom", tr("Κουμπιά zoom")), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    // Μέσα στον χώρο ανάμεσα στα πάνω και στα κάτω στοιχεία: όσο κι αν τα σύρεις, δεν πέφτουν πάνω τους.
+                    val free = ((maxHeight - sizes.smallButton * 2 - Space.sm) / 2).value.coerceAtLeast(0f)
+                    Column(Modifier.movable("zoom", tr("Κουμπιά zoom"), yRange = -free..free), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         RideIconButton(Icons.Filled.Add, tr("Μεγέθυνση"), { map?.animateCamera(CameraUpdateFactory.zoomBy(1.0), 250) }, size = sizes.smallButton)
                         RideIconButton(ImageVector.vectorResource(R.drawable.ic_zoom_out), tr("Σμίκρυνση"), { map?.animateCamera(CameraUpdateFactory.zoomBy(-1.0), 250) }, size = sizes.smallButton)
                     }
