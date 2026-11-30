@@ -24,14 +24,14 @@ Maps from OpenStreetMap. Big buttons for gloves. The whole app is in English and
 
 ### What you need
 - An **Android 8 or newer** phone with GPS.
-- **BRouter** (free, [Play Store](https://play.google.com/store/apps/details?id=btools.routingapp) or [F-Droid](https://f-droid.org/packages/btools.routingapp/)): calculates routes on the phone, without internet.
+- Nothing else. Routes are calculated inside the app: online by a server, offline from data you download once. The **BRouter app is no longer needed** (if you have it, it is used).
 
 ### Steps
-1. **BRouter**: install → open it → «Download Manager» → pick the squares for your area → «Start Download». Only once.
-2. **Streetwolf**: on the phone, open this repo's **Releases** (on the right of the page, or add `/releases/latest` to the address) and tap `moto-nav.apk`.
-3. The first time, Android asks for the «Install unknown apps» permission for the browser. Allow it.
-4. Open Streetwolf and allow **location** (and notifications, for navigation with the screen off).
-5. **Language**: Settings → «Γλώσσα · Language» → **Phone** (English unless the phone is in Greek), **Ελληνικά** or **English**.
+1. **Streetwolf**: on the phone, open this repo's **Releases** (on the right of the page, or add `/releases/latest` to the address) and tap `moto-nav.apk`.
+2. The first time, Android asks for the «Install unknown apps» permission for the browser. Allow it.
+3. Open Streetwolf and allow **location** (and notifications, for navigation with the screen off).
+4. **Offline**: Settings → Map → Offline maps → «Download routing data for Greece» (~186 MB, once, on Wi‑Fi) and «All of Greece». For trips abroad: «Other countries».
+5. **Language**: Settings → **Ελληνικά | English** (the first time it follows the phone's language).
 6. Later versions install over the old one, without uninstalling. The app tells you itself («New version → Install»), or Settings → «Check for a new version», which downloads it and opens the installer.
 
 ### Optional: free keys (Settings)
@@ -86,7 +86,8 @@ Settings → **Backup** → «Save backup». On the new phone: «Restore from ba
 - **4 route types**: Fast, **Curvy** (away from motorways, picks the twistiest within +60% time), **Dirt** (our own profile for dirt roads, without closed/private roads and footpaths), **Traffic** (TomTom, with live traffic).
 - **Avoid** motorways and tolls with a switch, and (Settings → Map) **ferries, main roads, very narrow roads, dirt roads**.
 - **Up to 4 alternatives** on the map with «+3′ / −2′», only sensible ones (not much slower or longer). Tap one and it becomes the main route. On short routes (< 5 km) with the «⇄ Alternatives» button.
-- **Long-press on the map** = route there (it takes the street/village name).
+- **Route planner** (Settings → Route planner): build the route at home by tapping points on the map or searching. Pick an alternative for every leg, with total km, time and climb below. Fast/Curvy/Dirt, no motorways/tolls, loop, reverse, undo. Save it with a name and start it whenever you want: the app follows it **exactly** and never recalculates it.
+- **Long-press on the map** = route there (it takes the street/village name, offline from the nearest crossing).
 - **Stops** in between, numbered on the map, that disappear once you pass them.
 - **Recent routes**: the last 10, again with one tap (same destination, stops, type).
 - The **route card folds away** (handle on top), so you see more map.
@@ -97,8 +98,11 @@ Settings → **Backup** → «Save backup». On the new phone: «Restore from ba
 - **GPX, KML, GeoJSON, ITN**: open a file and «Follow» the track exactly (from wherever you are, like saved routes), and **«⇅ Reverse»**; export and share.
 - **Simulation**: long-press «Start» and the route «runs» with the instructions (1×/2×/4×), to see it before you leave.
 - **Direction arrows** on the line.
+- **Routing inside the app**, without the BRouter app. Offline for Greece and 19 countries with the data you download. Online from a server that is retried automatically when busy.
 
 ### Navigation
+- **Change screen layout** (Quick actions → «✥ Change layout»): drag turn instructions, speed, buttons, g meter, weather, music etc. anywhere with your finger, resize or hide them, separately for portrait and landscape.
+- **2D / 3D** map while navigating and **zoom ＋/− buttons** (for gloves and off-road).
 - **Voice instructions in English or Greek**, with street names (in Latin letters in English). Phone voice or ElevenLabs. Plays through the helmet intercom (Bluetooth).
 - **Turn sign** with distance and «Then…» for the one after, coloured by road type (green motorway, blue national/main, orange dirt, burgundy last turn), on every route type.
 - **Lanes, exits, signposts** (with a TomTom route).
@@ -139,16 +143,17 @@ Settings → **Backup** → «Save backup». On the new phone: «Restore from ba
 ### Map
 - **Dark / Black (AMOLED) / Light / Auto** (from the sun and the light sensor). 9 colours + your own.
 - **Mountain relief**, peaks with elevation, contours, **dirt roads** dashed.
-- **Live traffic** as thin lines, only where there's delay.
+- **Live traffic** on the route (fading, where there is delay) and, with a switch, **on all roads**.
 - **Places for riders** from OpenStreetMap, with photos.
-- **Offline maps**: Greece (main roads), the area you're looking at in full detail, and 12 neighbouring countries for travel. They update themselves every month on Wi‑Fi.
+- **Offline maps**: Greece (main roads), the area you're looking at in full detail, and **19 countries** for travel (Balkans, Turkey, Cyprus, Italy, Austria, Switzerland, Germany, Czechia, Slovakia, Hungary, Slovenia and more). Each country comes with **map, routing and search**. They update themselves every month on Wi‑Fi.
 - **Bookmarks** as coloured dots; tap = route there.
 - ⚑ **Mistake on the map?** Note to OpenStreetMap from the destination card.
 
 ### Search
 - Addresses and places by **voice or text**, smart in Greek too (no accents needed, abbreviations like «Λ.», declensions).
 - **Categories near you**: fuel, food, coffee, garage, sleep, viewpoint, water, washes; **offline too**.
-- **Offline**: towns, villages, settlements, islands, peaks, passes and **streets** of all of Greece (without house number; it takes you to the street, nearest part first).
+- Tapping a result first **takes the map to the place** so you can check it, then «Go». House numbers online, even when the street name is spelled differently.
+- **Offline**: towns, villages, settlements, islands, peaks, passes, **streets** and **postcodes** of all of Greece (without house number; it takes you to the street, nearest part first), and the same for **every country you have downloaded** (e.g. postcodes in Germany).
 - **Opening hours, phone, website** of the place on the card (from OpenStreetMap).
 - **Home, Work, bookmarks in coloured lists** (e.g. «Pelion rides»), recent. Import from GPX/KML, share a list as GPX.
 - The keyboard locks above 10 km/h.
@@ -177,7 +182,7 @@ The app is and will stay free, with no ads and no subscriptions. If you found it
 
 ## Data sources
 
-OpenStreetMap (map, cameras, fuel, places) · OpenFreeMap (tiles) · BRouter (routes) · Photon / Nominatim (search) · Open-Meteo (weather) · AWS Terrain Tiles (relief) · TomTom, ElevenLabs, MapTiler (with your own key) · Firebase (group) · [4GPS](https://pois.4gps.gr) (points of interest when you import them, with permission from 4GPS).
+OpenStreetMap (map, cameras, fuel, places, offline search via Geofabrik) · OpenFreeMap (tiles) · BRouter (routing engine, built into the app) · Photon / Nominatim (search) · Open-Meteo (weather) · AWS Terrain Tiles (relief) · TomTom, ElevenLabs, MapTiler (with your own key) · Firebase (group) · [4GPS](https://pois.4gps.gr) (points of interest when you import them, with permission from 4GPS).
 
 ## Licence
 
