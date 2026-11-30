@@ -9,6 +9,11 @@ on:
       - '.github/workflows/pages.yml'
       - 'README.md'
       - 'docs/**'
+      # Εργαλεία/ροές δεδομένων: δεν αλλάζουν την εφαρμογή.
+      - 'tools/places/**'
+      - '.github/workflows/search-data.yml'
+      - '.github/workflows/routing-data.yml'
+      - '.github/workflows/check.yml'
   workflow_dispatch: {}
 
 permissions:
