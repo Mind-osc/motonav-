@@ -850,6 +850,9 @@ private fun en6(m: HashMap<String, String>) {
 }
 
 private fun en7(m: HashMap<String, String>) {
+    m["Η εφαρμογή έκλεισε απρόσμενα"] = "The app closed unexpectedly"
+    m["Στείλε μου αυτό το κείμενο για να βρούμε τι έφταιξε."] = "Send this text so we can find what went wrong."
+    m["Αντιγραφή"] = "Copy"
     m["BRouter (MIT), μέσα στην εφαρμογή, χωρίς internet· με internet και ο server brouter.de"] = "BRouter (MIT), built into the app, offline; online also the brouter.de server"
     m["Δεδομένα διαδρομών"] = "Route data"
     m["Δεδομένα διαδρομών {0}/{1} · {2} MB{3}"] = "Route data {0}/{1} · {2} MB{3}"
@@ -943,4 +946,5 @@ private fun en7(m: HashMap<String, String>) {
     m["Δεν κατέβηκε η αναζήτηση για {0}: {1}"] = "Search data for {0} did not download: {1}"
     m["Αναζήτηση {0}: {1} MB{2}"] = "Search {0}: {1} MB{2}"
     m["Ταχυδρομικός κώδικας"] = "Postcode"
+    m["{0} · κρυμμένο"] = "{0} · hidden"
 }

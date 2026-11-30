@@ -7,6 +7,7 @@ import app.motonav.i18n.Lang
 class StreetwolfApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         Lang.init(this)
     }
 }

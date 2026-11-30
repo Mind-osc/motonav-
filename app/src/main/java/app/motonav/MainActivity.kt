@@ -21,6 +21,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import app.motonav.data.DisplayPrefs
@@ -57,6 +61,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var lastOrientation = -1
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        // Πριν ο χάρτης πάρει το νέο μέγεθος: κλίση στο 0 (ελαφρύ πρώτο καρέ, αλλιώς πάγωμα 3–5″ με 56°).
+        if (lastOrientation != -1 && newConfig.orientation != lastOrientation) app.motonav.ui.RotationBus.beforeResize?.invoke()
+        lastOrientation = newConfig.orientation
+        super.onConfigurationChanged(newConfig)
+    }
+
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
@@ -88,6 +101,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lastOrientation = resources.configuration.orientation
         app.motonav.group.GroupLink.init(applicationContext)
         handleLink(intent)
         if (Build.VERSION.SDK_INT >= 31) {
@@ -157,6 +171,44 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * display.uiScale, baseDensity.fontScale),
             ) {
             MotoTheme(settings, autoDark) {
+                var crashText by remember { mutableStateOf(CrashLog.pending) }
+                crashText?.let { txt ->
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { CrashLog.clear(); crashText = null },
+                        title = { androidx.compose.material3.Text(app.motonav.i18n.tr("Η εφαρμογή έκλεισε απρόσμενα")) },
+                        text = {
+                            androidx.compose.foundation.layout.Column {
+                                androidx.compose.material3.Text(app.motonav.i18n.tr("Στείλε μου αυτό το κείμενο για να βρούμε τι έφταιξε."))
+                                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                                androidx.compose.foundation.layout.Box(
+                                    Modifier.heightIn(max = 320.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                                ) {
+                                    androidx.compose.material3.Text(txt, fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = {
+                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                    .putExtra(android.content.Intent.EXTRA_SUBJECT, "Streetwolf crash")
+                                    .putExtra(android.content.Intent.EXTRA_TEXT, txt)
+                                runCatching { ctx.startActivity(android.content.Intent.createChooser(send, null)) }
+                            }) { androidx.compose.material3.Text(app.motonav.i18n.tr("Αποστολή")) }
+                        },
+                        dismissButton = {
+                            androidx.compose.foundation.layout.Row {
+                                androidx.compose.material3.TextButton(onClick = { clip.setText(androidx.compose.ui.text.AnnotatedString(txt)) }) {
+                                    androidx.compose.material3.Text(app.motonav.i18n.tr("Αντιγραφή"))
+                                }
+                                androidx.compose.material3.TextButton(onClick = { CrashLog.clear(); crashText = null }) {
+                                    androidx.compose.material3.Text(app.motonav.i18n.tr("Κλείσιμο"))
+                                }
+                            }
+                        },
+                    )
+                }
                 Box(Modifier.fillMaxSize()) {
                     // Ο χάρτης μένει πάντα ζωντανός από κάτω, για να μη ξαναφορτώνει.
                     MapScreen(

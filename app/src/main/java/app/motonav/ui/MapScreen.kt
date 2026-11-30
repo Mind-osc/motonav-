@@ -916,12 +916,49 @@ fun MapScreen(
         LaunchedEffect(instruments.leanDeg) {
             if (session.recording && !session.recordingPaused) session.recordLean(instruments.leanDeg)
         }
-        // Γύρισες το κινητό στην πλοήγηση: ξαναβάζουμε το βελάκι στο 70% του νέου ύψους.
-        LaunchedEffect(landscape) {
+        // Γύρισες το κινητό (ή μπήκες/βγήκες από το παραθυράκι) στην πλοήγηση: το βέλος στη σωστή θέση του νέου ύψους,
+        // αμέσως και χωρίς νέα «πτήση» της κάμερας (πριν: μετάβαση 0,9″ + 3 μετρήσεις ≈ 3″ που φαινόταν σαν κόλλημα).
+        DisposableEffect(map) {
+            val m = map
+            RotationBus.beforeResize = {
+                if (m != null && session.navigating && m.locationComponent.isLocationComponentActivated && m.cameraPosition.tilt > 1.0) {
+                    app.motonav.CrashLog.note("γύρισμα: κλίση 0 πριν το νέο μέγεθος")
+                    val lc = m.locationComponent
+                    val tracking = lc.cameraMode == CameraMode.TRACKING_GPS || lc.cameraMode == CameraMode.TRACKING
+                    runCatching { if (tracking) lc.tiltWhileTracking(0.0, 0L) else m.moveCamera(CameraUpdateFactory.tiltTo(0.0)) }
+                }
+            }
+            onDispose { RotationBus.beforeResize = null }
+        }
+        LaunchedEffect(landscape, pip, display.navTilt) {
+            app.motonav.CrashLog.note("οθόνη: landscape=$landscape pip=$pip tilt=${display.navTilt} nav=${session.navigating} map=${map?.width?.toInt()}x${map?.height?.toInt()}")
+            CameraPrefs.pip = pip
+            CameraPrefs.navTilt = display.navTilt.toDouble()
             val m = map ?: return@LaunchedEffect
             if (session.navigating && style != null && m.locationComponent.isLocationComponentActivated) {
-                kotlinx.coroutines.delay(300)
-                centerOnMe(m, true)
+                // Περιμένουμε ο χάρτης να πάρει ΠΡΑΓΜΑΤΙΚΑ το νέο μέγεθος (σωστός προσανατολισμός, σταθερό για 3 μετρήσεις).
+                // Πριν: σταθερά 0,12″, και καμιά φορά διάβαζε το παλιό ύψος → λάθος περιθώριο, βέλος εκτός οθόνης.
+                var w0 = -1; var h0 = -1; var stable = 0; var waited = 0
+                while (waited < 1500) {
+                    kotlinx.coroutines.delay(60); waited += 60
+                    val w = m.width.toInt(); val hh = m.height.toInt()
+                    if (w == w0 && hh == h0 && w > 0 && hh > 0) {
+                        stable++
+                        if (stable >= 2 && (pip || (w > hh) == landscape)) break
+                    } else { w0 = w; h0 = hh; stable = 0 }
+                }
+                val lc = m.locationComponent
+                if (lc.cameraMode == CameraMode.TRACKING_GPS || lc.cameraMode == CameraMode.TRACKING) {
+                    val h = m.height.toInt()
+                    val known = navTopByHeight.containsKey(h * (if (pip) -1 else 1))
+                    runCatching {
+                        lc.paddingWhileTracking(navPadding(m), 0L)
+                        // Η κλίση είχε πέσει στο 0 στην αρχή του γυρίσματος (RotationBus): ξανανεβαίνει ομαλά.
+                        lc.tiltWhileTracking(CameraPrefs.tiltNow(), 800L)
+                    }
+                    kotlinx.coroutines.delay(850) // η μέτρηση του βέλους μετά το τέλος της κλίσης
+                    correctPuckHeight(m, navTop(m), 0, verifyOnly = known)
+                } else centerOnMe(m, true)
             }
         }
         // Παρέα: στέλνουμε τη θέση (και την πλοήγηση) και δείχνουμε τους άλλους.
@@ -1706,9 +1743,16 @@ fun MapScreen(
                         ),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    // Μέσα στον χώρο ανάμεσα στα πάνω και στα κάτω στοιχεία: όσο κι αν τα σύρεις, δεν πέφτουν πάνω τους.
+                    // Αρχική θέση: δεξιά, στη μέση του κενού ανάμεσα στα πάνω και στα κάτω στοιχεία.
+                    // Μετακίνηση: ελεύθερα σε όλη την οθόνη (μόνο να μη βγαίνουν έξω).
                     val free = ((maxHeight - sizes.smallButton * 2 - Space.sm) / 2).value.coerceAtLeast(0f)
-                    Column(Modifier.movable("zoom", tr("Κουμπιά zoom"), yRange = -free..free), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    val topPad = (with(dens) { rightTopPx.toDp() } + Space.md).value
+                    val bottomPad = (with(dens) { rightBottomPx.toDp() } + Space.md).value
+                    val left = (maxWidth - sizes.smallButton).value.coerceAtLeast(0f)
+                    Column(
+                        Modifier.movable("zoom", tr("Κουμπιά zoom"), yRange = -(free + topPad)..(free + bottomPad), xRange = -left..gW.value),
+                        verticalArrangement = Arrangement.spacedBy(Space.sm),
+                    ) {
                         RideIconButton(Icons.Filled.Add, tr("Μεγέθυνση"), { map?.animateCamera(CameraUpdateFactory.zoomBy(1.0), 250) }, size = sizes.smallButton)
                         RideIconButton(ImageVector.vectorResource(R.drawable.ic_zoom_out), tr("Σμίκρυνση"), { map?.animateCamera(CameraUpdateFactory.zoomBy(-1.0), 250) }, size = sizes.smallButton)
                     }
@@ -2961,12 +3005,15 @@ internal fun navZoomFor(speedKmh: Float, distToTurnM: Double?): Double {
     return if (nearTurn) maxOf(bySpeed, 16.8) else bySpeed
 }
 
-/** Πού θέλουμε το βελάκι στην πλοήγηση: χαμηλά, στο 80% του ύψους, για περισσότερο ορίζοντα μπροστά. */
-private const val PUCK_AT = 0.80
+/**
+ * Πού θέλουμε το βέλος στην πλοήγηση: χαμηλά, στο 80% του ύψους, για περισσότερο ορίζοντα μπροστά.
+ * Στο παραθυράκι (PiP) στο 62%: αλλιώς κόβεται στο κάτω μέρος του μικρού παραθύρου.
+ */
+private val PUCK_AT: Double get() = if (CameraPrefs.pip) 0.62 else 0.80
 
 /** Το πάνω περιθώριο της κάμερας (σε px) που φέρνει το βελάκι στο PUCK_AT. Το διορθώνουμε με μέτρηση (βλ. κάτω). */
 private val navTopByHeight = HashMap<Int, Double>()
-private fun navTop(map: MapLibreMap): Double = navTopByHeight[map.height.toInt()] ?: (map.height * (2 * PUCK_AT - 1))
+private fun navTop(map: MapLibreMap): Double = navTopByHeight[puckKey(map.height.toInt())] ?: (map.height * (2 * PUCK_AT - 1))
 
 private fun navPadding(map: MapLibreMap): DoubleArray = doubleArrayOf(0.0, navTop(map), 0.0, 0.0)
 
@@ -2974,30 +3021,63 @@ private fun navPadding(map: MapLibreMap): DoubleArray = doubleArrayOf(0.0, navTo
  * Με κλίση κάμερας το MapLibre δεν βάζει το βελάκι ακριβώς στο κέντρο του περιθωρίου (στο οριζόντιο έπεφτε τέρμα κάτω).
  * Μετράμε πού φαίνεται στην οθόνη και διορθώνουμε το περιθώριο, έως 3 φορές. Η διόρθωση μένει για αυτό το ύψος οθόνης.
  */
-private fun correctPuckHeight(map: MapLibreMap, top: Double, attempt: Int) {
-    if (attempt >= 3) return
+private var puckGen = 0
+
+private fun puckKey(h: Int) = h * (if (CameraPrefs.pip) -1 else 1)
+
+/**
+ * verifyOnly: η τιμή είναι ήδη γνωστή· μόνο ελέγχουμε ότι το βέλος φαίνεται (αλλιώς σβήνουμε την τιμή και ξαναμετράμε).
+ * Κάθε νέα κλήση ακυρώνει την προηγούμενη (puckGen). Αν αλλάξει το μέγεθος του χάρτη στο μεταξύ, σταματάμε χωρίς αποθήκευση.
+ * Στη μνήμη γράφουμε μόνο τιμή που έβγαλε το βέλος όντως στη σωστή θέση.
+ */
+private fun correctPuckHeight(map: MapLibreMap, top: Double, attempt: Int, verifyOnly: Boolean = false, gen: Int = ++puckGen, startH: Int = map.height.toInt()) {
+    if (attempt >= 4) return
     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        if (gen != puckGen) return@postDelayed
         val lc = map.locationComponent
         if (!lc.isLocationComponentActivated || (lc.cameraMode != CameraMode.TRACKING_GPS && lc.cameraMode != CameraMode.TRACKING)) return@postDelayed
         val loc = lc.lastKnownLocation ?: return@postDelayed
-        val h = map.height.toDouble()
+        val hi = map.height.toInt()
+        if (hi != startH || hi <= 0) return@postDelayed
+        val h = hi.toDouble()
         val y = map.projection.toScreenLocation(LatLng(loc.latitude, loc.longitude)).y.toDouble()
+        val off = y.isNaN() || y < 0 || y > h
+        if (off) {
+            // Δίχτυ ασφαλείας: βέλος εκτός οθόνης → πετάμε την αποθηκευμένη τιμή και ξεκινάμε από την εκτίμηση.
+            navTopByHeight.remove(puckKey(hi))
+            val fresh = h * (2 * PUCK_AT - 1)
+            runCatching { lc.paddingWhileTracking(doubleArrayOf(0.0, fresh, 0.0, 0.0), 0L) }
+            correctPuckHeight(map, fresh, attempt + 1, false, gen, startH)
+            return@postDelayed
+        }
         val err = y - h * PUCK_AT
-        if (kotlin.math.abs(err) < h * 0.03) return@postDelayed
+        if (kotlin.math.abs(err) < h * 0.03) {
+            navTopByHeight[puckKey(hi)] = top // σωστή → τη θυμόμαστε
+            return@postDelayed
+        }
+        if (verifyOnly && kotlin.math.abs(err) < h * 0.08) return@postDelayed // αρκετά κοντά, δεν πειράζουμε
         // Το βελάκι μετακινείται περίπου όσο το μισό της αλλαγής του περιθωρίου.
         val next = (top - 2 * err).coerceIn(-h * 0.3, h * 0.8)
-        navTopByHeight[h.toInt()] = next
-        runCatching { lc.paddingWhileTracking(doubleArrayOf(0.0, next, 0.0, 0.0), 400L) }
-        correctPuckHeight(map, next, attempt + 1)
-    }, 900L)
+        runCatching { lc.paddingWhileTracking(doubleArrayOf(0.0, next, 0.0, 0.0), 300L) }
+        correctPuckHeight(map, next, attempt + 1, false, gen, startH)
+    }, 500L)
+}
+
+/** Το καλεί η MainActivity όταν αλλάζει ο προσανατολισμός, πριν αλλάξει μέγεθος ο χάρτης. */
+object RotationBus {
+    var beforeResize: (() -> Unit)? = null
 }
 
 /** Βορράς πάνω (πάτημα στην πυξίδα) ή η κατεύθυνσή σου πάνω (κανονικά). */
 object CameraPrefs {
     var northUp by mutableStateOf(false)
     var powerSave = false
-    /** Κλίση στην πλοήγηση (Ρυθμίσεις → Χάρτης): 56° ή 40°. */
+    /** Κλίση στην πλοήγηση (Ρυθμίσεις → Χάρτης): 56°, 40° ή 0 (2D). */
     var navTilt = 56.0
+    /** Στο παραθυράκι (picture-in-picture). */
+    var pip = false
+    /** Η κλίση που θέλουμε τώρα: στο παραθυράκι το πολύ 35°, για να φαίνεται και ο δρόμος μπροστά. */
+    fun tiltNow(): Double = if (pip) minOf(navTilt, 35.0) else navTilt
 }
 
 /** Η πυξίδα ως κουμπί: πάτημα = βορράς πάνω / ξανά = η κατεύθυνσή σου πάνω. Με βορρά πάνω έχει χρωματιστό δαχτυλίδι. */
@@ -3034,7 +3114,7 @@ private fun centerOnMe(map: MapLibreMap, navigating: Boolean) {
         if (navigating) 17.0 else 16.0,
         if (north) 0.0 else null,
         // Λίγο περισσότερη κλίση: φαίνεται πιο μακριά ο δρόμος (ορίζοντας).
-        if (navigating) CameraPrefs.navTilt else 0.0,
+        if (navigating) CameraPrefs.tiltNow() else 0.0,
         object : OnLocationCameraTransitionListener {
             override fun onLocationCameraTransitionFinished(cameraMode: Int) {
                 // Μετά τη μετάβαση (στη διάρκειά της το MapLibre απορρίπτει αλλαγές).

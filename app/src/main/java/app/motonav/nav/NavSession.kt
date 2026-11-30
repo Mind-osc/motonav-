@@ -546,6 +546,7 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
         announcer.reset()
         arrived = false
         navigating = true
+        app.motonav.CrashLog.note("πλοήγηση start")
         NavBus.navigating.value = true
         // Στην προσομοίωση δεν καταγράφουμε (δεν είναι αληθινή βόλτα).
         if (recorder == null && !app.motonav.nav.Simulator.active) recorder = TripRecorder(appContext).also { it.start() }
@@ -561,6 +562,7 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
     }
 
     fun stop() {
+        app.motonav.CrashLog.note("πλοήγηση stop από: " + Throwable().stackTrace.drop(1).take(4).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" })
         if (navigating) NavService.stop(appContext)
         app.motonav.routing.NoGoAreas.clearTemp()
         app.motonav.nav.Simulator.active = false
@@ -870,14 +872,14 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
 
     /**
      * Χρόνος με την τωρινή κίνηση για ό,τι μένει από τη διαδρομή (TomTom).
-     * Μετά τον υπολογισμό και κάθε 5 λεπτά στην πλοήγηση.
+     * Μετά τον υπολογισμό και κάθε 2 λεπτά στην πλοήγηση (5 λεπτά όσο απλώς βλέπεις τη διαδρομή).
      */
     fun refreshTraffic(force: Boolean = false) {
         val key = trafficKey
         val r = route ?: return
         if (key.isBlank()) return
         val now = SystemClock.elapsedRealtime()
-        if (!force && now - lastTrafficAt < 5 * 60_000L) return
+        if (!force && now - lastTrafficAt < (if (navigating) 2 else 5) * 60_000L) return
         if (trafficJob?.isActive == true && !force) return
         lastTrafficAt = now
 

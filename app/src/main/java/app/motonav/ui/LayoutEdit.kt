@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.offset
 import app.motonav.i18n.tr
+import app.motonav.i18n.trf
 import app.motonav.ui.theme.LocalAppColors
 import app.motonav.ui.theme.MotoType
 import app.motonav.ui.theme.Radius
@@ -112,7 +114,7 @@ object LayoutPrefs {
  * Το στοιχείο `id` μετακινείται/μεγαλώνει/κρύβεται σύμφωνα με τη διάταξη. Στην επεξεργασία: περίγραμμα,
  * σύρσιμο με το δάχτυλο, πάτημα = επιλογή (για μέγεθος και απόκρυψη). Τα κουμπιά του δεν πατιούνται τότε.
  */
-fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange<Float>? = null): Modifier = composed {
+fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange<Float>? = null, xRange: ClosedFloatingPointRange<Float>? = null): Modifier = composed {
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val p = LayoutPrefs.get(id, landscape)
     val editing = LayoutPrefs.editing
@@ -121,8 +123,8 @@ fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange
     var m: Modifier = this
     if (p.hidden && !editing) return@composed m.requiredSize(0.dp)
     m = m
-        // yRange (dp): όριο πάνω/κάτω, π.χ. τα zoom να μην πέφτουν πάνω στα όργανα/κάρτες του κάτω μέρους.
-        .offset { IntOffset((p.dx * density.density).roundToInt(), ((yRange?.let { p.dy.coerceIn(it) } ?: p.dy) * density.density).roundToInt()) }
+        // yRange/xRange (dp): όριο μετακίνησης, π.χ. τα zoom να μένουν μέσα στην οθόνη.
+        .offset { IntOffset(((xRange?.let { p.dx.coerceIn(it) } ?: p.dx) * density.density).roundToInt(), ((yRange?.let { p.dy.coerceIn(it) } ?: p.dy) * density.density).roundToInt()) }
         .graphicsLayer {
             scaleX = p.scale
             scaleY = p.scale
@@ -130,6 +132,14 @@ fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange
         }
     if (editing) {
         val sel = LayoutPrefs.selected == id
+        // Κρυμμένο: αχνό, με κόκκινο Χ από πάνω, για να φαίνεται ότι είναι κρυμμένο (πάτα το → «Δείξε»).
+        if (p.hidden) m = m.drawWithContent {
+            drawContent()
+            val red = androidx.compose.ui.graphics.Color(0xFFE53935)
+            val w = 4.dp.toPx()
+            drawLine(red, Offset(0f, 0f), Offset(size.width, size.height), w)
+            drawLine(red, Offset(size.width, 0f), Offset(0f, size.height), w)
+        }
         m = m
             .border(BorderStroke(if (sel) 3.dp else 1.5.dp, if (sel) c.accent else c.base.text.copy(alpha = 0.7f)), RoundedCornerShape(Radius.md))
             .pointerInput(id, landscape, p.scale) {
@@ -152,7 +162,8 @@ fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange
                             val k = p.scale / density.density
                             LayoutPrefs.update(id, landscape) {
                                 val ny = it.dy + d.y * k
-                                it.copy(dx = it.dx + d.x * k, dy = yRange?.let { r -> ny.coerceIn(r) } ?: ny)
+                                val nx = it.dx + d.x * k
+                                it.copy(dx = xRange?.let { r -> nx.coerceIn(r) } ?: nx, dy = yRange?.let { r -> ny.coerceIn(r) } ?: ny)
                             }
                         }
                     }
@@ -180,6 +191,7 @@ fun LayoutEditBar(modifier: Modifier = Modifier) {
         Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             Text(
                 if (sel == null) tr("Αλλαγή διάταξης: σύρε ό,τι θες όπου θες. Πάτα ένα στοιχείο για μέγεθος ή απόκρυψη.")
+                else if (p?.hidden == true) trf("{0} · κρυμμένο", LayoutPrefs.selectedLabel)
                 else LayoutPrefs.selectedLabel,
                 style = MotoType.body, color = c.base.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
