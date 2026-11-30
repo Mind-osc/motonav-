@@ -156,6 +156,12 @@ class RoutingSources(
         return "datafile" in m || ".rd5" in m || "segment" in m
     }
 
+    /** Βγήκε διαδρομή (GeoJSON/GPX); αλλιώς είναι μήνυμα λάθους. */
+    private fun isTrack(result: String?): Boolean {
+        val t = result?.trimStart() ?: return false
+        return t.startsWith("{") || t.startsWith("<")
+    }
+
     override fun getTrackFromParams(params: Bundle): String? {
         val points = params.getString("lonlats")?.split('|')?.mapNotNull { p ->
             val parts = p.split(',')
@@ -166,11 +172,14 @@ class RoutingSources(
         var last: String? = null
         if (points.isNotEmpty() && RoutingData.covers(context, points)) {
             last = runCatching { embedded.track(Bundle(params)) }.getOrElse { it.message ?: it.toString() }
-            if (!noData(last)) { lastSource = "embedded"; return last }
+            if (isTrack(last)) { lastSource = "embedded"; return last }
         }
         appService()?.let { s ->
-            last = runCatching { s.getTrackFromParams(Bundle(params)) }.getOrElse { it.message ?: it.toString() }
-            if (!noData(last)) { lastSource = "app"; return last }
+            // Η εφαρμογή BRouter: μόνο αν έβγαλε διαδρομή. Με οποιοδήποτε λάθος (χωρίς δεδομένα για εκεί,
+            // «operation killed by thread-priority-watchdog» κ.λπ.) πάμε στον server.
+            val r = runCatching { s.getTrackFromParams(Bundle(params)) }.getOrElse { it.message ?: it.toString() }
+            if (isTrack(r)) { lastSource = "app"; return r }
+            if (last == null || noData(last)) last = r
         }
         if (RoutingData.online(context)) {
             last = runCatching { OnlineBRouter.track(Bundle(params)) }.getOrElse { it.message ?: it.toString() }
