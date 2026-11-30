@@ -391,6 +391,8 @@ fun MapScreen(
     var centered by remember { mutableStateOf(false) }
     var trackingListenerAdded by remember { mutableStateOf(false) }
     var trackingDismissedAt by remember { mutableStateOf(0L) }
+    /** Η κάμερα ακολουθεί το βελάκι (κοιτάει προς τα εκεί που πας): μόνο τότε τεντώνεται το βελάκι για την κλίση. */
+    var cameraFollows by remember { mutableStateOf(true) }
     var lastCompassPush by remember { mutableStateOf(0L) }
     val styleUrl = if (c.base.isDark) STYLE_DARK else STYLE_LIGHT
 
@@ -940,12 +942,11 @@ fun MapScreen(
             if (selectedFriend != null) { kotlinx.coroutines.delay(10_000); selectedFriend = null }
         }
         // Η κάμερα γέρνει (50°) μόνο στην πλοήγηση: τότε το βελάκι τεντώνεται για να μη φαίνεται πατημένο.
-        // Το βελάκι στέκεται πάντα «όρθιο» προς την οθόνη (pitch viewport): με όποια κλίση και περιστροφή
-        // με δύο δάχτυλα δεν παραμορφώνεται. (Παλιά τεντωνόταν, και στραβωνόταν όταν ο χάρτης δεν κοίταζε μπροστά.)
-        LaunchedEffect(style, cameraTilt, markerPrefs, c, hasLocation) {
+        // Όταν η κάμερα ακολουθεί (κοιτάει μπροστά), το βελάκι τεντώνεται για την κλίση και φαίνεται «όρθιο».
+        // Όταν γυρίσεις/γείρεις τον χάρτη με δύο δάχτυλα, μένει χωρίς τέντωμα: ξαπλωμένο στον χάρτη, χωρίς στράβωμα.
+        LaunchedEffect(style, cameraTilt, markerPrefs, c, cameraFollows) {
             val s = style ?: return@LaunchedEffect
-            s.addImage(PUCK_IMAGE, PuckArt.bitmap(context, markerPrefs, c.accent.toArgb(), 1f))
-            puckUpright(s)
+            s.addImage(PUCK_IMAGE, PuckArt.bitmap(context, markerPrefs, c.accent.toArgb(), if (cameraFollows) puckStretch(cameraTilt.toDouble()) else 1f))
         }
         // Ζουμ ανάλογα με την ταχύτητα (κάθε ~3 s, μόνο όταν η κάμερα σε ακολουθεί).
         var lastAutoZoomAt by remember { mutableStateOf(0L) }
@@ -1001,8 +1002,11 @@ fun MapScreen(
             m.locationComponent.addOnCameraTrackingChangedListener(object : OnCameraTrackingChangedListener {
                 override fun onCameraTrackingDismissed() {
                     trackingDismissedAt = SystemClock.elapsedRealtime()
+                    cameraFollows = false
                 }
-                override fun onCameraTrackingChanged(currentMode: Int) = Unit
+                override fun onCameraTrackingChanged(currentMode: Int) {
+                    cameraFollows = currentMode == CameraMode.TRACKING_GPS || currentMode == CameraMode.TRACKING_COMPASS
+                }
             })
         }
         LaunchedEffect(gps.value.location) {
@@ -3022,22 +3026,8 @@ private const val PUCK_IMAGE = "moto-puck"
 /** Τέντωμα του βελακιού ώστε με κλίση κάμερας tiltDeg να φαίνεται με τις σωστές αναλογίες. */
 internal fun puckStretch(tiltDeg: Double): Float = (1.0 / kotlin.math.cos(Math.toRadians(tiltDeg.coerceIn(0.0, 70.0)))).toFloat()
 
-/** Τα layers του βελακιού χωρίς προοπτική: ίδιο σχήμα σε κάθε κλίση/περιστροφή του χάρτη. */
-internal fun puckUpright(style: Style) {
-    listOf(
-        org.maplibre.android.location.LocationComponentConstants.FOREGROUND_LAYER,
-        org.maplibre.android.location.LocationComponentConstants.BACKGROUND_LAYER,
-        org.maplibre.android.location.LocationComponentConstants.SHADOW_LAYER,
-        org.maplibre.android.location.LocationComponentConstants.BEARING_LAYER,
-    ).forEach { id ->
-        (style.getLayer(id) as? org.maplibre.android.style.layers.SymbolLayer)?.setProperties(
-            org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment(org.maplibre.android.style.layers.Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
-        )
-    }
-}
-
 private fun showMyLocation(context: Context, map: MapLibreMap, style: Style, c: AppColors, marker: MarkerPrefs, tiltDeg: Double = 0.0) {
-    style.addImage(PUCK_IMAGE, PuckArt.bitmap(context, marker, c.accent.toArgb(), 1f))
+    style.addImage(PUCK_IMAGE, PuckArt.bitmap(context, marker, c.accent.toArgb(), puckStretch(tiltDeg)))
     val options = LocationComponentOptions.builder(context)
         // Βελάκι με περίγραμμα (εικόνα στο στυλ του χάρτη), με διακριτική σκιά. Χωρίς κύκλο ακρίβειας.
         .gpsDrawable(R.drawable.puck_arrow)
@@ -3065,7 +3055,6 @@ private fun showMyLocation(context: Context, map: MapLibreMap, style: Style, c: 
     } else {
         lc.applyStyle(options)
     }
-    puckUpright(style)
 }
 
 private fun hasLocationPermission(context: Context): Boolean =
