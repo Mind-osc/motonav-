@@ -269,6 +269,12 @@ fun QuickActionsPanel(
                         ActionTile({ MIcon(androidx.compose.material.icons.Icons.Filled.Edit, amber) }, tr("Αναφορά χάρτη"), tr("Λείπει δρόμος…"), amber, Modifier.weight(1f), onMapReport)
                         ActionTile({ MIcon(androidx.compose.material.icons.Icons.Filled.Warning, orange) }, tr("Κίνδυνος / κάμερα"), tr("Για όλους"), orange, Modifier.weight(1f), onHazard)
                     }
+                    // Αλλαγή διάταξης: κλείνει το μενού και τα στοιχεία της οθόνης σέρνονται με το δάχτυλο.
+                    TextChoice(tr("✥ Αλλαγή διάταξης οθόνης"), false, {
+                        app.motonav.ui.LayoutPrefs.editing = true
+                        app.motonav.ui.LayoutPrefs.selected = null
+                        onClose()
+                    }, Modifier.fillMaxWidth())
                     SectionTitle(tr("Θέμα"))
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         listOf(app.motonav.ui.theme.ThemeMode.DARK to tr("Σκούρο"), app.motonav.ui.theme.ThemeMode.LIGHT to tr("Φωτεινό"), app.motonav.ui.theme.ThemeMode.AUTO to tr("Αυτόματο")).forEach { (mode, label) ->
@@ -281,12 +287,24 @@ fun QuickActionsPanel(
                             SwitchRow(tr("Φωνή πλοήγησης"), null, !muted, compact = true) { onMute() }
                             SwitchRow(tr("Φωνή για κάμερες"), null, display.cameraVoice, compact = true) { onDisplayChange(display.copy(cameraVoice = it)) }
                             SwitchRow(tr("Βορράς πάνω"), tr("Αλλιώς η κατεύθυνσή σου πάνω"), CameraPrefs.northUp, compact = true) { if (it != CameraPrefs.northUp) onToggleNorth() }
-                            SwitchRow(tr("Λιγότερη κλίση χάρτη"), tr("Στην πλοήγηση: 40° αντί για 56°"), display.navTilt < 50, compact = true) { onDisplayChange(display.copy(navTilt = if (it) 40 else 56)) }
+                            // Χάρτης στην πλοήγηση: 2D (επίπεδος, από πάνω) ή 3D (με κλίση).
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.xs),
+                                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(tr("Χάρτης"), style = MotoType.body, color = LocalAppColors.current.base.text, modifier = Modifier.weight(1f))
+                                TextChoice("2D", selected = display.navTilt == 0, onClick = { onDisplayChange(display.copy(navTilt = 0)) })
+                                TextChoice(tr("3D λίγη"), selected = display.navTilt in 1..49, onClick = { onDisplayChange(display.copy(navTilt = 40)) })
+                                TextChoice("3D", selected = display.navTilt >= 50, onClick = { onDisplayChange(display.copy(navTilt = 56)) })
+                            }
                             SwitchRow(tr("Χρώμα κλίσης στη γραμμή"), tr("Κίτρινο 4–7 %, πορτοκαλί 7–10 %, κόκκινο > 10 %"), display.slopeColors, compact = true) {
                                 onDisplayChange(display.copy(slopeColors = it))
                             }
                             SwitchRow(tr("Φωτισμός όταν περνάς το όριο"), null, display.overspeedGlow, compact = true) { onDisplayChange(display.copy(overspeedGlow = it)) }
                             SwitchRow(tr("Μέρη για μηχανόβιους"), null, display.showSpots, compact = true) { onDisplayChange(display.copy(showSpots = it)) }
+                            SwitchRow(tr("Κουμπιά zoom ＋ / −"), null, display.zoomButtons, compact = true) { onDisplayChange(display.copy(zoomButtons = it)) }
+                            if (display.tomtomKey.isNotBlank()) SwitchRow(tr("Κίνηση σε όλους τους δρόμους"), null, display.trafficAllRoads, compact = true) { onDisplayChange(display.copy(trafficAllRoads = it)) }
                             SwitchRow(tr("Ανάγλυφο βουνών"), null, display.showRelief, compact = true) { onDisplayChange(display.copy(showRelief = it)) }
                             SwitchRow(tr("Εξοικονόμηση ενέργειας"), null, display.powerSave, compact = true) { onDisplayChange(display.copy(powerSave = it)) }
                             SwitchRow(tr("Αυτοκίνητο"), tr("Διαδρομές για αυτοκίνητο"), display.car, compact = true) { onDisplayChange(display.copy(car = it)) }

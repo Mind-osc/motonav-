@@ -123,8 +123,10 @@ fun OfflineMapsScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             if (showCountries) {
+                app.motonav.search.CountrySearch.progress?.let { Text(it, style = MotoType.label, color = c.base.text) }
+                app.motonav.search.CountrySearch.error?.let { Text(it, style = MotoType.label, color = c.accent) }
                 Text(
-                    tr("Κύριοι δρόμοι και πόλεις, όπως η Ελλάδα, μαζί με τα δεδομένα διαδρομών της χώρας: διαδρομές και χωρίς internet."),
+                    tr("Κύριοι δρόμοι και πόλεις, όπως η Ελλάδα, μαζί με τα δεδομένα διαδρομών και την αναζήτηση της χώρας (πόλεις, δρόμοι, ταχυδρομικοί κώδικες): όλα και χωρίς internet."),
                     style = MotoType.label,
                     color = c.base.textMuted,
                 )
@@ -132,14 +134,21 @@ fun OfflineMapsScreen(onBack: () -> Unit) {
                     val b = country.bounds
                     val tiles = remember(country.name) { OfflineMaps.tileCount(b[0], b[1], b[2], b[3], OfflineMaps.GREECE_MAX_ZOOM) }
                     val have = OfflineMaps.saved.any { it.name == country.name }
+                    val hasSearch = remember(country.code, app.motonav.search.CountrySearch.version) { app.motonav.search.CountrySearch.has(context, country.code) }
                     TextChoice(
-                        if (have) "${country.name} ✓" else trf("{0} ({1} κομμάτια)", country.name, n(tiles)),
+                        when {
+                            have && hasSearch -> "${country.name} ✓"
+                            have -> trf("{0} ✓ · πάτα για την αναζήτηση", country.name)
+                            else -> trf("{0} ({1} κομμάτια)", country.name, n(tiles))
+                        },
                         selected = false,
                         onClick = {
                             if (!OfflineMaps.busy && !have) OfflineMaps.download(context, country.name, b, OfflineMaps.GREECE_MAX_ZOOM)
                             // και τα δεδομένα διαδρομών της (μέσα στο Streetwolf, χωρίς την εφαρμογή BRouter)
                             val missing = app.motonav.routing.RoutingData.tilesForBounds(b).filterNot { app.motonav.routing.RoutingData.has(context, it) }
                             if (missing.isNotEmpty()) app.motonav.routing.RoutingData.download(context, missing)
+                            // και η αναζήτηση χωρίς internet (πόλεις, δρόμοι, ΤΚ)
+                            if (!hasSearch) app.motonav.search.CountrySearch.download(context, country.code, country.name)
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -184,7 +193,12 @@ fun OfflineMapsScreen(onBack: () -> Unit) {
                             if (confirmDelete == item.name) tr("Σίγουρα;") else tr("Σβήσε"),
                             selected = false,
                             onClick = {
-                                if (confirmDelete == item.name) { OfflineMaps.delete(context, item); confirmDelete = null } else confirmDelete = item.name
+                                if (confirmDelete == item.name) {
+                                    OfflineMaps.delete(context, item)
+                                    // μαζί και η αναζήτηση της χώρας (αν είναι χώρα)
+                                    OfflineMaps.COUNTRIES.firstOrNull { it.name == item.name }?.let { app.motonav.search.CountrySearch.delete(context, it.code) }
+                                    confirmDelete = null
+                                } else confirmDelete = item.name
                             },
                         )
                     }

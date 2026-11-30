@@ -130,6 +130,7 @@ fun SearchScreen(
     onBrowseMap: (String, List<Place>) -> Unit = { _, _ -> },
 ) {
     val c = LocalAppColors.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val search = remember(tomtomKey) { PlaceSearch(tomtomKey) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
@@ -253,7 +254,7 @@ fun SearchScreen(
     // Και με κείμενο (π.χ. «coffee island», «shell», «φαρμακείο»): όσα ταιριάζουν και είναι ως 5 km γύρω σου.
     val placeKinds = remember { setOf("city", "town", "village", "hamlet", "suburb", "municipality", "locality", "neighbourhood", "quarter", "island", "administrative", "county", "state", "region") }
     val mapped = when {
-        selected != null -> emptyList()
+        selected != null -> listOfNotNull(selected) // το σημείο που διάλεξες, στον χάρτη (focus)
         category != null -> {
             val nearBy = near?.let { n -> results.filter { Geo.distance(n, it.latLon) <= 3000 } } ?: results
             nearBy.ifEmpty { results.take(10) }
@@ -315,7 +316,10 @@ fun SearchScreen(
                     loading -> Hint(tr("Ψάχνω…"))
                     error != null -> Hint(error!!)
                     moving && idle -> Hint(tr("Όσο κινείσαι: κατηγορία ή πρόσφατο. Για να γράψεις, σταμάτα."))
-                    selected == null && searchedOnce && results.isEmpty() && !idle -> Hint(tr("Δεν βρέθηκε τίποτα."))
+                    selected == null && searchedOnce && results.isEmpty() && !idle -> Hint(
+                        if (app.motonav.routing.RoutingData.online(context)) tr("Δεν βρέθηκε τίποτα.")
+                        else tr("Δεν βρέθηκε τίποτα χωρίς internet. Βρίσκω μόνο μέρη στην Ελλάδα και στις χώρες που έχεις κατεβάσει (Ρυθμίσεις → Χάρτης → Χάρτες χωρίς internet → Άλλες χώρες). Αλλιώς: ψάξ' το με internet και πάτα ★, ή πάτα κατευθείαν στον χάρτη."),
+                    )
                 }
                 // Όσα έχεις ψάξει ή πάει ξανά και ταιριάζουν με ό,τι γράφεις: πρώτα, έως 2, με ρολόι.
                 val past = if (selected == null && category == null && query.trim().length >= 2) {
@@ -331,8 +335,8 @@ fun SearchScreen(
                             PlaceRow(place, near, modifier = Modifier.animateItem(), icon = ImageVector.vectorResource(R.drawable.ic_history)) { onPick(place) }
                         }
                         items(results.filter { r -> past.none { Geo.distance(it.latLon, r.latLon) < 60 } }, key = { "${it.name}|${it.lat}|${it.lon}" }) { place ->
-                            // Πάτημα: κατευθείαν διαδρομή. Κράτημα: η κάρτα (Σπίτι/Δουλειά/★/Διόρθωση).
-                            PlaceRow(place, near, modifier = Modifier.animateItem(), onLongClick = { choose(place) }) { onPick(place) }
+                            // Πάτημα: ο χάρτης πάει στο σημείο (να δεις ότι είναι αυτό) με την κάρτα «Πάμε». Κράτημα: κατευθείαν διαδρομή.
+                            PlaceRow(place, near, modifier = Modifier.animateItem(), onLongClick = { onPick(place) }) { choose(place) }
                         }
                     }
                 }

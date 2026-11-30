@@ -39,20 +39,28 @@ object OfflineMaps {
     const val AREA_MAX_TILES = 30_000L
 
     /** Γειτονικές χώρες για ταξίδια (κύριοι δρόμοι και πόλεις, όπως η Ελλάδα): νότος, δύση, βορράς, ανατολή. */
-    class Country(val name: String, val bounds: DoubleArray)
+    /** code: το αρχείο αναζήτησης χωρίς internet της χώρας (release «search-data», δες CountrySearch). */
+    class Country(val name: String, val bounds: DoubleArray, val code: String)
     val COUNTRIES = listOf(
-        Country(tr("Κύπρος"), doubleArrayOf(34.5, 32.2, 35.75, 34.65)),
-        Country(tr("Αλβανία"), doubleArrayOf(39.6, 19.2, 42.7, 21.1)),
-        Country(tr("Βόρεια Μακεδονία"), doubleArrayOf(40.8, 20.4, 42.4, 23.1)),
-        Country(tr("Βουλγαρία"), doubleArrayOf(41.2, 22.3, 44.3, 28.7)),
-        Country(tr("Τουρκία (δυτική)"), doubleArrayOf(36.0, 26.0, 42.2, 32.0)),
-        Country(tr("Μαυροβούνιο"), doubleArrayOf(41.8, 18.4, 43.6, 20.4)),
-        Country(tr("Σερβία"), doubleArrayOf(42.2, 18.8, 46.2, 23.1)),
-        Country(tr("Βοσνία-Ερζεγοβίνη"), doubleArrayOf(42.5, 15.7, 45.3, 19.7)),
-        Country(tr("Κροατία"), doubleArrayOf(42.3, 13.4, 46.6, 19.5)),
-        Country(tr("Ρουμανία"), doubleArrayOf(43.6, 20.2, 48.3, 29.8)),
-        Country(tr("Ιταλία (νότια)"), doubleArrayOf(36.6, 12.3, 42.0, 18.6)),
-        Country(tr("Ιταλία (βόρεια)"), doubleArrayOf(42.0, 6.6, 47.1, 14.0)),
+        Country(tr("Κύπρος"), doubleArrayOf(34.5, 32.2, 35.75, 34.65), "cy"),
+        Country(tr("Αλβανία"), doubleArrayOf(39.6, 19.2, 42.7, 21.1), "al"),
+        Country(tr("Βόρεια Μακεδονία"), doubleArrayOf(40.8, 20.4, 42.4, 23.1), "mk"),
+        Country(tr("Βουλγαρία"), doubleArrayOf(41.2, 22.3, 44.3, 28.7), "bg"),
+        Country(tr("Τουρκία (δυτική)"), doubleArrayOf(36.0, 26.0, 42.2, 32.0), "tr-w"),
+        Country(tr("Μαυροβούνιο"), doubleArrayOf(41.8, 18.4, 43.6, 20.4), "me"),
+        Country(tr("Σερβία"), doubleArrayOf(42.2, 18.8, 46.2, 23.1), "rs"),
+        Country(tr("Βοσνία-Ερζεγοβίνη"), doubleArrayOf(42.5, 15.7, 45.3, 19.7), "ba"),
+        Country(tr("Κροατία"), doubleArrayOf(42.3, 13.4, 46.6, 19.5), "hr"),
+        Country(tr("Ρουμανία"), doubleArrayOf(43.6, 20.2, 48.3, 29.8), "ro"),
+        Country(tr("Ιταλία (νότια)"), doubleArrayOf(36.6, 12.3, 42.0, 18.6), "it-s"),
+        Country(tr("Ιταλία (βόρεια)"), doubleArrayOf(42.0, 6.6, 47.1, 14.0), "it-n"),
+        Country(tr("Σλοβενία"), doubleArrayOf(45.4, 13.3, 46.9, 16.6), "si"),
+        Country(tr("Ουγγαρία"), doubleArrayOf(45.7, 16.1, 48.6, 22.9), "hu"),
+        Country(tr("Αυστρία"), doubleArrayOf(46.3, 9.5, 49.1, 17.2), "at"),
+        Country(tr("Ελβετία"), doubleArrayOf(45.8, 5.9, 47.9, 10.5), "ch"),
+        Country(tr("Τσεχία"), doubleArrayOf(48.5, 12.0, 51.1, 18.9), "cz"),
+        Country(tr("Σλοβακία"), doubleArrayOf(47.7, 16.8, 49.6, 22.6), "sk"),
+        Country(tr("Γερμανία"), doubleArrayOf(47.2, 5.8, 55.1, 15.1), "de"),
     )
 
     /** Πόσα πλακίδια έχει μια περιοχή από ζουμ 0 ως maxZoom. */

@@ -443,7 +443,7 @@ object PlaceParsers {
     /** Πεζά, χωρίς τόνους, ς → σ. */
     fun normalize(s: String): String {
         val d = java.text.Normalizer.normalize(s.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
-        return d.replace(Regex("\\p{Mn}+"), "").replace('ς', 'σ').trim()
+        return d.replace(Regex("\\p{Mn}+"), "").replace('ς', 'σ').replace("ß", "ss").trim()
     }
 
     private val placeKinds = setOf(

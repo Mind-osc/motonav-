@@ -153,7 +153,51 @@ object OfflineGazetteer {
         else -> tr("Τοποθεσία")
     }
 
+    /** Ταχυδρομικοί κώδικες Ελλάδας (assets/places/gr-postcodes.tsv: ΤΚ \t lat \t lon \t περιοχή). */
+    private class Postcode(val code: String, val lat: Double, val lon: Double, val area: String)
+    @Volatile private var postcodes: List<Postcode>? = null
+
+    private fun loadPostcodes(): List<Postcode> {
+        postcodes?.let { return it }
+        val ctx = appContext ?: return emptyList()
+        val list = runCatching {
+            ctx.assets.open("places/gr-postcodes.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.mapNotNull { line ->
+                    val f = line.split('\t')
+                    if (f.size < 3) return@mapNotNull null
+                    Postcode(f[0], f[1].toDoubleOrNull() ?: return@mapNotNull null, f[2].toDoubleOrNull() ?: return@mapNotNull null, f.getOrElse(3) { "" })
+                }.toList()
+            }
+        }.getOrDefault(emptyList())
+        postcodes = list
+        return list
+    }
+
+    /**
+     * Χωρίς internet: Ελλάδα (μέρη, οδοί, ΤΚ) και οι χώρες που έχεις κατεβάσει (CountrySearch).
+     * Πρώτα ό,τι είναι πιο κοντά σου (στη Γερμανία, πρώτα τα γερμανικά).
+     */
     fun search(query: String, near: LatLon?, limit: Int = 15): List<Place> {
+        val ctx = appContext
+        val greek = searchGreece(query, near, limit)
+        val foreign = if (ctx != null) runCatching { CountrySearch.search(ctx, query, near, limit) }.getOrDefault(emptyList()) else emptyList()
+        if (foreign.isEmpty()) return greek
+        if (greek.isEmpty()) return foreign
+        fun d(p: Place) = near?.let { Geo.distance(it, p.latLon) } ?: 0.0
+        return (if (d(foreign[0]) < d(greek[0])) foreign + greek else greek + foreign).take(limit)
+    }
+
+    private fun searchGreece(query: String, near: LatLon?, limit: Int): List<Place> {
+        // Ταχυδρομικός κώδικας («104 31», «10431»): μόνο αυτοί.
+        if (CountrySearch.looksLikePostcode(query) && query.none { it.isLetter() }) {
+            val code = query.replace(" ", "")
+            return loadPostcodes().asSequence()
+                .filter { it.code == code || (code.length >= 3 && it.code.startsWith(code)) }
+                .sortedWith(compareBy<Postcode> { if (it.code == code) 0 else 1 }.thenBy { p -> near?.let { Geo.distance(it, LatLon(p.lat, p.lon)) } ?: 0.0 })
+                .take(limit)
+                .map { Place(it.code.let { c -> if (c.length == 5) c.substring(0, 3) + " " + c.substring(3) else c }, listOf(tr("Ταχυδρομικός κώδικας"), it.area).filter { a -> a.isNotBlank() }.joinToString(" · ") + tr(" · χωρίς internet"), it.lat, it.lon, "postcode") }
+                .toList()
+        }
         val q = PlaceParsers.normalize(query)
         if (q.length < 2) return emptyList()
         data class Hit(val e: Entry, val score: Int)

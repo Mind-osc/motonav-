@@ -126,11 +126,29 @@ object OnlineBRouter {
         params.getString("extraParams")?.split('&')?.filter { '=' in it }?.forEach {
             add("profile:" + it.substringBefore('='), it.substringAfter('='))
         }
-        val (code, body) = http(URL_ROUTE + q)
-        if (code in 200..299 && body.trimStart().startsWith("{")) return body
+        // Ο server (brouter.de) κόβει αιτήματα όταν είναι φορτωμένος («operation killed by thread-priority-watchdog»,
+        // 503/429): ξαναδοκιμάζουμε μόνοι μας, με παύση 2″ και 5″.
+        var code = 0
+        var body = ""
+        for ((attempt, pause) in listOf(0L, 2_000L, 5_000L).withIndex()) {
+            if (pause > 0) Thread.sleep(pause)
+            val r = runCatching { http(URL_ROUTE + q) }.getOrElse { e -> if (attempt == 2) throw e else (0 to (e.message ?: "")) }
+            code = r.first; body = r.second
+            if (code in 200..299 && body.trimStart().startsWith("{")) return body
+            if (!busy(code, body)) break
+        }
         // Το ανεβασμένο προφίλ λήγει στον server: ξανά μία φορά.
         if (remote != null && !freshProfile && "profile" in body.lowercase()) return track(params, freshProfile = true)
+        if (busy(code, body)) return SERVER_BUSY + body.take(120)
         return body.ifBlank { "HTTP $code" }
+    }
+
+    /** Μήνυμα για «ο server είναι φορτωμένος» (το αναγνωρίζει η εφαρμογή και δείχνει ελληνικό μήνυμα). */
+    const val SERVER_BUSY = "server busy: "
+
+    private fun busy(code: Int, body: String): Boolean {
+        val b = body.lowercase()
+        return code == 503 || code == 429 || code == 502 || code == 504 || "watchdog" in b || "killed" in b || "timeout" in b || "timed out" in b
     }
 }
 

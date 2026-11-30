@@ -393,23 +393,19 @@ object TrafficLayer {
                 PropertyFactory.lineWidth(
                     Expression.interpolate(
                         Expression.linear(), zoom,
-                        Expression.stop(10, 1.0f), Expression.stop(14, 1.8f), Expression.stop(18, 3.0f),
+                        // Πάνω στον δρόμο και σχεδόν όσο φαρδύς είναι (όπως τα χρώματα κλίσης στη γραμμή).
+                        Expression.stop(10, 2.0f), Expression.stop(13, 3.5f), Expression.stop(15, 6.0f), Expression.stop(18, 12.0f),
                     )
                 ),
                 // Λίγο δεξιά από τον άξονα, μέσα στον δρόμο (≈ 1/3 του πλάτους του): κάθε κατεύθυνση στη δική της
                 // λωρίδα. Οι δρόμοι του TomTom και του OpenStreetMap διαφέρουν μερικά μέτρα, οπότε μεγαλύτερο
                 // offset έβγαζε τη γραμμή έξω από τον δρόμο.
-                PropertyFactory.lineOffset(
-                    Expression.interpolate(
-                        Expression.exponential(1.3f), zoom,
-                        Expression.stop(10, 0.5f), Expression.stop(14, 1.2f), Expression.stop(16, 2.2f), Expression.stop(18, 3.8f), Expression.stop(20, 6.0f),
-                    )
-                ),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 PropertyFactory.lineOpacity(0.95f),
             )
-        val below = MapContrast.firstLabelLayerId(style) ?: "moto-route-casing"
+        // Πάνω από όλους τους δρόμους (και τα χρώματά τους), κάτω από τη γραμμή της διαδρομής και τα ονόματα.
+        val below = "moto-route-casing".takeIf { style.getLayer(it) != null } ?: MapContrast.firstLabelLayerId(style) ?: "moto-route-casing"
         if (style.getLayer(below) != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
     }
 
@@ -458,12 +454,15 @@ object CameraLayer {
                 PropertyFactory.circleRadius(
                     Expression.interpolate(
                         Expression.linear(), Expression.zoom(),
-                        Expression.stop(10, 2.5f), Expression.stop(15, 5.5f), Expression.stop(18, 8f),
+                        // Πιο μικρές από πριν (ήταν 2.5 → 8): στο ξεζουμαρισμένο να μη γεμίζει ο χάρτης κουκκίδες.
+                        Expression.stop(10, 1.6f), Expression.stop(13, 2.6f), Expression.stop(15, 4f), Expression.stop(18, 6.5f),
                     )
                 ),
                 PropertyFactory.circleColor(android.graphics.Color.parseColor("#FFD23F")),
                 PropertyFactory.circleStrokeColor(android.graphics.Color.parseColor("#07080B")),
-                PropertyFactory.circleStrokeWidth(2f),
+                PropertyFactory.circleStrokeWidth(
+                    Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 1f), Expression.stop(15, 1.5f), Expression.stop(18, 2f)),
+                ),
             )
             layer.minZoom = 10f
             val below = LocationComponentConstants.SHADOW_LAYER

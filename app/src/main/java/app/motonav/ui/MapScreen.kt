@@ -262,6 +262,7 @@ fun MapScreen(
         askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
     LaunchedEffect(Unit) { if (!hasLocation) requestLocation() }
+    LaunchedEffect(Unit) { LayoutPrefs.init(context) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     // Μπαταρία: στο παρασκήνιο GPS μόνο αν πλοηγείσαι ή μοιράζεσαι θέση στην παρέα.
@@ -809,6 +810,20 @@ fun MapScreen(
             if (shownPins.isEmpty()) return@LaunchedEffect
             // Όλα τα σημεία (και εσύ) στο πάνω μέρος της οθόνης, πάνω από το φύλλο της αναζήτησης.
             if (m.locationComponent.isLocationComponentActivated) m.locationComponent.cameraMode = CameraMode.NONE
+            // Ένα σημείο (διάλεξες αποτέλεσμα): ο χάρτης πάει πάνω του, κοντά, για να δεις ότι είναι αυτό που ψάχνεις.
+            if (shownPins.size == 1) {
+                val p = shownPins[0]
+                val bottomPad = if (landscape) 40.0 * density else m.height * 0.45
+                runCatching {
+                    m.animateCamera(CameraUpdateFactory.newCameraPosition(
+                        org.maplibre.android.camera.CameraPosition.Builder()
+                            .target(LatLng(p.lat, p.lon)).zoom(16.0).tilt(0.0)
+                            .padding(0.0, 100.0 * density, 0.0, bottomPad)
+                            .build(),
+                    ), 700)
+                }
+                return@LaunchedEffect
+            }
             val me = gps.value.location ?: gps.value.lastKnown
             val b = LatLngBounds.Builder().apply {
                 shownPins.forEach { include(LatLng(it.lat, it.lon)) }
@@ -839,10 +854,10 @@ fun MapScreen(
             if (display.showSpots) SpotLayer.set(s, spots.filter { it.kind.name !in display.hiddenSpots }, density, c.base.text.toArgb(), c.base.bg.toArgb())
             else SpotLayer.clear(s)
         }
-        // Η κίνηση φαίνεται μόνο ως χρώμα πάνω στη γραμμή της διαδρομής· καθόλου γραμμές δίπλα στους δρόμους.
-        LaunchedEffect(style) {
+        // Κίνηση πάνω στη διαδρομή πάντα· σε όλους τους δρόμους μόνο αν το ανοίξεις (Ρυθμίσεις / Γρήγορες ενέργειες).
+        LaunchedEffect(style, display.trafficAllRoads, display.tomtomKey) {
             val s = style ?: return@LaunchedEffect
-            TrafficLayer.set(s, null, c.base.isDark)
+            TrafficLayer.set(s, display.tomtomKey.takeIf { display.trafficAllRoads }, c.base.isDark)
         }
         LaunchedEffect(style, session.route, session.routeTraffic, display.showTraffic, session.state?.segIndex, session.navigating) {
             val s = style ?: return@LaunchedEffect
@@ -1478,8 +1493,8 @@ fun MapScreen(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
-                        TopContent(session, gps.value, hasLocation, requestLocation, cameraAlert, cameraMarkedAt, shownTrack != null, onClearTrack, cameraToDelete != null, deleteCamera, { id -> cameraToDelete = id }, followTrack, turnOnGps, friendPill, onFriendPill, recording || voxTalking, display.roadColors, spotsLoading && !session.navigating)
-                        navExtras()
+                        Box(Modifier.movable("top", tr("Οδηγίες στροφής"))) { TopContent(session, gps.value, hasLocation, requestLocation, cameraAlert, cameraMarkedAt, shownTrack != null, onClearTrack, cameraToDelete != null, deleteCamera, { id -> cameraToDelete = id }, followTrack, turnOnGps, friendPill, onFriendPill, recording || voxTalking, display.roadColors, spotsLoading && !session.navigating) }
+                        Column(Modifier.fillMaxWidth().movable("extras", tr("Βενζίνη, στάσεις, ειδοποιήσεις")), verticalArrangement = Arrangement.spacedBy(Space.sm)) { navExtras() }
                         if (!session.navigating && session.destination != null) {
                             // Η κάρτα «Ξεκίνα» μένει όπου ήταν: με κενό για την κάμερα της οθόνης.
                             Box(Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
@@ -1493,15 +1508,16 @@ fun MapScreen(
                             Modifier.align(Alignment.BottomStart),
                             verticalArrangement = Arrangement.spacedBy(Space.sm),
                         ) {
-                            NextPoisBar(nextPois, progressNow, { p -> session.addStopNow(p.place.latLon, p.place.name) })
+                            NextPoisBar(nextPois, progressNow, { p -> session.addStopNow(p.place.latLon, p.place.name) }, modifier = Modifier.movable("pois", tr("Επόμενα στη διαδρομή")))
                             RideIconButton(
                                 ImageVector.vectorResource(if (session.muted) R.drawable.ic_voice_off else R.drawable.ic_voice),
                                 if (session.muted) tr("Άνοιγμα φωνής") else tr("Σίγαση φωνής"),
                                 session::toggleMute,
                                 kind = if (session.muted) ButtonKind.SECONDARY else ButtonKind.PRIMARY,
                                 size = sizes.smallButton,
+                                modifier = Modifier.movable("mute", tr("Φωνή (σίγαση)")),
                             )
-                            if (st != null) TripBar(st, Modifier.width(330.dp).height(sizes.button), compact = true, delayS = tripDelayS, doneBeforeM = session.tripDoneM)
+                            if (st != null) TripBar(st, Modifier.movable("trip", tr("Άφιξη, χρόνος, απόσταση")).width(330.dp).height(sizes.button), compact = true, delayS = tripDelayS, doneBeforeM = session.tripDoneM)
                         }
                     }
                     // Πάνω δεξιά: κουμπιά και καιρός.
@@ -1510,7 +1526,7 @@ fun MapScreen(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                             if (groupActive) TalkButton(sizes.smallButton, { recording = it })
                             RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton)
                             quickButton(sizes.smallButton)
@@ -1518,15 +1534,15 @@ fun MapScreen(
                             if (!session.navigating) browseButtons()
                         }
                         // Pill μουσικής: κάτω από τα κουμπιά, με μικρό κενό.
-                        MediaPill(docked = true)
-                        if (!display.customStatus) WeatherPill(session.weather, session.state?.progressM ?: 0.0)
+                        Box(Modifier.movable("media", tr("Μουσική"))) { MediaPill(docked = true) }
+                        if (!display.customStatus) Box(Modifier.movable("weather", tr("Καιρός"))) { WeatherPill(session.weather, session.state?.progressM ?: 0.0) }
                         else if (weatherOpen) WeatherPill(session.weather, session.state?.progressM ?: 0.0, startExpanded = true, onClose = { weatherOpen = false })
                     }
                     // Κάτω δεξιά: όργανα και ταχύτητα.
                     // Κάτω δεξιά: ✕ πάνω από την ταχύτητα.
                     Column(Modifier.align(Alignment.BottomEnd).onSizeChanged { rightBottomPx = it.height }, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, kind = ButtonKind.STOP, size = sizes.smallButton)
-                        gauges()
+                        if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, Modifier.movable("close", tr("Τέλος πλοήγησης")), kind = ButtonKind.STOP, size = sizes.smallButton)
+                        Box(Modifier.movable("speed", tr("Ταχύτητα και πυξίδα"))) { gauges() }
                     }
                 }
             } else {
@@ -1538,11 +1554,11 @@ fun MapScreen(
                             .onSizeChanged { rightTopPx = it.height },
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
-                        TopContent(session, gps.value, hasLocation, requestLocation, cameraAlert, cameraMarkedAt, shownTrack != null, onClearTrack, cameraToDelete != null, deleteCamera, { id -> cameraToDelete = id }, followTrack, turnOnGps, friendPill, onFriendPill, recording || voxTalking, display.roadColors, spotsLoading && !session.navigating)
-                        navExtras()
+                        Box(Modifier.movable("top", tr("Οδηγίες στροφής"))) { TopContent(session, gps.value, hasLocation, requestLocation, cameraAlert, cameraMarkedAt, shownTrack != null, onClearTrack, cameraToDelete != null, deleteCamera, { id -> cameraToDelete = id }, followTrack, turnOnGps, friendPill, onFriendPill, recording || voxTalking, display.roadColors, spotsLoading && !session.navigating) }
+                        Column(Modifier.fillMaxWidth().movable("extras", tr("Βενζίνη, στάσεις, ειδοποιήσεις")), verticalArrangement = Arrangement.spacedBy(Space.sm)) { navExtras() }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             // Ο καιρός είναι πάνω πάνω (στο καρτελάκι). Εδώ μόνο η λίστα όταν τον πατήσεις.
-                            if (!display.customStatus) WeatherPill(session.weather, session.state?.progressM ?: 0.0)
+                            if (!display.customStatus) Box(Modifier.movable("weather", tr("Καιρός"))) { WeatherPill(session.weather, session.state?.progressM ?: 0.0) }
                             else if (weatherOpen) WeatherPill(session.weather, session.state?.progressM ?: 0.0, startExpanded = true, onClose = { weatherOpen = false })
                         }
                     }
@@ -1570,12 +1586,12 @@ fun MapScreen(
                                 if (session.navigating) {
                                     // Πυξίδα, από κάτω υψόμετρο, από κάτω η κάμερα.
                                     if (groupActive) TalkButton(sizes.smallButton, { recording = it })
-                                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
                                         RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton)
                                         quickButton(sizes.smallButton)
                                         appsButton(sizes.smallButton)
                                     }
-                                    NextPoisBar(nextPois, progressNow, { p -> session.addStopNow(p.place.latLon, p.place.name) })
+                                    NextPoisBar(nextPois, progressNow, { p -> session.addStopNow(p.place.latLon, p.place.name) }, modifier = Modifier.movable("pois", tr("Επόμενα στη διαδρομή")))
                                     // Τέρμα κάτω αριστερά: ηχείο, και δίπλα του άφιξη/χρόνος/απόσταση (το ✕ είναι πάνω από την ταχύτητα).
                                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                                         RideIconButton(
@@ -1584,14 +1600,14 @@ fun MapScreen(
                                             session::toggleMute,
                                             kind = if (session.muted) ButtonKind.SECONDARY else ButtonKind.PRIMARY,
                                             size = sizes.smallButton,
+                                            modifier = Modifier.movable("mute", tr("Φωνή (σίγαση)")),
                                         )
-                                        if (st != null) TripBar(st, Modifier.weight(1f).height(sizes.smallButton), compact = true, delayS = tripDelayS, narrow = true, doneBeforeM = session.tripDoneM)
+                                        if (st != null) TripBar(st, Modifier.weight(1f).movable("trip", tr("Άφιξη, χρόνος, απόσταση")).height(sizes.smallButton), compact = true, delayS = tripDelayS, narrow = true, doneBeforeM = session.tripDoneM)
                                     }
                                 }
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                                if (!session.navigating) {
-                                    // Πυξίδα, από κάτω υψόμετρο, από κάτω η κάμερα.
+                                if (!session.navigating) Column(Modifier.movable("buttons", tr("Κουμπιά")), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                                     if (groupActive) TalkButton(sizes.smallButton, { recording = it })
                                     RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton)
                                     quickButton(sizes.smallButton)
@@ -1599,8 +1615,8 @@ fun MapScreen(
                                     RideIconButton(Icons.Filled.Search, tr("Αναζήτηση"), { showSearch = true }, size = sizes.smallButton)
                                     RideIconButton(Icons.Filled.Settings, tr("Ρυθμίσεις"), onOpenSettings, size = sizes.smallButton)
                                 }
-                                if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, kind = ButtonKind.STOP, size = sizes.smallButton)
-                                gauges()
+                                if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, Modifier.movable("close", tr("Τέλος πλοήγησης")), kind = ButtonKind.STOP, size = sizes.smallButton)
+                                Box(Modifier.movable("speed", tr("Ταχύτητα και πυξίδα"))) { gauges() }
                             }
                         }
                     }
@@ -1667,11 +1683,37 @@ fun MapScreen(
                         ),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    GBar(instruments, resetG, if (landscape) sizes.speedBox * 1.15f else sizes.smallButton, Modifier.heightIn(min = 120.dp), portrait = !landscape)
+                    GBar(instruments, resetG, if (landscape) sizes.speedBox * 1.15f else sizes.smallButton, Modifier.movable("g", tr("Επιτάχυνση g")).heightIn(min = 120.dp), portrait = !landscape)
+                }
+            }
+            // Κουμπιά zoom ＋ / − (για γάντια / off-road): δεξιά στη μέση, αριστερά από τη λωρίδα g.
+            if (display.zoomButtons && !pip) {
+                val dens = LocalDensity.current
+                val gW = if (display.showGMeter && !(!session.navigating && session.destination != null)) {
+                    (if (landscape) sizes.speedBox * 1.15f else sizes.smallButton) + Space.sm
+                } else 0.dp
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.navigationBars))
+                        .padding(Space.xs)
+                        .padding(
+                            top = with(dens) { rightTopPx.toDp() } + Space.md,
+                            bottom = with(dens) { rightBottomPx.toDp() } + Space.md,
+                            end = gW,
+                        ),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Column(Modifier.movable("zoom", tr("Κουμπιά zoom")), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        RideIconButton(Icons.Filled.Add, tr("Μεγέθυνση"), { map?.animateCamera(CameraUpdateFactory.zoomBy(1.0), 250) }, size = sizes.smallButton)
+                        RideIconButton(ImageVector.vectorResource(R.drawable.ic_zoom_out), tr("Σμίκρυνση"), { map?.animateCamera(CameraUpdateFactory.zoomBy(-1.0), 250) }, size = sizes.smallButton)
+                    }
                 }
             }
             // Pill μουσικής (Spotify κ.λπ.) πάνω πάνω στο κέντρο.
             if (!landscape) MediaPill()
+            // Αλλαγή διάταξης: η μπάρα με μέγεθος/απόκρυψη/τέλος, στη μέση της οθόνης.
+            if (LayoutPrefs.editing && !pip) Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) { LayoutEditBar() }
             MediaHandle()
         }
         if (reportOpen && !pip) ReportSheet(
@@ -2675,6 +2717,8 @@ private fun ErrorText(e: RoutingException) {
             trf("Το BRouter δεν έχει προφίλ αυτοκινήτου (car-fast, car-eco).\n({0})", e.message)
         RoutingException.Kind.NO_FIX -> e.message ?: ""
         RoutingException.Kind.TRAFFIC -> e.message ?: ""
+        RoutingException.Kind.SERVER_BUSY ->
+            tr("Ο server διαδρομών είναι φορτωμένος (δοκίμασα 3 φορές). Πάτα «Ξανά» σε λίγο, ή κατέβασε τα δεδομένα διαδρομών της χώρας για να βγαίνουν χωρίς server.")
         RoutingException.Kind.OTHER -> trf("Δεν βγήκε διαδρομή: {0}", e.message)
     }
     Text(text, style = MotoType.body, color = c.base.text)

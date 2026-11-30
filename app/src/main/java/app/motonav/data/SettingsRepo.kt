@@ -25,6 +25,10 @@ data class DisplayPrefs(
     val showGMeter: Boolean = true,
     /** Χρώματα κίνησης στον χάρτη (θέλει κλειδί TomTom). */
     val showTraffic: Boolean = true,
+    /** Κίνηση και σε όλους τους δρόμους του χάρτη (όχι μόνο πάνω στη διαδρομή). Κλειστό από προεπιλογή. */
+    val trafficAllRoads: Boolean = false,
+    /** Κουμπιά zoom ＋/− στον χάρτη. */
+    val zoomButtons: Boolean = false,
     /** Κλειδί TomTom του χρήστη. Μένει μόνο στο κινητό. */
     val tomtomKey: String = "",
     /** Κάμερες στον χάρτη και κίτρινη μπάρα 300 m πριν. */
@@ -114,6 +118,8 @@ class SettingsRepo(private val context: Context) {
     private val showAltitudeKey = booleanPreferencesKey("show_altitude")
     private val showGMeterKey = booleanPreferencesKey("show_gmeter")
     private val showTrafficKey = booleanPreferencesKey("show_traffic")
+    private val trafficAllKey = booleanPreferencesKey("traffic_all_roads")
+    private val zoomButtonsKey = booleanPreferencesKey("zoom_buttons")
     private val tomtomKeyKey = stringPreferencesKey("tomtom_key")
     private val showCamerasKey = booleanPreferencesKey("show_cameras")
     private val cameraVoiceKey = booleanPreferencesKey("camera_voice")
@@ -152,6 +158,8 @@ class SettingsRepo(private val context: Context) {
             showAltitude = p[showAltitudeKey] ?: true,
             showGMeter = p[showGMeterKey] ?: true,
             showTraffic = p[showTrafficKey] ?: true,
+            trafficAllRoads = p[trafficAllKey] ?: false,
+            zoomButtons = p[zoomButtonsKey] ?: false,
             tomtomKey = p[tomtomKeyKey] ?: "",
             showCameras = p[showCamerasKey] ?: true,
             cameraVoice = p[cameraVoiceKey] ?: true,
@@ -230,6 +238,8 @@ class SettingsRepo(private val context: Context) {
             p[showAltitudeKey] = d.showAltitude
             p[showGMeterKey] = d.showGMeter
             p[showTrafficKey] = d.showTraffic
+            p[trafficAllKey] = d.trafficAllRoads
+            p[zoomButtonsKey] = d.zoomButtons
             p[tomtomKeyKey] = d.tomtomKey.trim()
             p[showCamerasKey] = d.showCameras
             p[cameraVoiceKey] = d.cameraVoice

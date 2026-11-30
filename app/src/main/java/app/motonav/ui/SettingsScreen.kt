@@ -116,7 +116,7 @@ fun SettingsScreen(
                 "look" -> {
                     Group {
                         LinkRow(tr("Θέμα και χρώματα"), tr("Σκούρο / μαύρο / ανοιχτό / αυτόματο, χρώμα εφαρμογής"), onOpenAppearance)
-                        LinkRow(tr("Βελάκι και γραμμή"), tr("Σχήμα, μέγεθος, χρώματα, περίγραμμα, δική σου εικόνα"), onOpenMarker)
+                        LinkRow(tr("Βέλος και γραμμή"), tr("Σχήμα, μέγεθος, χρώματα, περίγραμμα, δική σου εικόνα"), onOpenMarker)
                     }
                     Group {
                         Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md)) {
@@ -158,7 +158,8 @@ fun SettingsScreen(
                             Text(tr("Κλίση χάρτη στην πλοήγηση"), style = MotoType.body, color = c.base.text)
                             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                                 TextChoice(tr("Κανονική · βλέπεις μακριά"), selected = display.navTilt >= 50, onClick = { onDisplayChange(display.copy(navTilt = 56)) }, modifier = Modifier.weight(1f))
-                                TextChoice(tr("Λιγότερη"), selected = display.navTilt < 50, onClick = { onDisplayChange(display.copy(navTilt = 40)) }, modifier = Modifier.weight(1f))
+                                TextChoice(tr("Λιγότερη"), selected = display.navTilt in 1..49, onClick = { onDisplayChange(display.copy(navTilt = 40)) }, modifier = Modifier.weight(1f))
+                                TextChoice("2D", selected = display.navTilt == 0, onClick = { onDisplayChange(display.copy(navTilt = 0)) }, modifier = Modifier.weight(0.6f))
                             }
                         }
                         SwitchRow(tr("Πολλές στροφές"), tr("Ο τύπος «Στροφές» ψάχνει πιο στριφτούς δρόμους, και με μεγαλύτερη παράκαμψη (έως 2× χρόνο)"), display.moreCurves) {
@@ -240,8 +241,11 @@ fun SettingsScreen(
                         color = if (display.tomtomKey.isBlank()) c.base.textMuted else c.base.success,
                     )
                 }
-                SwitchRow(tr("Χρώματα κίνησης στον χάρτη"), tr("Πράσινο, πορτοκαλί, κόκκινο"), display.showTraffic) {
+                SwitchRow(tr("Κίνηση πάνω στη διαδρομή"), tr("Πορτοκαλί και κόκκινο όπου έχει μποτιλιάρισμα"), display.showTraffic) {
                     onDisplayChange(display.copy(showTraffic = it))
+                }
+                SwitchRow(tr("Κίνηση σε όλους τους δρόμους"), tr("Γραμμές κίνησης του TomTom σε όλο τον χάρτη (θέλει κλειδί)"), display.trafficAllRoads) {
+                    onDisplayChange(display.copy(trafficAllRoads = it))
                 }
             }
 
@@ -338,7 +342,7 @@ fun SettingsScreen(
                         LinkRow(tr("Σχεδίαση διαδρομής"), tr("Φτιάξε διαδρομή στον χάρτη σημείο-σημείο, με εναλλακτικές, και κράτα την για όποτε θες"), onOpenPlanner)
                     }
                     Group {
-                        LinkRow(tr("Εμφάνιση"), tr("Θέμα, χρώματα, βελάκι, γραμμή, μέγεθος, ώρα και μπαταρία"), { onPage("look") })
+                        LinkRow(tr("Εμφάνιση"), tr("Θέμα, χρώματα, βέλος, γραμμή, μέγεθος, ώρα και μπαταρία"), { onPage("look") })
                         LinkRow(tr("Χάρτης"), tr("Κίνηση, εναλλακτικές, χωματόδρομοι, ανάγλυφο, ισοϋψείς, offline"), { onPage("map") })
                         LinkRow(tr("Όργανα"), tr("Κλισιόμετρο, πυξίδα, υψόμετρο, επιτάχυνση g"), { onPage("gauges") })
                         LinkRow(tr("Κάμερες και ειδοποιήσεις"), tr("Κάμερες, άκρες οθόνης, φωνή ορίου, βενζίνη"), { onPage("cameras") })

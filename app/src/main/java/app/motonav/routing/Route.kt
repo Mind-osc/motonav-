@@ -183,7 +183,7 @@ object Twistiness {
 }
 
 class RoutingException(message: String, val kind: Kind) : Exception(message) {
-    enum class Kind { NOT_INSTALLED, NO_DATA, NO_PROFILE, NO_FIX, TRAFFIC, OTHER }
+    enum class Kind { NOT_INSTALLED, NO_DATA, NO_PROFILE, NO_FIX, TRAFFIC, SERVER_BUSY, OTHER }
 }
 
 /**

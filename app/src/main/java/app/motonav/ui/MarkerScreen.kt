@@ -118,7 +118,7 @@ fun MarkerScreen(prefs: MarkerPrefs, onChange: (MarkerPrefs) -> Unit, onBack: ()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RideIconButton(Icons.AutoMirrored.Filled.ArrowBack, tr("Πίσω"), onBack, size = Touch.min)
                 Spacer(Modifier.width(Space.md))
-                Text(tr("Βελάκι και γραμμή"), style = MotoType.title, color = c.base.text)
+                Text(tr("Βέλος και γραμμή"), style = MotoType.title, color = c.base.text)
             }
             }
             Column(
@@ -154,10 +154,10 @@ fun MarkerScreen(prefs: MarkerPrefs, onChange: (MarkerPrefs) -> Unit, onBack: ()
 
             val isImage = prefs.shape == PuckShape.RED_IMAGE || prefs.shape == PuckShape.CUSTOM
             if (!isImage) {
-                Text(tr("Χρώμα βελακιού"), style = MotoType.title, color = c.base.text)
+                Text(tr("Χρώμα βέλους"), style = MotoType.title, color = c.base.text)
                 Swatches(prefs.fill) { onChange(prefs.copy(fill = it)) }
 
-                ToggleLine(tr("Περίγραμμα βελακιού"), prefs.outline) { onChange(prefs.copy(outline = it)) }
+                ToggleLine(tr("Περίγραμμα βέλους"), prefs.outline) { onChange(prefs.copy(outline = it)) }
                 if (prefs.outline) {
                     Swatches(prefs.outlineColor, allowTheme = false) { onChange(prefs.copy(outlineColor = it ?: AColor.WHITE)) }
                 }
@@ -213,7 +213,7 @@ private fun Preview(prefs: MarkerPrefs, version: Int) {
                 if (prefs.lineOutlineDp > 0f) drawPath(path, edge, style = Stroke(width = w + 2 * prefs.lineOutlineDp * density, cap = StrokeCap.Round))
                 drawPath(path, line, style = Stroke(width = w, cap = StrokeCap.Round))
             }
-            Image(bmp, contentDescription = tr("Προεπισκόπηση βελακιού"), modifier = Modifier.size((bmp.width / density).dp).padding(top = 40.dp))
+            Image(bmp, contentDescription = tr("Προεπισκόπηση βέλους"), modifier = Modifier.size((bmp.width / density).dp).padding(top = 40.dp))
         }
     }
 }

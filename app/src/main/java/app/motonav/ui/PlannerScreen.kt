@@ -405,6 +405,9 @@ fun PlannerScreen(
                 val ps = PlaceSearch(tomtomKey)
                 results = runCatching { ps.text(query, near) }.getOrDefault(emptyList())
                 searching = false
+                if (results.isEmpty() && !RoutingData.online(context)) {
+                    error = tr("Δεν βρέθηκε τίποτα χωρίς internet. Βρίσκω μόνο μέρη στην Ελλάδα και στις χώρες που έχεις κατεβάσει (Ρυθμίσεις → Χάρτης → Χάρτες χωρίς internet → Άλλες χώρες). Αλλιώς: ψάξ' το με internet και πάτα ★, ή πάτα κατευθείαν στον χάρτη.")
+                }
                 // Με internet αλλά βγήκαν μόνο τα «χωρίς internet»: να φαίνεται γιατί.
                 if (results.isNotEmpty() && results.all { it.detail.contains(tr("χωρίς internet")) } && RoutingData.online(context)) {
                     error = ps.lastError?.let { trf("Η αναζήτηση online απέτυχε: {0}", it) }

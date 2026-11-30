@@ -284,6 +284,7 @@ class BRouterClient(context: Context) {
     private fun classify(message: String): RoutingException {
         val m = message.lowercase(Locale.ROOT)
         val kind = when {
+            m.startsWith(OnlineBRouter.SERVER_BUSY) || "watchdog" in m -> RoutingException.Kind.SERVER_BUSY
             "datafile" in m || ".rd5" in m || "segment" in m -> RoutingException.Kind.NO_DATA
             "profile" in m && "not" in m -> RoutingException.Kind.NO_PROFILE
             else -> RoutingException.Kind.OTHER
