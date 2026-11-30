@@ -1569,6 +1569,9 @@ fun MapScreen(
                             quickButton(sizes.smallButton)
                             appsButton(sizes.smallButton)
                             if (!session.navigating) browseButtons()
+                            // Πλάγιο: το ✕ πάνω δεξιά, δίπλα στις συντομεύσεις (κάτω δεξιά έσπρωχνε τα zoom προς τα πάνω).
+                            // Νέο id: η παλιά μετατόπιση του ✕ (από τη θέση κάτω δεξιά) δεν ισχύει εδώ.
+                            if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, Modifier.movable("closeTop", tr("Τέλος πλοήγησης")), kind = ButtonKind.STOP, size = sizes.smallButton)
                         }
                         // Pill μουσικής: κάτω από τα κουμπιά, με μικρό κενό.
                         Box(Modifier.movable("media", tr("Μουσική"))) { MediaPill(docked = true) }
@@ -1576,9 +1579,7 @@ fun MapScreen(
                         else if (weatherOpen) WeatherPill(session.weather, session.state?.progressM ?: 0.0, startExpanded = true, onClose = { weatherOpen = false })
                     }
                     // Κάτω δεξιά: όργανα και ταχύτητα.
-                    // Κάτω δεξιά: ✕ πάνω από την ταχύτητα.
                     Column(Modifier.align(Alignment.BottomEnd).onSizeChanged { rightBottomPx = it.height }, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, Modifier.movable("close", tr("Τέλος πλοήγησης")), kind = ButtonKind.STOP, size = sizes.smallButton)
                         Box(Modifier.movable("speed", tr("Ταχύτητα και πυξίδα"))) { gauges() }
                     }
                 }
@@ -1720,7 +1721,7 @@ fun MapScreen(
                         ),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    GBar(instruments, resetG, if (landscape) sizes.speedBox * 1.15f else sizes.smallButton, Modifier.movable("g", tr("Επιτάχυνση g")).heightIn(min = 120.dp), portrait = !landscape)
+                    GBar(instruments, resetG, if (landscape) sizes.speedBox * 1.15f else sizes.smallButton, Modifier.movable("g", tr("Επιτάχυνση g"), parts = gBarParts(!landscape, LocalDensity.current.density)).heightIn(min = 120.dp), portrait = !landscape)
                 }
             }
             // Κουμπιά zoom ＋ / − (για γάντια / off-road): δεξιά στη μέση, αριστερά από τη λωρίδα g.

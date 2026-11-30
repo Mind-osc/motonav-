@@ -50,6 +50,14 @@ import kotlin.math.abs
  * Γραμμούλες στα μέγιστα. Πάνω, ενωμένο με τη λωρίδα προς τα αριστερά, κουτάκι με g, μέγιστα και 0–100.
  * Πάτημα στο κουτάκι = μηδενισμός.
  */
+/** Το ορατό σχήμα του g (για την «Αλλαγή διάταξης»): το κουτάκι πάνω αριστερά και η λεπτή λωρίδα δεξιά. Ο χώρος δίπλα στη λωρίδα μένει ελεύθερος. */
+fun gBarParts(portrait: Boolean, density: Float): (androidx.compose.ui.unit.IntSize) -> List<Rect> = { sz ->
+    val bw = (if (portrait) 9f else 12f) * density
+    val ph = (if (portrait) 78f else 56f) * density
+    val w = sz.width.toFloat()
+    listOf(Rect(0f, 0f, w, ph), Rect(w - bw, 0f, w, sz.height.toFloat()))
+}
+
 @Composable
 fun GBar(i: Instruments, onReset: () -> Unit, totalWidth: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, portrait: Boolean = false) {
     val c = LocalAppColors.current

@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -96,6 +98,10 @@ object LayoutPrefs {
         prefs?.edit()?.putString("all", o.toString())?.apply()
     }
 
+    /** Πού είναι τώρα κάθε στοιχείο στην οθόνη (px, ορατά σχήματα) — για να μην πέφτει το ένα πάνω στο άλλο. */
+    val shapes = HashMap<String, List<androidx.compose.ui.geometry.Rect>>()
+    var screen = androidx.compose.ui.geometry.Rect.Zero
+
     fun key(id: String, landscape: Boolean) = (if (landscape) "l:" else "p:") + id
 
     fun get(id: String, landscape: Boolean) = placements[key(id, landscape)] ?: Placement()
@@ -114,14 +120,25 @@ object LayoutPrefs {
  * Το στοιχείο `id` μετακινείται/μεγαλώνει/κρύβεται σύμφωνα με τη διάταξη. Στην επεξεργασία: περίγραμμα,
  * σύρσιμο με το δάχτυλο, πάτημα = επιλογή (για μέγεθος και απόκρυψη). Τα κουμπιά του δεν πατιούνται τότε.
  */
-fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange<Float>? = null, xRange: ClosedFloatingPointRange<Float>? = null): Modifier = composed {
+fun Modifier.movable(
+    id: String,
+    label: String,
+    yRange: ClosedFloatingPointRange<Float>? = null,
+    xRange: ClosedFloatingPointRange<Float>? = null,
+    /** Το ορατό σχήμα σε τοπικά px, αν δεν είναι όλο το κουτί (π.χ. g: κουτάκι + λεπτή λωρίδα). */
+    parts: ((androidx.compose.ui.unit.IntSize) -> List<androidx.compose.ui.geometry.Rect>)? = null,
+): Modifier = composed {
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val p = LayoutPrefs.get(id, landscape)
     val editing = LayoutPrefs.editing
     val c = LocalAppColors.current
     val density = LocalDensity.current
     var m: Modifier = this
-    if (p.hidden && !editing) return@composed m.requiredSize(0.dp)
+    androidx.compose.runtime.DisposableEffect(id) { onDispose { LayoutPrefs.shapes.remove(id) } }
+    if (p.hidden && !editing) {
+        LayoutPrefs.shapes.remove(id)
+        return@composed m.requiredSize(0.dp)
+    }
     m = m
         // yRange/xRange (dp): όριο μετακίνησης, π.χ. τα zoom να μένουν μέσα στην οθόνη.
         .offset { IntOffset(((xRange?.let { p.dx.coerceIn(it) } ?: p.dx) * density.density).roundToInt(), ((yRange?.let { p.dy.coerceIn(it) } ?: p.dy) * density.density).roundToInt()) }
@@ -129,6 +146,18 @@ fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange
             scaleX = p.scale
             scaleY = p.scale
             alpha = if (p.hidden) 0.35f else 1f
+        }
+        // Η θέση του στην οθόνη (μετά τη μετατόπιση και την κλίμακα). Τα κρυμμένα δεν είναι εμπόδιο.
+        .onGloballyPositioned { co ->
+            if (p.hidden) { LayoutPrefs.shapes.remove(id); return@onGloballyPositioned }
+            val root = co.findRootCoordinates()
+            LayoutPrefs.screen = androidx.compose.ui.geometry.Rect(0f, 0f, root.size.width.toFloat(), root.size.height.toFloat())
+            val local = parts?.invoke(co.size) ?: listOf(androidx.compose.ui.geometry.Rect(0f, 0f, co.size.width.toFloat(), co.size.height.toFloat()))
+            LayoutPrefs.shapes[id] = local.map { r ->
+                val a = co.localToRoot(r.topLeft)
+                val b = co.localToRoot(r.bottomRight)
+                androidx.compose.ui.geometry.Rect(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y))
+            }
         }
     if (editing) {
         val sel = LayoutPrefs.selected == id
@@ -150,6 +179,13 @@ fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange
                     LayoutPrefs.selected = id
                     LayoutPrefs.selectedLabel = label
                     var moved = Offset.Zero
+                    val gap = Space.sm.toPx()
+                    // Όσα ήδη ακουμπάνε στην αρχή (παλιές διατάξεις) δεν μπλοκάρουν: να μπορεί να ξεφύγει.
+                    val start = LayoutPrefs.shapes[id].orEmpty()
+                    val obstacles = LayoutPrefs.shapes.filterKeys { it != id }.values.flatten()
+                        .map { it.inflate(gap) }
+                        .filter { o -> start.none { it.overlaps(o) } }
+                    var shift = Offset.Zero // πόσο (px οθόνης) έχει μετακινηθεί από την αρχή του συρσίματος
                     while (true) {
                         val ev = awaitPointerEvent(PointerEventPass.Initial)
                         val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
@@ -158,11 +194,16 @@ fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange
                         ch.consume()
                         if (d != Offset.Zero) {
                             moved += d
-                            // Η μετακίνηση σε dp (η κλίμακα του στοιχείου επηρεάζει τις συντεταγμένες του αγγίγματος).
-                            val k = p.scale / density.density
+                            // Σε px οθόνης (η κλίμακα του στοιχείου επηρεάζει τις συντεταγμένες του αγγίγματος).
+                            val want = Offset(d.x * p.scale, d.y * p.scale)
+                            // Πρώτα οριζόντια, μετά κάθετα: έτσι «γλιστράει» γύρω από τα άλλα αντί να κολλάει.
+                            val sx = slide(start, shift, Offset(want.x, 0f), obstacles, LayoutPrefs.screen)
+                            val sy = slide(start, shift + Offset(sx, 0f), Offset(0f, want.y), obstacles, LayoutPrefs.screen)
+                            shift += Offset(sx, sy)
+                            val k = 1f / density.density
                             LayoutPrefs.update(id, landscape) {
-                                val ny = it.dy + d.y * k
-                                val nx = it.dx + d.x * k
+                                val ny = it.dy + sy * k
+                                val nx = it.dx + sx * k
                                 it.copy(dx = xRange?.let { r -> nx.coerceIn(r) } ?: nx, dy = yRange?.let { r -> ny.coerceIn(r) } ?: ny)
                             }
                         }
@@ -172,6 +213,46 @@ fun Modifier.movable(id: String, label: String, yRange: ClosedFloatingPointRange
             }
     }
     m
+}
+
+/**
+ * Πόσο μπορεί να μετακινηθεί το σχήμα (start + already) κατά `step` (μόνο σε έναν άξονα) χωρίς να μπει σε εμπόδιο
+ * ή να βγει από την οθόνη. Επιστρέφει την επιτρεπτή μετακίνηση στον άξονα αυτό: σταματάει ακριβώς στην άκρη (με το κενό).
+ */
+private fun slide(
+    start: List<androidx.compose.ui.geometry.Rect>,
+    already: Offset,
+    step: Offset,
+    obstacles: List<androidx.compose.ui.geometry.Rect>,
+    screen: androidx.compose.ui.geometry.Rect,
+): Float {
+    val horizontal = step.x != 0f
+    var amount = if (horizontal) step.x else step.y
+    if (amount == 0f || start.isEmpty()) return amount
+    val cur = start.map { it.translate(already) }
+    for (r in cur) {
+        // Άκρες οθόνης.
+        if (screen.width > 0f) {
+            amount = if (horizontal) {
+                if (amount > 0) minOf(amount, maxOf(0f, screen.right - r.right)) else maxOf(amount, minOf(0f, screen.left - r.left))
+            } else {
+                if (amount > 0) minOf(amount, maxOf(0f, screen.bottom - r.bottom)) else maxOf(amount, minOf(0f, screen.top - r.top))
+            }
+        }
+        for (o in obstacles) {
+            if (horizontal) {
+                // Μόνο ό,τι είναι στην ίδια «λωρίδα» ύψους.
+                if (r.bottom <= o.top || r.top >= o.bottom) continue
+                if (amount > 0 && o.left >= r.right) amount = minOf(amount, o.left - r.right)
+                if (amount < 0 && o.right <= r.left) amount = maxOf(amount, o.right - r.left)
+            } else {
+                if (r.right <= o.left || r.left >= o.right) continue
+                if (amount > 0 && o.top >= r.bottom) amount = minOf(amount, o.top - r.bottom)
+                if (amount < 0 && o.bottom <= r.top) amount = maxOf(amount, o.bottom - r.top)
+            }
+        }
+    }
+    return amount
 }
 
 /** Η μπάρα πάνω στην οθόνη όσο αλλάζεις διάταξη: τι διάλεξες, μέγεθος, απόκρυψη, επαναφορά, τέλος. */
