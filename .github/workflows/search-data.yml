@@ -1,0 +1,84 @@
+name: Αναζήτηση χωρίς internet για τις Άλλες χώρες
+
+# Για κάθε χώρα των «Άλλες χώρες»: πόλεις/χωριά, δρόμοι και ταχυδρομικοί κώδικες, από το Geofabrik.
+# Ανεβαίνουν στο release «search-data» του public repo (η εφαρμογή τα κατεβάζει μαζί με τον χάρτη της χώρας).
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "23 4 5 * *"   # μία φορά τον μήνα
+  push:
+    branches: [main]
+    paths: [".github/workflows/search-data.yml", "tools/places/build_search_pbf.py"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'Mind-osc/motonav-'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          R=${{ github.repository }}
+          gh release view search-data -R $R >/dev/null 2>&1 || \
+            gh release create search-data -R $R --prerelease --title "Αναζήτηση χωρίς internet (χώρες)" \
+              --notes "Πόλεις, δρόμοι και ταχυδρομικοί κώδικες ανά χώρα από το OpenStreetMap (© OpenStreetMap contributors, ODbL). Τα κατεβάζει η εφαρμογή· δεν είναι έκδοση της εφαρμογής."
+
+  country:
+    needs: release
+    if: github.repository == 'Mind-osc/motonav-'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - { code: cy,   src: europe/cyprus }
+          - { code: al,   src: europe/albania }
+          - { code: mk,   src: europe/macedonia }
+          - { code: bg,   src: europe/bulgaria }
+          - { code: tr-w, src: europe/turkey, bbox: "36.0,26.0,42.2,32.0" }
+          - { code: me,   src: europe/montenegro }
+          - { code: rs,   src: europe/serbia }
+          - { code: ba,   src: europe/bosnia-herzegovina }
+          - { code: hr,   src: europe/croatia }
+          - { code: ro,   src: europe/romania }
+          - { code: it-s, src: europe/italy, bbox: "36.6,12.3,42.0,18.6" }
+          - { code: it-n, src: europe/italy, bbox: "42.0,6.6,47.1,14.0" }
+          - { code: si,   src: europe/slovenia }
+          - { code: hu,   src: europe/hungary }
+          - { code: at,   src: europe/austria }
+          - { code: ch,   src: europe/switzerland }
+          - { code: cz,   src: europe/czech-republic }
+          - { code: sk,   src: europe/slovakia }
+          - { code: de,   src: europe/germany }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Εργαλεία
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install -q osmium
+      - name: Geofabrik
+        run: |
+          curl -fsSL --retry 5 --retry-delay 30 -o /tmp/in.pbf "https://download.geofabrik.de/${{ matrix.src }}-latest.osm.pbf"
+          ls -la /tmp/in.pbf
+          if [ -n "${{ matrix.bbox }}" ]; then
+            IFS=, read S W N E <<< "${{ matrix.bbox }}"
+            osmium extract -b "$W,$S,$E,$N" /tmp/in.pbf -o /tmp/box.pbf --overwrite && mv /tmp/box.pbf /tmp/in.pbf
+          fi
+          osmium tags-filter /tmp/in.pbf n/place nw/addr:postcode w/highway -o /tmp/f.pbf --overwrite
+          rm /tmp/in.pbf
+      - name: Αρχείο αναζήτησης
+        run: |
+          python tools/places/build_search_pbf.py /tmp/f.pbf "/tmp/${{ matrix.code }}.tsv" ${{ matrix.bbox && format('--bbox {0}', matrix.bbox) || '' }}
+          gzip -9 "/tmp/${{ matrix.code }}.tsv"
+          ls -la /tmp/*.tsv.gz
+          gh release upload search-data "/tmp/${{ matrix.code }}.tsv.gz" -R ${{ github.repository }} --clobber
