@@ -2296,6 +2296,7 @@ Tookie	37.43209	24.93492	cafe
 	37.43244	21.65388	cafe
 Bar Nineteen75	37.43354	25.34543	cafe
 Café Ali	37.43388	21.6578	cafe
+Bistro dei Cavalieri	37.43406	25.34609	cafe
 Πλάζα	37.43468	24.93564	cafe
 	37.43582	22.73603	cafe
 	37.43608	22.7359	cafe
@@ -4385,7 +4386,7 @@ Coffee Island	37.96848	23.72965	cafe
 Honest Coffee Developers	37.9685	23.75352	cafe
 Fratti	37.96855	23.72557	cafe
 Leonidas	37.96857	23.72969	cafe
-	37.96861	23.72988	cafe
+Acron	37.96861	23.72988	cafe
 Prive	37.96867	23.75388	cafe
 Motiv	37.96872	23.75299	cafe
 Black Bear	37.96877	23.75259	cafe
@@ -5701,6 +5702,7 @@ Coffee Island	38.00224	23.74146	cafe
 Επίλεκτον Καφέ	38.00228	23.74141	cafe
 Laveen	38.00232	23.72228	cafe
 Coffee Island	38.00232	23.94142	cafe
+Coffee Lab	38.00235	23.73412	cafe
 London club	38.00239	23.73322	cafe
 Υάδες	38.00239	23.75836	cafe
 	38.00256	23.42268	cafe
@@ -5763,7 +5765,7 @@ A Little Cafe	38.00517	23.81256	cafe
 Coffee Island	38.00518	23.68733	cafe
 Μελανής	38.00518	23.82273	cafe
 Cherry Me Up	38.00521	23.69664	cafe
-	38.00525	23.72238	cafe
+Gusto	38.00525	23.72238	cafe
 Coffee Berry	38.00528	23.7005	cafe
 Lovely Days	38.00531	23.69516	cafe
 Coffee Lab	38.00531	23.79577	cafe
@@ -5867,6 +5869,7 @@ Casa Del Barista	38.0098	23.67963	cafe
 Coffee & Brunch	38.00983	23.71326	cafe
 Merlin	38.00998	23.73466	cafe
 Nine - all day cafe · bar · restaurant	38.01009	23.6984	cafe
+Gary	38.01015	23.72128	cafe
 Traby	38.01021	23.72175	cafe
 Άντζελα	38.01024	23.7347	cafe
 Blyss	38.01031	23.71109	cafe
@@ -13455,7 +13458,7 @@ jj power	38.00013	23.70684	car_repair
 	38.0015	23.78641	car_repair
 	38.00188	23.78836	car_repair
 Αφοί Κορφιάτη ΑΒΕΕ	38.00235	23.70762	car_repair
-Ζαμπάτης Θεόδωρος	38.00253	23.72225	car_repair
+Θεόδωρος Ζαμπάτης	38.00253	23.72225	car_repair
 Φανοποιία-φανοφαβές	38.00253	23.73541	car_repair
 	38.00267	23.6881	car_repair
 	38.00272	23.7224	car_repair
@@ -13535,9 +13538,11 @@ Moto Togelos	38.01182	23.72056	car_repair
 Schizas Motors	38.01228	23.81472	car_repair
 Racing Γέρακας	38.01275	23.85997	car_repair
 Papadimitriou Performance Service	38.01279	23.72064	car_repair
-Dacia	38.01299	23.71996	car_repair
+Car-tech	38.01279	23.74763	car_repair
+Dacia	38.01306	23.72	car_repair
 Antoni's team	38.01311	23.73891	car_repair
 OPEL	38.01318	23.72182	car_repair
+PMR	38.01319	23.7208	car_repair
 Ο Μάνος	38.01321	23.7483	car_repair
 Μιχ. Ζαφείρης Mercedes-Benz	38.01328	23.72017	car_repair
 Κατσινέλης Χρήστος	38.01344	23.80072	car_repair
@@ -13615,7 +13620,7 @@ Ginis service	38.02289	23.79886	car_repair
 	38.02298	23.75338	car_repair
 Auto Control	38.0233	23.72183	car_repair
 Boneli'service	38.02336	23.73825	car_repair
-Revoil Λιπαντήριο	38.02347	23.72204	car_repair
+ΕΤΕΚΑ Λιπαντήριο	38.02347	23.72204	car_repair
 VIVILAKIS	38.02361	23.74423	car_repair
 Α. ΝΤΑΡΛΑΣ	38.02364	23.7445	car_repair
 Smart Service	38.02366	23.74682	car_repair
@@ -13708,6 +13713,7 @@ Suzuki Θεοδωρίδης	38.03623	23.76874	car_repair
 Λιπαντικά Χημικά	38.03658	23.75772	car_repair
 Λαγογιάννης Κέντρο Φρένων	38.03752	23.7559	car_repair
 	38.03771	23.74981	car_repair
+Revoil Λιπαντήριο	38.03856	23.74499	car_repair
 A&K	38.03869	23.75513	car_repair
 Vrionis	38.03892	23.75735	car_repair
 Kampisioulis	38.03898	23.75743	car_repair
@@ -14550,7 +14556,7 @@ City carwash	37.9959	23.73926	car_wash
 	37.99714	23.74416	car_wash
 Shell Plinto	37.99763	23.76944	car_wash
 	37.99862	23.74049	car_wash
-Eco Wash It	37.99944	23.66497	car_wash
+Eco Wash It	37.99948	23.66498	car_wash
 MTS	37.99968	23.33339	car_wash
 	37.99995	23.41457	car_wash
 	38.00077	23.33458	car_wash
@@ -14599,7 +14605,7 @@ Kärcher	38.02123	23.81914	car_wash
 Clean Car	38.02132	23.79711	car_wash
 Top Car Wash	38.02134	23.7929	car_wash
 EKO Car Wash	38.02283	23.79537	car_wash
-Revoil Πλυντήριο	38.02342	23.722	car_wash
+ΕΤΕΚΑ Πλυντήριο	38.02342	23.722	car_wash
 Πάμε πλυντήριο	38.02436	23.74476	car_wash
 	38.02436	23.83854	car_wash
 Ultra cleaning	38.0248	23.74128	car_wash
@@ -14629,6 +14635,7 @@ Carwash	38.03544	23.82486	car_wash
 Interwash	38.03563	23.74749	car_wash
 ΕΤΕΚΑ Πλυντήριο	38.03648	23.76767	car_wash
 	38.03744	23.59123	car_wash
+Revoil Πλυντήριο	38.03851	23.74495	car_wash
 Musa804 Car Wash	38.0388	23.75688	car_wash
 AEGEAN	38.04003	23.55079	car_wash
 Garage 25	38.04148	23.8092	car_wash
@@ -18785,6 +18792,7 @@ Church	41.26963	26.38249	drinking_water
 	41.28456	22.92862	drinking_water
 	41.28533	22.93869	drinking_water
 	41.28693	25.61886	drinking_water
+	41.28846	25.61966	drinking_water
 	41.28887	23.93517	drinking_water
 	41.289	24.6214	drinking_water
 	41.28956	23.93196	drinking_water
@@ -21004,7 +21012,7 @@ Billy´s	38.02744	23.69843	fast_food
 Σουβλακούπολη Cantina	38.02815	23.733	fast_food
 Γρηγόρης	38.02833	23.78276	fast_food
 Ηχώ Rock Café	38.02859	23.71812	fast_food
-Crepe Land	38.02927	23.73456	fast_food
+CrepBlin	38.02927	23.73456	fast_food
 Pizza Fan	38.02943	23.71949	fast_food
 Μμμμ...	38.02953	23.73488	fast_food
 	38.02978	21.36397	fast_food
@@ -25043,7 +25051,7 @@ REVOIL	38.02291	23.74659	fuel
 ΕΚΟ	38.02311	23.84857	fuel
 ΑΠ	38.02328	22.94815	fuel
 ΕΤΕΚΑ	38.02331	23.73083	fuel
-Revoil	38.02358	23.72199	fuel
+ΕΤΕΚΑ	38.02358	23.72199	fuel
 Shell	38.02369	23.73485	fuel
 VALIN	38.02385	23.68406	fuel
 AVIN	38.0241	23.70186	fuel
@@ -25263,7 +25271,7 @@ EKO	38.07101	23.78559	fuel
 SHELL	38.07111	23.69473	fuel
 EKO	38.07116	23.69636	fuel
 ΕΛΙΝΟΙΛ	38.07118	23.70225	fuel
-REVOIL	38.07147	23.60013	fuel
+REVOIL	38.07149	23.60022	fuel
 EKO	38.07212	23.59618	fuel
 EKO	38.07279	23.7347	fuel
 BP	38.07292	23.59082	fuel
@@ -35097,6 +35105,7 @@ Belvedere	37.44357	25.33007	hotel
 Galini	37.44358	25.3291	hotel
 Mykonos Theoxenia Boutique Hotel	37.44359	25.32636	hotel
 Hotel Ano Mera	37.44365	25.38921	hotel
+Oniro Suites	37.44374	25.33079	hotel
 Semili	37.44378	25.32984	hotel
 Elena	37.44392	25.33024	hotel
 	37.44398	25.32727	hotel
@@ -35176,6 +35185,7 @@ Aliki Beach Hotel	37.48413	23.47319	hotel
 Iria Beach	37.48415	22.99414	hotel
 Θεοξένια	37.48454	21.90907	hotel
 Brisot	37.48471	23.47007	hotel
+	37.48585	21.63079	hotel
 Διεθνές	37.48653	21.64941	hotel
 Hotel Paliria	37.49143	22.99175	hotel
 	37.49393	22.99085	hotel
@@ -38667,6 +38677,7 @@ Apeiros Chora	39.87997	20.67477	hotel
 	39.88	19.58179	hotel
 	39.88004	19.57927	hotel
 Erikousa	39.88036	19.58078	hotel
+Pirrion	39.88044	20.7065	hotel
 Ameliko Zagori	39.88064	20.70591	hotel
 Porfyron	39.88124	20.70607	hotel
 Κωσταντίνου & Ελένης	39.88261	20.74513	hotel
@@ -40339,6 +40350,7 @@ Triumph	38.01473	23.81787	motorcycle
 Λυμπερόπουλος	38.01531	23.7433	motorcycle
 Δίτροχο	38.01591	23.72958	motorcycle
 Λυμπερόπουλος	38.01671	23.72847	motorcycle
+Dualtron	38.01771	23.81001	motorcycle
 	38.01782	23.80084	motorcycle
 MotoGo	38.01829	23.71783	motorcycle
 Μοτοκίνηση	38.01846	23.80586	motorcycle
@@ -40456,7 +40468,6 @@ KS Moto	37.94045	23.76158	motorcycle_repair
 Trapalis moto tuning	37.9422	23.74882	motorcycle_repair
 Yamaha	37.94285	23.64523	motorcycle_repair
 Moto Dalianis	37.94329	23.7595	motorcycle_repair
-	37.9442	23.66147	motorcycle_repair
 Λυκούδης	37.94621	23.64951	motorcycle_repair
 	37.94656	23.754	motorcycle_repair
 	37.9469	23.7528	motorcycle_repair
@@ -40880,7 +40891,6 @@ Onar	35.09617	24.68819	restaurant
 Pantheon	35.09624	24.68828	restaurant
 Αλυκες	35.09628	24.68943	restaurant
 	35.0963	25.39897	restaurant
-Μαντάμ Ορτανς	35.09633	24.6886	restaurant
 The Corner	35.09644	24.68767	restaurant
 Kosmas	35.09649	24.68811	restaurant
 Ariston	35.09656	24.68806	restaurant
@@ -42074,6 +42084,7 @@ Central	35.33984	25.13356	restaurant
 Lola	35.33985	25.13203	restaurant
 Κοσμιρί	35.33997	25.13206	restaurant
 Κρασάς	35.34	25.16008	restaurant
+Tzisves Tavern	35.34005	25.13508	restaurant
 Macoo Eatery	35.34011	25.1353	restaurant
 Dômes	35.34014	25.13392	restaurant
 Πετούσης Ταβέρνα	35.34015	25.1322	restaurant
@@ -42729,6 +42740,7 @@ Eukalyptus	35.4863	23.68814	restaurant
 Καλυψώ	35.48638	23.68831	restaurant
 Cafe Taverna	35.48671	23.78685	restaurant
 	35.48709	23.78698	restaurant
+Donald	35.4877	24.07454	restaurant
 Ex ristorante	35.48772	27.1815	restaurant
 	35.488	23.9925	restaurant
 Liokalyvo	35.48986	23.58069	restaurant
@@ -46481,6 +46493,7 @@ Gefsithea	37.44278	24.42501	restaurant
 	37.44299	24.42474	restaurant
 	37.44326	25.32842	restaurant
 Η στοά των αθανάτων	37.44333	24.94255	restaurant
+Matsuhisa	37.44352	25.3303	restaurant
 Ρεβάνς	37.44354	24.94252	restaurant
 Συριανή Κουζίνα	37.44355	24.94298	restaurant
 Σύννους	37.4436	24.94267	restaurant
@@ -48610,7 +48623,6 @@ Afuera	37.94407	23.69297	restaurant
 29 Superb Burgers & Buns	37.94413	23.69088	restaurant
 BAR B Q	37.94416	23.714	restaurant
 Long Tang	37.94419	23.65763	restaurant
-Ο Οντάς	37.94435	23.66137	restaurant
 Λάμπρος	37.94444	23.75813	restaurant
 Χάλκη	37.94462	23.64793	restaurant
 Cavaliere Ristorante Concettuale	37.94463	23.71411	restaurant
@@ -49040,7 +49052,7 @@ Elaea	37.96836	23.7296	restaurant
 Το μπέρδεμα	37.96838	23.75917	restaurant
 Ο Σταθμός	37.96839	23.70877	restaurant
 ΝΥΞΙΔΑ	37.96842	23.64324	restaurant
-	37.96845	23.73024	restaurant
+BelPaese	37.96845	23.73024	restaurant
 Indian Haveli	37.96845	23.7314	restaurant
 Nonna Edda	37.96845	23.75769	restaurant
 Οσονούπω	37.96849	23.75917	restaurant
@@ -50500,6 +50512,7 @@ Retro 62	38.03059	23.73594	restaurant
 Το Στέκι	38.03108	23.76013	restaurant
 Το Πεϊνιρλί της Φιλαδέλφειας	38.0311	23.7365	restaurant
 Παπαγάλος	38.03116	22.11137	restaurant
+Bali Noodles	38.03117	23.73659	restaurant
 Ο Παντελής - Παραδοσιακή Ταβέρνα	38.03122	23.81798	restaurant
 	38.03134	22.11112	restaurant
 Οι Σουβλάκες	38.03141	23.73629	restaurant
@@ -52662,6 +52675,7 @@ Azure	38.89544	22.58512	restaurant
 Santa Marina	38.89557	22.58521	restaurant
 	38.89592	23.17826	restaurant
 Το " Άστρον "	38.89597	22.58543	restaurant
+	38.89616	22.43377	restaurant
 Λέσχη Φοιτητών Λαμίας	38.89682	22.43758	restaurant
 ταβέρνα -ψησταριά "Ψάθα"	38.89793	22.15985	restaurant
 Look Up	38.89957	22.42858	restaurant
@@ -54198,6 +54212,7 @@ Gorgona	39.59281	19.80762	restaurant
 Skyview	39.59283	19.91702	restaurant
 Pink Panther	39.59343	19.81843	restaurant
 Sunset	39.59393	19.8209	restaurant
+F&B	39.59417	20.86167	restaurant
 Σταυραετός	39.59433	21.10719	restaurant
 	39.59438	19.80404	restaurant
 	39.59451	19.80408	restaurant
@@ -59015,7 +59030,7 @@ Z2 näköalatasanne	37.70882	20.97816	viewpoint
 	37.71279	26.77063	viewpoint
 	37.71627	23.92398	viewpoint
 	37.71656	23.92495	viewpoint
-Έγκοιλο Χάος	37.7201	24.02131	viewpoint
+Έγκοιλο Χάος	37.72007	24.02132	viewpoint
 	37.72057	23.48511	viewpoint
 	37.72237	27.04401	viewpoint
 	37.72334	20.95757	viewpoint
@@ -59081,7 +59096,6 @@ View on Tsilivi	37.81599	20.87985	viewpoint
 	37.82407	24.04596	viewpoint
 	37.82558	23.77018	viewpoint
 	37.82604	20.85695	viewpoint
-Κλήμα Παυσανία	37.82702	22.15463	viewpoint
 	37.82794	23.77001	viewpoint
 	37.82899	23.07814	viewpoint
 	37.82902	23.96737	viewpoint
@@ -60433,9 +60447,11 @@ Panoramic view	41.27815	23.1674	viewpoint
 	41.28734	24.07483	viewpoint
 	41.28866	24.8311	viewpoint
 	41.29453	24.72629	viewpoint
+Παγώνι	41.2974	25.65852	viewpoint
 	41.29979	24.81289	viewpoint
 	41.30309	23.70658	viewpoint
 scenic viewpoint	41.30616	24.8401	viewpoint
+	41.31176	25.65146	viewpoint
 	41.32047	22.82657	viewpoint
 scenic viewpoint	41.32706	24.82034	viewpoint
 	41.33453	24.81477	viewpoint
