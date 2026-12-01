@@ -51,9 +51,11 @@ import kotlin.math.abs
  * Πάτημα στο κουτάκι = μηδενισμός.
  */
 /** Το ορατό σχήμα του g (για την «Αλλαγή διάταξης»): το κουτάκι πάνω αριστερά και η λεπτή λωρίδα δεξιά. Ο χώρος δίπλα στη λωρίδα μένει ελεύθερος. */
+private fun gSmall() = if (app.motonav.ui.theme.GaugePrefs.readable) 12.sp else 10.sp
+
 fun gBarParts(portrait: Boolean, density: Float): (androidx.compose.ui.unit.IntSize) -> List<Rect> = { sz ->
     val bw = (if (portrait) 9f else 12f) * density
-    val ph = (if (portrait) 78f else 56f) * density
+    val ph = ((if (portrait) 78f else 56f) + (if (app.motonav.ui.theme.GaugePrefs.readable) 14f else 0f)) * density
     val w = sz.width.toFloat()
     listOf(Rect(0f, 0f, w, ph), Rect(w - bw, 0f, w, sz.height.toFloat()))
 }
@@ -66,7 +68,7 @@ fun GBar(i: Instruments, onReset: () -> Unit, totalWidth: androidx.compose.ui.un
     // Όλο το όργανο (κουτάκι + λωρίδα) έχει το φάρδος των άλλων: κουμπιού στο κάθετο, πυξίδας στο οριζόντιο.
     val barW = if (portrait) 9.dp else 12.dp
     val panelW = totalWidth - barW
-    val panelH = if (portrait) 78.dp else 56.dp
+    val panelH = (if (portrait) 78.dp else 56.dp) + (if (app.motonav.ui.theme.GaugePrefs.readable) 14.dp else 0.dp)
     val full = 1.0f // μισή λωρίδα = 1 g
     val g by animateFloatAsState(
         i.gLon.coerceIn(-full, full),
@@ -164,10 +166,10 @@ fun GBar(i: Instruments, onReset: () -> Unit, totalWidth: androidx.compose.ui.un
                 },
             )
             if (portrait) {
-                Text("▼${fmt(i.maxAccel)}", fontSize = 10.sp, lineHeight = 12.sp, color = c.base.textMuted, maxLines = 1)
-                Text("▲${fmt(i.maxBrake)}", fontSize = 10.sp, lineHeight = 12.sp, color = c.base.textMuted, maxLines = 1)
+                Text("▼${fmt(i.maxAccel)}", fontSize = gSmall(), lineHeight = gSmall() * 1.2f, color = c.base.textMuted, maxLines = 1)
+                Text("▲${fmt(i.maxBrake)}", fontSize = gSmall(), lineHeight = gSmall() * 1.2f, color = c.base.textMuted, maxLines = 1)
             } else {
-                Text("▼ ${fmt(i.maxAccel)} ▲ ${fmt(i.maxBrake)}", fontSize = 10.sp, lineHeight = 13.sp, color = c.base.textMuted)
+                Text("▼ ${fmt(i.maxAccel)} ▲ ${fmt(i.maxBrake)}", fontSize = gSmall(), lineHeight = gSmall() * 1.3f, color = c.base.textMuted)
             }
             ZeroTo100(i, portrait)
         }
@@ -193,7 +195,7 @@ private fun ZeroTo100(i: Instruments, portrait: Boolean) {
         else -> if (portrait) "0–100\n–" else "0–100 –"
     }
     Text(
-        text, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2,
+        text, fontSize = gSmall(), lineHeight = gSmall() * 1.2f, maxLines = 2,
         fontWeight = if (start != null) FontWeight.Bold else FontWeight.Normal,
         color = if (start != null) c.accent else c.base.textMuted,
     )

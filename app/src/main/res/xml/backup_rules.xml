@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Αυτόματο αντίγραφο στο Google Drive (Android ≤ 11): ρυθμίσεις, σελιδοδείκτες, διαδρομές, ημερολόγιο.
+     ΟΧΙ τα μεγάλα (χάρτες, δεδομένα διαδρομών, αναζήτηση): ξανακατεβαίνουν. Αλλιώς ξεπερνάει τα 25 MB και δεν γίνεται καθόλου αντίγραφο. -->
+<full-backup-content>
+    <exclude domain="file" path="search/" />
+    <exclude domain="file" path="brouter/" />
+    <exclude domain="file" path="pois/" />
+    <exclude domain="file" path="spots/" />
+    <exclude domain="file" path="mbgl-offline.db" />
+    <exclude domain="file" path="mbgl-offline.db-journal" />
+    <exclude domain="external" path="." />
+    <exclude domain="database" path="." />
+</full-backup-content>

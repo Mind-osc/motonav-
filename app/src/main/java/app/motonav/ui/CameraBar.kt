@@ -59,7 +59,7 @@ fun CameraBar(distanceM: Double, maxspeed: Int?, speedKmh: Float?, title: String
         targetValue = 20f,
         animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glow",
-    )
+    ).let { if (app.motonav.ui.theme.MotionPrefs.reduce) androidx.compose.runtime.mutableStateOf(14f) else it }
     val shape = RoundedCornerShape(Radius.md)
     val over = maxspeed != null && speedKmh != null && speedKmh > maxspeed + 3
     val progress = (1.0 - distanceM / CameraAlerts.RANGE_M).coerceIn(0.0, 1.0).toFloat()
@@ -91,13 +91,13 @@ fun CameraBar(distanceM: Double, maxspeed: Int?, speedKmh: Float?, title: String
                     // Σήμα ορίου όπως του ΚΟΚ: λευκός κύκλος, κόκκινο περίγραμμα.
                     Box(
                         Modifier
-                            .size(28.dp)
+                            .size(if (app.motonav.ui.theme.GaugePrefs.readable) 38.dp else 32.dp)
                             .clip(CircleShape)
                             .background(Color.White)
                             .border(3.dp, Color(0xFFD32F2F), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("$maxspeed", style = MotoType.label.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = Color(0xFF111111))
+                        Text("$maxspeed", style = MotoType.label.copy(fontSize = if (app.motonav.ui.theme.GaugePrefs.readable) 17.sp else 14.sp, fontWeight = FontWeight.Bold), color = Color(0xFF111111))
                     }
                 }
             }

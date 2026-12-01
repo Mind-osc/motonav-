@@ -42,9 +42,12 @@ fun RideIconButton(
     modifier: Modifier = Modifier,
     kind: ButtonKind = ButtonKind.SECONDARY,
     size: Dp = Touch.ride,
+    /** Σημασιολογικό όνομα για το θέμα εικονιδίων (π.χ. "settings"). null = πάντα το κλασικό. */
+    themeName: String? = null,
 ) {
     val c = LocalAppColors.current
     val haptic = LocalHapticFeedback.current
+    val shown = if (themeName != null) app.motonav.ui.theme.themedIcon(themeName, icon) else icon
     val (bg, fg, border) = when (kind) {
         ButtonKind.PRIMARY -> Triple(c.accent, c.onAccent, c.accent)
         ButtonKind.SECONDARY -> Triple(c.base.surface2, c.base.text, c.outline)
@@ -63,7 +66,7 @@ fun RideIconButton(
         },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = description, modifier = Modifier.size(32.dp))
+            Icon(shown, contentDescription = description, modifier = Modifier.size(32.dp))
         }
     }
 }
@@ -109,9 +112,10 @@ fun ColorSwatch(
     val c = LocalAppColors.current
     Box(
         modifier = modifier
-            .size(Touch.min)
+            // Χρώματα στις ρυθμίσεις (όχι στην οδήγηση): 40 dp αρκούν, χωράνε σε 1–2 γραμμές.
+            .size(40.dp)
             .clip(CircleShape)
-            .border(if (selected) 4.dp else 1.dp, if (selected) c.base.text else c.outline, CircleShape)
+            .border(if (selected) 3.dp else 1.dp, if (selected) c.base.text else c.outline, CircleShape)
             .background(color, CircleShape)
             .clickable(role = Role.RadioButton, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,

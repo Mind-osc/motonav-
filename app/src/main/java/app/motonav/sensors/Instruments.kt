@@ -237,6 +237,10 @@ class InstrumentEngine(context: Context, private val onChange: (Instruments) -> 
 
     fun onLocation(loc: Location) {
         speedMps = if (loc.hasSpeed()) loc.speed.toDouble() else 0.0
+        app.motonav.safety.FallDetector.lastLat = loc.latitude
+        app.motonav.safety.FallDetector.lastLon = loc.longitude
+        app.motonav.safety.FallDetector.lastAcc = loc.accuracy
+        app.motonav.safety.FallDetector.onSpeed(SystemClock.elapsedRealtime(), speedMps * 3.6)
         gpsBearing = if (loc.hasBearing() && speedMps > 3.0) loc.bearing.toDouble() else null
         altitude = when {
             Build.VERSION.SDK_INT >= 34 && loc.hasMslAltitude() -> loc.mslAltitudeMeters
@@ -279,6 +283,7 @@ class InstrumentEngine(context: Context, private val onChange: (Instruments) -> 
                 return
             }
             Sensor.TYPE_ACCELEROMETER -> {
+                app.motonav.safety.FallDetector.onAccel(SystemClock.elapsedRealtime(), e.values)
                 if (!hasAcc) {
                     for (i in 0..2) acc[i] = e.values[i].toDouble()
                     hasAcc = true

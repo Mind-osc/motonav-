@@ -215,7 +215,8 @@ private fun CompassBezel(headingDeg: Float?, modifier: Modifier) {
         (last[0] + d).also { last[0] = it }
     } ?: last[0]
     val heading by animateFloatAsState(target, tween(350), label = "bezel")
-    val letterStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Bold, lineHeight = 10.sp)
+    val readable = app.motonav.ui.theme.GaugePrefs.readable
+    val letterStyle = TextStyle(fontSize = if (readable) 13.sp else 9.sp, fontWeight = FontWeight.Bold, lineHeight = if (readable) 14.sp else 10.sp)
     Canvas(modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
@@ -298,11 +299,11 @@ private fun AltitudeTab(altitudeM: Double?, gradePct: Double?) {
                     g <= -2 -> "↘${-g}%"
                     else -> "→0%"
                 },
-                style = MotoType.label.copy(fontSize = 10.sp, lineHeight = 11.sp),
+                style = MotoType.label.copy(fontSize = if (app.motonav.ui.theme.GaugePrefs.readable) 13.sp else 10.sp, lineHeight = if (app.motonav.ui.theme.GaugePrefs.readable) 14.sp else 11.sp),
                 color = if (g >= 8 || g <= -8) c.base.warning else c.accent,
             )
         }
         Text(altitudeM?.roundToInt()?.toString() ?: "—", style = MotoType.title.copy(fontSize = 15.sp, lineHeight = 16.sp), color = c.base.text)
-        Text("m", style = MotoType.label.copy(fontSize = 9.sp, lineHeight = 10.sp), color = c.base.textMuted)
+        Text("m", style = MotoType.label.copy(fontSize = if (app.motonav.ui.theme.GaugePrefs.readable) 12.sp else 9.sp, lineHeight = if (app.motonav.ui.theme.GaugePrefs.readable) 13.sp else 10.sp), color = c.base.textMuted)
     }
 }

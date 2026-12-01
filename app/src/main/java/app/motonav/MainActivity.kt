@@ -117,6 +117,8 @@ class MainActivity : ComponentActivity() {
         app.motonav.trips.TripMeter.init(applicationContext)
         app.motonav.data.ImportedPois.init(applicationContext)
         app.motonav.routing.NoGoAreas.init(applicationContext)
+        app.motonav.safety.FallPrefs.init(applicationContext)
+        app.motonav.ui.theme.IconTheme.init(applicationContext)
         val repo = SettingsRepo(applicationContext)
 
         setContent {
@@ -140,6 +142,8 @@ class MainActivity : ComponentActivity() {
             var showPlanner by rememberSaveable { mutableStateOf(false) }
             var plannerEdit by rememberSaveable { mutableStateOf<String?>(null) }
             var settingsPage by rememberSaveable { mutableStateOf("main") }
+            val ctxApp = this@MainActivity
+            var showOnboarding by rememberSaveable { mutableStateOf(app.motonav.ui.Onboarding.shouldShow(ctxApp)) }
             if (openGroup) { showGroup = true; openGroup = false }
             val marker by repo.marker.collectAsStateWithLifecycle(initialValue = app.motonav.ui.MarkerPrefs())
             var shownTrack by remember { mutableStateOf<List<LatLon>?>(null) }
@@ -229,6 +233,7 @@ class MainActivity : ComponentActivity() {
                             onOpenGroup = { showGroup = true },
                             onOpenBookmarks = { showBookmarks = true },
                             onOpenPlanner = { plannerEdit = null; showPlanner = true },
+                            onOpenOnboarding = { showOnboarding = true },
                             page = settingsPage,
                             onPage = { settingsPage = it },
                             onBack = { showSettings = false },
@@ -304,11 +309,25 @@ class MainActivity : ComponentActivity() {
                             onBack = { showAppearance = false },
                         )
                     }
+                    // Οδηγός πρώτης χρήσης (νέα εγκατάσταση ή από τις Ρυθμίσεις).
+                    if (showOnboarding && !inPip) {
+                        BackHandler { showOnboarding = false; app.motonav.ui.Onboarding.markDone(ctxApp) }
+                        app.motonav.ui.OnboardingScreen(
+                            display = display,
+                            theme = settings,
+                            onDisplay = { d -> scope.launch { repo.saveDisplay(d) } },
+                            onTheme = { t -> scope.launch { repo.save(t) } },
+                            onOpenOffline = { showOnboarding = false; showOffline = true },
+                            onDone = { showOnboarding = false; app.motonav.ui.Onboarding.markDone(ctxApp) },
+                        )
+                    }
                     // «Τι νέο υπάρχει» μία φορά μετά από ενημέρωση.
-                    if (!inPip) app.motonav.ui.WhatsNewOverlay()
+                    if (!inPip && !showOnboarding) app.motonav.ui.WhatsNewOverlay()
+                    // Πιθανή πτώση: πάνω από όλα (και στο παραθυράκι).
+                    app.motonav.ui.FallAlertOverlay()
                 }
                 BackHandler(enabled = showSettings && !showAppearance && !showTrips && !showOffline && !showMarker && !showGroup && !showBookmarks && !showPlanner) {
-                    if (settingsPage != "main") settingsPage = "main" else showSettings = false
+                    if (settingsPage in setOf("keys", "backup", "about")) settingsPage = "more" else showSettings = false
                 }
                 BackHandler(enabled = showMarker) { showMarker = false }
                 BackHandler(enabled = showGroup) { showGroup = false }

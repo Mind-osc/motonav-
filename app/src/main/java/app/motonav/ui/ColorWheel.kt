@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
@@ -51,7 +52,7 @@ fun WheelSwatch(selected: Boolean, current: Int?, onClick: () -> Unit) {
     val c = LocalAppColors.current
     val rainbow = remember { Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)) }
     ColorSwatch(Color.Transparent, selected, tr("Όποιο χρώμα θες"), onClick = onClick) {
-        Canvas(Modifier.size(40.dp)) {
+        Canvas(Modifier.fillMaxSize().padding(4.dp)) {
             drawCircle(rainbow)
             if (selected && current != null) drawCircle(Color(current), radius = size.minDimension * 0.24f)
         }

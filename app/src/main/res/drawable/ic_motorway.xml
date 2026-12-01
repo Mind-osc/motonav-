@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Αυτοκινητόδρομος: δύο ρεύματα με διαχωριστικό. -->
+<!-- Αυτοκινητόδρομος: δύο άκρες και διακεκομμένη μέση, γραμμές με στρογγυλές άκρες. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M8.2,3 L9.8,3 L6.6,21 L3,21 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M14.2,3 L15.8,3 L21,21 L17.4,21 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M11.3,3 L12.7,3 L12.8,6 L11.2,6 Z M11.1,9 L12.9,9 L13.1,13 L10.9,13 Z M10.7,16 L13.3,16 L13.5,21 L10.5,21 Z" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M9,3.5 L5,20.5 M15,3.5 L19,20.5" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,4 L12,6 M12,9.5 L12,12.5 M12,16 L12,20" />
 </vector>

@@ -150,7 +150,7 @@ fun TripLogScreen(onShowOnMap: (List<LatLon>) -> Unit, onBack: () -> Unit) {
                                     modifier = Modifier.weight(1f),
                                 )
                                 TextChoice(
-                                    if (confirmBulk) trf("Σίγουρα; ({0})", picked.size) else trf("Διαγραφή ({0})", picked.size),
+                                    if (confirmBulk) trf("Διαγραφή {0}; Πάτα ξανά", picked.size) else trf("Διαγραφή ({0})", picked.size),
                                     selected = confirmBulk,
                                     onClick = {
                                         if (picked.isEmpty()) return@TextChoice
@@ -300,7 +300,7 @@ private fun TripDetail(
 
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.fillMaxWidth()) {
             TextChoice(
-                if (confirmDelete) tr("Σίγουρα;") else tr("Διαγραφή"),
+                if (confirmDelete) tr("Οριστικά; Πάτα ξανά") else tr("Διαγραφή"),
                 selected = false,
                 onClick = {
                     if (confirmDelete) {

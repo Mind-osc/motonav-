@@ -88,7 +88,7 @@ fun VoicePage() {
             )
             setDataSource(url) // http(s) ή αρχείο στο κινητό
             setOnPreparedListener { it.start() }
-            setOnErrorListener { _, _, _ -> message = tr("Δεν παίζει το δείγμα (internet;)"); true }
+            setOnErrorListener { _, _, _ -> message = tr("Δεν παίζει το δείγμα. Χρειάζεται internet."); true }
             prepareAsync()
         }
     }

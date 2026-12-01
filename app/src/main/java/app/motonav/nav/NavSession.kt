@@ -266,6 +266,20 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * «Κράτα αυτή τη διαδρομή»: η διαδρομή που βλέπεις μένει όπως είναι. Αν βγεις από αυτή, σε ξαναφέρνει πάνω της
+     * (όπως στις έτοιμες διαδρομές), αντί να υπολογίζει καινούργια ως τον προορισμό από άλλο δρόμο.
+     */
+    fun keepRoute() {
+        val r = route ?: return
+        if (navigating || followingTrack || r.points.size < 2) return
+        followingTrack = true
+        trackPoints = r.points
+        stops = emptyList()
+        addingStop = false
+        clearAlternatives()
+    }
+
     /** Έτοιμη διαδρομή ανάποδα (από το τέλος προς την αρχή), πριν ξεκινήσεις. */
     fun reverseTrack() {
         if (!followingTrack || navigating) return

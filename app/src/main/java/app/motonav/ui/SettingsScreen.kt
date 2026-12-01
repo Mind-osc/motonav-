@@ -22,6 +22,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -63,6 +66,7 @@ fun SettingsScreen(
     onOpenGroup: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
     onOpenPlanner: () -> Unit = {},
+    onOpenOnboarding: () -> Unit = {},
     /** Ποια σελίδα: "main", "look", "map", "gauges", "cameras", "about". */
     page: String = "main",
     onPage: (String) -> Unit = {},
@@ -80,14 +84,11 @@ fun SettingsScreen(
             .background(c.base.bg)
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Παλιές σελίδες («look», «map»…) ανοίγουν την αντίστοιχη ενότητα της ενιαίας λίστας.
+            val sectionOf = mapOf("look" to "look", "map" to "map", "gauges" to "gauges", "cameras" to "alerts", "voice" to "voice", "fall" to "safety", "more" to "more")
+            val sub = page in setOf("keys", "backup", "about")
             val titles = mapOf(
-                "main" to tr("Ρυθμίσεις"),
-                "look" to tr("Εμφάνιση"),
-                "map" to tr("Χάρτης"),
-                "gauges" to tr("Όργανα"),
-                "cameras" to tr("Κάμερες και ειδοποιήσεις"),
                 "about" to tr("Πηγές και άδειες"),
-                "voice" to tr("Φωνή πλοήγησης"),
                 "backup" to tr("Αντίγραφο ασφαλείας"),
                 "keys" to tr("Χειριστήριο τιμονιού"),
             )
@@ -96,28 +97,139 @@ fun SettingsScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RideIconButton(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    if (page == "main") tr("Πίσω στον χάρτη") else tr("Πίσω στις ρυθμίσεις"),
-                    { if (page == "main") onBack() else onPage("main") },
+                    if (!sub) tr("Πίσω στον χάρτη") else tr("Πίσω στις ρυθμίσεις"),
+                    { if (!sub) onBack() else onPage("more") },
                     size = Touch.min,
                 )
                 Spacer(Modifier.width(Space.lg))
                 Text(titles[page] ?: tr("Ρυθμίσεις"), style = MotoType.street, color = c.base.text)
             }
             }
+            var open by androidx.compose.runtime.saveable.rememberSaveable(page) { mutableStateOf(sectionOf[page]) }
+            var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
             Column(
                 Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
-                verticalArrangement = Arrangement.spacedBy(Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
 
             when (page) {
-                "look" -> {
+                "backup" -> BackupPage()
+                "keys" -> KeysPage()
+                "about" -> AboutPage()
+                else -> {
+                    SettingsSearch(query) { query = it }
+                    // Μία λίστα με πτυσσόμενες ενότητες· ανοιχτή μία κάθε φορά. Με αναζήτηση: όσες ταιριάζουν, ανοιχτές.
+                    val sections = listOf(
+                        SettingsSection("look", tr("Εμφάνιση"), tr("Θέμα, χρώματα, γραμματοσειρά, βέλος, μέγεθος, ξεκούραστη ματιά"),
+                            tr("Θέμα και χρώματα Βέλος και γραμμή Μέγεθος κουμπιών Χρώμα ταμπέλας Δική μας ώρα και μπαταρία Πληκτρολόγιο Ξεκούραστη ματιά Λιγότερη κίνηση Εικονίδια Γραμματοσειρά")) {
+                            LookSection(display, onDisplayChange, onOpenAppearance, onOpenMarker)
+                        },
+                        SettingsSection("map", tr("Χάρτης"), tr("Χάρτες χωρίς internet, ανάγλυφο, ισοϋψείς, ονόματα, μέρη"),
+                            tr("Χάρτες χωρίς internet Ονόματα και με λατινικά Εξοικονόμηση ενέργειας Κλίση χάρτη Χωματόδρομοι Μέρη για μηχανόβιους Ανάγλυφο Ισοϋψείς MapTiler Δικά σου σημεία")) {
+                            MapSection(display, onDisplayChange, onOpenOffline)
+                        },
+                        SettingsSection("routes", tr("Διαδρομές"), tr("Εναλλακτικές, στροφές, αποφυγές, σχεδίαση"),
+                            tr("Σχεδίαση διαδρομής Ετικέτες στα εικονίδια διαδρομής Εναλλακτικές διαδρομές Αυτοκίνητο Πολλές στροφές Αποφυγή πλοίων κύριων στενών χωματόδρομων Περιοχές αποφυγής")) {
+                            RoutesSection(display, onDisplayChange, onOpenPlanner)
+                        },
+                        SettingsSection("traffic", tr("Κίνηση"), tr("Κλειδί TomTom, κίνηση στη διαδρομή και στους δρόμους"),
+                            tr("Live κίνηση TomTom κλειδί Κίνηση πάνω στη διαδρομή Κίνηση σε όλους τους δρόμους")) {
+                            TrafficSection(display, onDisplayChange)
+                        },
+                        SettingsSection("gauges", tr("Όργανα"), tr("Κλισιόμετρο, πυξίδα, υψόμετρο, g"),
+                            tr("Κλισιόμετρο Πυξίδα Υψόμετρο Επιτάχυνση 0–100 Ξεκούραστη ματιά")) {
+                            GaugesSection(display, onDisplayChange)
+                        },
+                        SettingsSection("alerts", tr("Ειδοποιήσεις"), tr("Κάμερες, άκρες οθόνης, όριο, βενζίνη"),
+                            tr("Κάμερες στον χάρτη Φωνή για κάμερες Παλλόμενες άκρες οθόνης Φωτισμός όριο Φωνή για όριο και καιρό Καρό σημαία Βενζινάδικα")) {
+                            AlertsSection(display, onDisplayChange)
+                        },
+                        SettingsSection("voice", tr("Φωνή πλοήγησης"), tr("Φωνές ElevenLabs ή η φωνή του κινητού"),
+                            tr("Φωνή πλοήγησης ElevenLabs φωνή του κινητού ένταση ταχύτητα")) { VoicePage() },
+                        SettingsSection("safety", tr("Ασφάλεια και παρέα"), tr("Ειδοποίηση πτώσης, παρέα"),
+                            tr("Ειδοποίηση πτώσης SMS Παρέα walkie-talkie")) {
+                            Group { LinkRow(tr("Παρέα"), tr("Βλέπετε ο ένας τον άλλον στον χάρτη · walkie-talkie"), onOpenGroup) }
+                            FallSettingsPage()
+                        },
+                        SettingsSection("mine", tr("Τα δικά μου"), tr("Ημερολόγιο διαδρομών, σελιδοδείκτες"),
+                            tr("Ημερολόγιο διαδρομών Σελιδοδείκτες και διαδρομές GPX KML")) {
+                            Group {
+                                LinkRow(tr("Ημερολόγιο διαδρομών"), tr("Καταγραφή με παύση, χιλιόμετρα, κλίσεις, GPX"), onOpenTrips)
+                                LinkRow(tr("Σελιδοδείκτες και διαδρομές"), tr("Λίστες μερών με χρώματα, αποθηκευμένες διαδρομές, GPX/KML"), onOpenBookmarks)
+                            }
+                        },
+                        SettingsSection("more", tr("Περισσότερα"), tr("Οδηγός, γλώσσα, τιμόνι, αντίγραφο, άδειες"),
+                            tr("Οδηγός ρύθμισης Γλώσσα Χειριστήριο τιμονιού Αντίγραφο ασφαλείας Πηγές και άδειες")) {
+                            LanguagePicker()
+                            Group {
+                                LinkRow(tr("Οδηγός ρύθμισης"), tr("Διάταξη οθόνης, χρώματα, χάρτες χωρίς internet, φωνή: βήμα βήμα"), onOpenOnboarding)
+                                LinkRow(tr("Χειριστήριο τιμονιού"), tr("Κουμπιά Bluetooth στο τιμόνι: ζουμ, κέντρο, φωνή, αναφορά"), { onPage("keys") })
+                                LinkRow(tr("Αντίγραφο ασφαλείας"), tr("Όλα σε ένα αρχείο, επαναφορά με ένα πάτημα"), { onPage("backup") })
+                                LinkRow(tr("Πηγές και άδειες"), tr("Από πού έρχονται χάρτες, διαδρομές, κίνηση"), { onPage("about") })
+                            }
+                        },
+                    )
+                    val q = SettingsSearchText.norm(query)
+                    val shown = if (q.isBlank()) sections else sections.filter { SettingsSearchText.norm(it.title + " " + it.subtitle + " " + it.keywords).contains(q) }
+                    if (shown.isEmpty()) Text(tr("Δεν βρέθηκε ρύθμιση. Δοκίμασε άλλη λέξη."), style = MotoType.label, color = c.base.textMuted)
+                    shown.forEach { s ->
+                        CollapsibleGroup(s.title, s.subtitle, open = q.isNotBlank() || open == s.id, onToggle = { open = if (open == s.id) null else s.id }) {
+                            s.content()
+                        }
+                    }
+                }
+            }
+
+            if (!sub) {
+                Spacer(Modifier.heightIn(min = Space.sm))
+                EmailButton()
+                DonateButton()
+                val updScope = androidx.compose.runtime.rememberCoroutineScope()
+                var checking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                val avail = app.motonav.update.Updater.available
+                if (avail != null) {
+                    TextChoice(
+                        app.motonav.update.Updater.downloading ?: trf("Νέα έκδοση {0} · Εγκατάσταση", avail.tag),
+                        selected = true,
+                        onClick = { updScope.launch { app.motonav.update.Updater.install(context) } },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    app.motonav.update.Updater.error?.let { Text(it, style = MotoType.label, color = c.base.warning) }
+                } else {
+                    TextChoice(
+                        checking ?: tr("Έλεγχος για νέα έκδοση"),
+                        selected = false,
+                        onClick = {
+                            checking = tr("Ελέγχω…")
+                            updScope.launch {
+                                val has = app.motonav.update.Updater.check(context, force = true)
+                                checking = if (has) null else (app.motonav.update.Updater.error ?: tr("Έχεις την τελευταία έκδοση"))
+                                // Βρέθηκε: κατέβασέ τη αμέσως (με APK) και άνοιξε την εγκατάσταση.
+                                if (has && app.motonav.update.Updater.available?.apkUrl != null) app.motonav.update.Updater.install(context)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            Text(trf("Streetwolf {0} · δωρεάν, open source", version), style = MotoType.label, color = c.base.textMuted)
+            Spacer(Modifier.heightIn(min = Space.xxl))
+        }
+        }
+    }
+}
+
+@Composable
+private fun LookSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) -> Unit, onOpenAppearance: () -> Unit, onOpenMarker: () -> Unit) {
+    val c = LocalAppColors.current
                     Group {
                         LinkRow(tr("Θέμα και χρώματα"), tr("Σκούρο / μαύρο / ανοιχτό / αυτόματο, χρώμα εφαρμογής"), onOpenAppearance)
                         LinkRow(tr("Βέλος και γραμμή"), tr("Σχήμα, μέγεθος, χρώματα, περίγραμμα, δική σου εικόνα"), onOpenMarker)
                     }
+                    IconThemePicker()
                     Group {
                         Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md)) {
                             Text(trf("Μέγεθος κουμπιών και κειμένων: {0}%", (display.uiScale * 100).toInt()), style = MotoType.body, color = c.base.text)
@@ -135,21 +247,27 @@ fun SettingsScreen(
                         SwitchRow(tr("Δική μας ώρα και μπαταρία"), tr("Πάνω πάνω, αντί για τη γραμμή του κινητού (σύρε από πάνω για να τη δεις)"), display.customStatus) {
                             onDisplayChange(display.copy(customStatus = it))
                         }
+                        SwitchRow(tr("Ξεκούραστη ματιά"), tr("Μεγαλύτερα γράμματα σε πυξίδα, g, υψόμετρο και όριο κάμερας· η διάταξή σου δεν αλλάζει"), display.readableGauges) {
+                            onDisplayChange(display.copy(readableGauges = it))
+                        }
+                        SwitchRow(tr("Λιγότερη κίνηση"), tr("Χωρίς παλμό στις άκρες, στην κάμερα και στη μπαταρία· τα χρώματα μένουν σταθερά"), display.reduceMotion) {
+                            onDisplayChange(display.copy(reduceMotion = it))
+                        }
                         SwitchRow(tr("Πληκτρολόγιο με το άνοιγμα αναζήτησης"), tr("Ανοιχτό: βγαίνει αμέσως · Κλειστό: μόνο όταν πατήσεις εκεί που γράφεις"), display.searchKeyboard) {
                             onDisplayChange(display.copy(searchKeyboard = it))
                         }
                     }
-                }
-                "map" -> {
+}
+
+@Composable
+private fun MapSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) -> Unit, onOpenOffline: () -> Unit) {
+    val c = LocalAppColors.current
                     Group {
                         LinkRow(tr("Χάρτες χωρίς internet"), tr("Κατέβασε χάρτες και δεδομένα διαδρομών"), onOpenOffline)
                     }
                     Group {
-                        SwitchRow(tr("Εναλλακτικές διαδρομές"), tr("Έως 4 λογικές, με «+3′» δίπλα. Κάτω από 5 km ή κλειστό εδώ: κουμπί «⇄ Εναλλακτικές» στην κάρτα."), display.showAlternatives) {
-                            onDisplayChange(display.copy(showAlternatives = it))
-                        }
-                        SwitchRow(tr("Αυτοκίνητο"), tr("Διαδρομές και κίνηση για αυτοκίνητο· κρύβει το «Χώμα» και το κλισιόμετρο"), display.car) {
-                            onDisplayChange(display.copy(car = it))
+                        SwitchRow(tr("Ονόματα και με λατινικά"), tr("«IONIAS ΙΩΝΙΑΣ». Κλειστό: μόνο ελληνικά όπου υπάρχουν, πιο καθαρός χάρτης"), display.mapLatinNames) {
+                            onDisplayChange(display.copy(mapLatinNames = it))
                         }
                         SwitchRow(tr("Εξοικονόμηση ενέργειας"), tr("Λιγότερο ζέσταμα και μπαταρία: πιο αργή ανανέωση χάρτη, χωρίς ανάγλυφο, ισοϋψείς και 3D κτίρια"), display.powerSave) {
                             onDisplayChange(display.copy(powerSave = it))
@@ -162,34 +280,8 @@ fun SettingsScreen(
                                 TextChoice("2D", selected = display.navTilt == 0, onClick = { onDisplayChange(display.copy(navTilt = 0)) }, modifier = Modifier.weight(0.6f))
                             }
                         }
-                        SwitchRow(tr("Πολλές στροφές"), tr("Ο τύπος «Στροφές» ψάχνει πιο στριφτούς δρόμους, και με μεγαλύτερη παράκαμψη (έως 2× χρόνο)"), display.moreCurves) {
-                            onDisplayChange(display.copy(moreCurves = it))
-                        }
                     }
                     Group {
-                        // Αποφυγές (όπως στο Kurviger). Αυτοκινητόδρομοι και διόδια είναι στην κάρτα της διαδρομής.
-                        SwitchRow(tr("Αποφυγή πλοίων"), tr("Χωρίς φέρι στη διαδρομή"), display.avoidFerries) {
-                            onDisplayChange(display.copy(avoidFerries = it))
-                        }
-                        SwitchRow(tr("Αποφυγή κύριων δρόμων"), tr("Λιγότερες εθνικές και κύριες οδούς (λιγότερη κίνηση)"), display.avoidMain) {
-                            onDisplayChange(display.copy(avoidMain = it))
-                        }
-                        SwitchRow(tr("Αποφυγή πολύ στενών δρόμων"), tr("Λιγότερα αγροτικά, δρομάκια εξυπηρέτησης και πεζόδρομους"), display.avoidNarrow) {
-                            onDisplayChange(display.copy(avoidNarrow = it))
-                        }
-                        SwitchRow(tr("Αποφυγή χωματόδρομων"), tr("Όσο γίνεται χωρίς χώμα και χαλίκι (όχι στον τύπο «Χώμα»)"), display.avoidUnpaved) {
-                            onDisplayChange(display.copy(avoidUnpaved = it))
-                        }
-                    }
-                    Group {
-                        val nogoCount = app.motonav.routing.NoGoAreas.list.size
-                        if (nogoCount > 0) {
-                            LinkRow(
-                                trf("Περιοχές αποφυγής: {0}", nogoCount),
-                                tr("Οι διαδρομές δεν περνάνε από εκεί (κόκκινοι κύκλοι στον χάρτη, πάτημα = σβήσιμο). Πάτα εδώ για να σβήσεις όλες."),
-                                { app.motonav.routing.NoGoAreas.clear() },
-                            )
-                        }
                         SwitchRow(tr("Χωματόδρομοι"), tr("Καφέ διακεκομμένη γραμμή, από ζουμ 10"), display.showDirt) {
                             onDisplayChange(display.copy(showDirt = it))
                         }
@@ -225,31 +317,6 @@ fun SettingsScreen(
                             onDisplayChange(display.copy(showRelief = it))
                         }
                     }
-            Text(tr("Live κίνηση (TomTom)"), style = MotoType.title, color = c.base.text)
-            Group {
-                Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    Text(
-                        tr("Δωρεάν κλειδί από my.tomtom.com/keys («My first API key»). Μένει μόνο σε αυτό το κινητό."),
-                        style = MotoType.label,
-                        color = c.base.textMuted,
-                    )
-                    KeyField(display.tomtomKey) { onDisplayChange(display.copy(tomtomKey = it)) }
-                    Text(
-                        if (display.tomtomKey.isBlank()) tr("Χωρίς κλειδί: διαδρομές offline, χρόνος χωρίς κίνηση.")
-                        else tr("Με κλειδί: «Χωρίς κίνηση» διαδρομή, χρόνος άφιξης με κίνηση, χρώματα στους δρόμους."),
-                        style = MotoType.label,
-                        color = if (display.tomtomKey.isBlank()) c.base.textMuted else c.base.success,
-                    )
-                }
-                SwitchRow(tr("Κίνηση πάνω στη διαδρομή"), tr("Πορτοκαλί και κόκκινο όπου έχει μποτιλιάρισμα"), display.showTraffic) {
-                    onDisplayChange(display.copy(showTraffic = it))
-                }
-                SwitchRow(tr("Κίνηση σε όλους τους δρόμους"), tr("Γραμμές κίνησης του TomTom σε όλο τον χάρτη (θέλει κλειδί)"), display.trafficAllRoads) {
-                    onDisplayChange(display.copy(trafficAllRoads = it))
-                }
-            }
-
-            Text(tr("Ισοϋψείς καμπύλες (MapTiler)"), style = MotoType.title, color = c.base.text)
             Group {
                 Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                     Text(
@@ -269,9 +336,83 @@ fun SettingsScreen(
                     onDisplayChange(display.copy(showContours = it))
                 }
             }
+}
 
+@Composable
+private fun RoutesSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) -> Unit, onOpenPlanner: () -> Unit) {
+                    Group {
+                        LinkRow(tr("Σχεδίαση διαδρομής"), tr("Φτιάξε διαδρομή στον χάρτη σημείο-σημείο, με εναλλακτικές, και κράτα την για όποτε θες"), onOpenPlanner)
+                    }
+                    Group {
+                        SwitchRow(tr("Ετικέτες στα εικονίδια διαδρομής"), tr("«Γρήγορη», «Στροφές», «Διόδια»… κάτω από τα εικονίδια. Κλειστό: μόνο εικονίδια"), display.routeIconLabels) {
+                            onDisplayChange(display.copy(routeIconLabels = it))
+                        }
+                        SwitchRow(tr("Εναλλακτικές διαδρομές"), tr("Έως 4 λογικές, με «+3′» δίπλα. Κάτω από 5 km ή κλειστό εδώ: κουμπί «⇄ Εναλλακτικές» στην κάρτα."), display.showAlternatives) {
+                            onDisplayChange(display.copy(showAlternatives = it))
+                        }
+                        SwitchRow(tr("Αυτοκίνητο"), tr("Διαδρομές και κίνηση για αυτοκίνητο· κρύβει το «Χώμα» και το κλισιόμετρο"), display.car) {
+                            onDisplayChange(display.copy(car = it))
+                        }
+                        SwitchRow(tr("Πολλές στροφές"), tr("Ο τύπος «Στροφές» ψάχνει πιο στριφτούς δρόμους, και με μεγαλύτερη παράκαμψη (έως 2× χρόνο)"), display.moreCurves) {
+                            onDisplayChange(display.copy(moreCurves = it))
+                        }
+                    }
+                    Group {
+                        // Αποφυγές (όπως στο Kurviger). Αυτοκινητόδρομοι και διόδια είναι στην κάρτα της διαδρομής.
+                        SwitchRow(tr("Αποφυγή πλοίων"), tr("Χωρίς φέρι στη διαδρομή"), display.avoidFerries) {
+                            onDisplayChange(display.copy(avoidFerries = it))
+                        }
+                        SwitchRow(tr("Αποφυγή κύριων δρόμων"), tr("Λιγότερες εθνικές και κύριες οδούς (λιγότερη κίνηση)"), display.avoidMain) {
+                            onDisplayChange(display.copy(avoidMain = it))
+                        }
+                        SwitchRow(tr("Αποφυγή πολύ στενών δρόμων"), tr("Λιγότερα αγροτικά, δρομάκια εξυπηρέτησης και πεζόδρομους"), display.avoidNarrow) {
+                            onDisplayChange(display.copy(avoidNarrow = it))
+                        }
+                        SwitchRow(tr("Αποφυγή χωματόδρομων"), tr("Όσο γίνεται χωρίς χώμα και χαλίκι (όχι στον τύπο «Χώμα»)"), display.avoidUnpaved) {
+                            onDisplayChange(display.copy(avoidUnpaved = it))
+                        }
+                    }
+                    val nogoCount = app.motonav.routing.NoGoAreas.list.size
+                    if (nogoCount > 0) Group {
+                        run {
+                            LinkRow(
+                                trf("Περιοχές αποφυγής: {0}", nogoCount),
+                                tr("Οι διαδρομές δεν περνάνε από εκεί (κόκκινοι κύκλοι στον χάρτη, πάτημα = σβήσιμο). Πάτα εδώ για να σβήσεις όλες."),
+                                { app.motonav.routing.NoGoAreas.clear() },
+                            )
+                        }
+                    }
+}
+
+@Composable
+private fun TrafficSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) -> Unit) {
+    val c = LocalAppColors.current
+            Group {
+                Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Text(
+                        tr("Δωρεάν κλειδί από my.tomtom.com/keys («My first API key»). Μένει μόνο σε αυτό το κινητό."),
+                        style = MotoType.label,
+                        color = c.base.textMuted,
+                    )
+                    KeyField(display.tomtomKey) { onDisplayChange(display.copy(tomtomKey = it)) }
+                    Text(
+                        if (display.tomtomKey.isBlank()) tr("Χωρίς κλειδί: διαδρομές χωρίς internet, χρόνος χωρίς κίνηση.")
+                        else tr("Με κλειδί: «Χωρίς κίνηση» διαδρομή, χρόνος άφιξης με κίνηση, χρώματα στους δρόμους."),
+                        style = MotoType.label,
+                        color = if (display.tomtomKey.isBlank()) c.base.textMuted else c.base.success,
+                    )
                 }
-                "gauges" -> {
+                SwitchRow(tr("Κίνηση πάνω στη διαδρομή"), tr("Πορτοκαλί και κόκκινο όπου έχει μποτιλιάρισμα"), display.showTraffic) {
+                    onDisplayChange(display.copy(showTraffic = it))
+                }
+                SwitchRow(tr("Κίνηση σε όλους τους δρόμους"), tr("Γραμμές κίνησης του TomTom σε όλο τον χάρτη (θέλει κλειδί)"), display.trafficAllRoads) {
+                    onDisplayChange(display.copy(trafficAllRoads = it))
+                }
+            }
+}
+
+@Composable
+private fun GaugesSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) -> Unit) {
                     Group {
                         SwitchRow(tr("Κλισιόμετρο"), tr("Πάτημα πάνω του: μηδενισμός μέγιστων"), display.showLean) {
                             onDisplayChange(display.copy(showLean = it))
@@ -281,9 +422,14 @@ fun SettingsScreen(
                         SwitchRow(tr("Επιτάχυνση (g) και 0–100"), tr("Λωρίδα στη δεξιά άκρη: πράσινο γκάζι, κόκκινο φρένο. Πάτημα στο κουτάκι: μηδενισμός"), display.showGMeter) {
                             onDisplayChange(display.copy(showGMeter = it))
                         }
+                        SwitchRow(tr("Ξεκούραστη ματιά"), tr("Μεγαλύτερα γράμματα σε πυξίδα, g, υψόμετρο και όριο κάμερας· η διάταξή σου δεν αλλάζει"), display.readableGauges) {
+                            onDisplayChange(display.copy(readableGauges = it))
+                        }
                     }
-                }
-                "cameras" -> {
+}
+
+@Composable
+private fun AlertsSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) -> Unit) {
             Group {
                 SwitchRow(tr("Κάμερες στον χάρτη"), tr("Κίτρινη μπάρα 300 m πριν από κάμερα μπροστά σου"), display.showCameras) {
                     onDisplayChange(display.copy(showCameras = it))
@@ -315,12 +461,10 @@ fun SettingsScreen(
                 InfoRow(tr("Βενζινάδικα · TomTom (τελευταία φορά)"), app.motonav.fuel.FuelDiag.tomtom)
                 InfoRow(tr("Βενζινάδικα · αποτέλεσμα"), app.motonav.fuel.FuelDiag.result)
             }
+}
 
-                }
-                "voice" -> VoicePage()
-                "backup" -> BackupPage()
-                "keys" -> KeysPage()
-                "about" -> {
+@Composable
+private fun AboutPage() {
             Group {
                 InfoRow(tr("Δεδομένα χάρτη"), tr("© OpenStreetMap contributors, άδεια ODbL"))
                 InfoRow(tr("Πλακίδια χάρτη"), "OpenFreeMap")
@@ -332,72 +476,9 @@ fun SettingsScreen(
                 InfoRow(tr("Σημεία ενδιαφέροντος"), "OpenStreetMap")
                 InfoRow(tr("Σημεία 4GPS"), tr("© 4GPS · pois.4gps.gr · forum.4gps.gr. Βενζινάδικα, κάμερες κ.ά. όταν τα εισάγεις, με την άδεια του 4GPS. Ευχαριστούμε!"))
                 InfoRow(tr("Καιρός"), "Open-Meteo")
+                InfoRow(tr("Γραμματοσειρές"), tr("Γραμματοσειρές Inter, Manrope, Plus Jakarta Sans, Nunito Sans, Space Grotesk, Outfit, Rajdhani, DM Sans, Barlow Condensed, IBM Plex Mono: SIL Open Font License 1.1"))
                 InfoRow(tr("Κίνηση"), tr("TomTom Routing και Traffic API, με δικό σου κλειδί"))
             }
-
-                }
-                else -> {
-                    LanguagePicker()
-                    Group {
-                        LinkRow(tr("Σχεδίαση διαδρομής"), tr("Φτιάξε διαδρομή στον χάρτη σημείο-σημείο, με εναλλακτικές, και κράτα την για όποτε θες"), onOpenPlanner)
-                    }
-                    Group {
-                        LinkRow(tr("Εμφάνιση"), tr("Θέμα, χρώματα, βέλος, γραμμή, μέγεθος, ώρα και μπαταρία"), { onPage("look") })
-                        LinkRow(tr("Χάρτης"), tr("Κίνηση, εναλλακτικές, χωματόδρομοι, ανάγλυφο, ισοϋψείς, offline"), { onPage("map") })
-                        LinkRow(tr("Όργανα"), tr("Κλισιόμετρο, πυξίδα, υψόμετρο, επιτάχυνση g"), { onPage("gauges") })
-                        LinkRow(tr("Κάμερες και ειδοποιήσεις"), tr("Κάμερες, άκρες οθόνης, φωνή ορίου, βενζίνη"), { onPage("cameras") })
-                        LinkRow(tr("Φωνή πλοήγησης"), tr("Φωνές ElevenLabs ή η φωνή του κινητού"), { onPage("voice") })
-                    }
-                    Group {
-                        LinkRow(tr("Παρέα"), tr("Βλέπετε ο ένας τον άλλον στον χάρτη · walkie-talkie"), onOpenGroup)
-                        LinkRow(tr("Ημερολόγιο διαδρομών"), tr("Καταγραφή με παύση, χιλιόμετρα, κλίσεις, GPX"), onOpenTrips)
-                        LinkRow(tr("Σελιδοδείκτες και διαδρομές"), tr("Λίστες μερών με χρώματα, αποθηκευμένες διαδρομές, GPX/KML"), onOpenBookmarks)
-                    }
-                    Group {
-                        LinkRow(tr("Χειριστήριο τιμονιού"), tr("Κουμπιά Bluetooth στο τιμόνι: ζουμ, κέντρο, φωνή, αναφορά"), { onPage("keys") })
-                        LinkRow(tr("Αντίγραφο ασφαλείας"), tr("Όλα σε ένα αρχείο, επαναφορά με ένα πάτημα"), { onPage("backup") })
-                    }
-                    Group {
-                        LinkRow(tr("Πηγές και άδειες"), tr("Από πού έρχονται χάρτες, διαδρομές, κίνηση"), { onPage("about") })
-                    }
-                }
-            }
-
-            Text(trf("Streetwolf {0} · δωρεάν, open source", version), style = MotoType.label, color = c.base.textMuted)
-            if (page == "main") {
-                DonateButton()
-                val updScope = androidx.compose.runtime.rememberCoroutineScope()
-                var checking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-                val avail = app.motonav.update.Updater.available
-                if (avail != null) {
-                    TextChoice(
-                        app.motonav.update.Updater.downloading ?: trf("Νέα έκδοση {0} · Εγκατάσταση", avail.tag),
-                        selected = true,
-                        onClick = { updScope.launch { app.motonav.update.Updater.install(context) } },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    app.motonav.update.Updater.error?.let { Text(it, style = MotoType.label, color = c.base.warning) }
-                } else {
-                    TextChoice(
-                        checking ?: tr("Έλεγχος για νέα έκδοση"),
-                        selected = false,
-                        onClick = {
-                            checking = tr("Ελέγχω…")
-                            updScope.launch {
-                                val has = app.motonav.update.Updater.check(context, force = true)
-                                checking = if (has) null else (app.motonav.update.Updater.error ?: tr("Έχεις την τελευταία έκδοση"))
-                                // Βρέθηκε: κατέβασέ τη αμέσως (με APK) και άνοιξε την εγκατάσταση.
-                                if (has && app.motonav.update.Updater.available?.apkUrl != null) app.motonav.update.Updater.install(context)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-            Spacer(Modifier.heightIn(min = Space.xxl))
-        }
-        }
-    }
 }
 
 @Composable
@@ -558,7 +639,7 @@ private fun ImportedPoisSection() {
 
 /** Γλώσσα / Language: δύο λεπτά κουμπιά, «Ελληνικά | English», χωρίς άλλο κείμενο. */
 @Composable
-private fun LanguagePicker() {
+internal fun LanguagePicker() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val c = LocalAppColors.current
     val en = app.motonav.i18n.Lang.english
@@ -584,4 +665,102 @@ private fun LanguagePicker() {
             }
         }
     }
+}
+
+/** Μία ενότητα της λίστας ρυθμίσεων: τίτλος, υπότιτλος, λέξεις για την αναζήτηση, περιεχόμενο. */
+internal class SettingsSection(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val keywords: String,
+    val content: @Composable () -> Unit,
+)
+
+/** Αναζήτηση χωρίς τόνους και κεφαλαία: «ξεκουραστη» βρίσκει «Ξεκούραστη ματιά». */
+internal object SettingsSearchText {
+    fun norm(s: String): String =
+        java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace('ς', 'σ')
+            .trim()
+}
+
+/** Πτυσσόμενη ενότητα (▸ κλειστή, ▾ ανοιχτή), όπως στα χρώματα. */
+@Composable
+internal fun CollapsibleGroup(
+    title: String,
+    subtitle: String?,
+    open: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val c = LocalAppColors.current
+    // Ανοιχτή ενότητα = ένα ενιαίο πλαίσιο (τίτλος + περιεχόμενο) με σκούρη απόχρωση του χρώματος της εφαρμογής
+    // και περίγραμμα στο χρώμα: φαίνεται αμέσως ποια είναι ανοιχτή, ακόμα κι όταν κοιτάς πιο πάνω ή πιο κάτω.
+    val tint = androidx.compose.ui.graphics.lerp(c.base.surface, c.accent, if (c.base.isDark) 0.12f else 0.08f)
+    Surface(
+        shape = RoundedCornerShape(Radius.lg),
+        color = if (open) tint else c.base.surface,
+        border = BorderStroke(if (open) 2.dp else 1.dp, if (open) c.accent else c.outline),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = Space.lg, vertical = Space.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Λωρίδα στο χρώμα αριστερά από τον τίτλο της ανοιχτής ενότητας.
+                if (open) Box(Modifier.padding(end = Space.sm).width(4.dp).height(22.dp).clip(RoundedCornerShape(2.dp)).background(c.accent))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MotoType.title, color = if (open) c.accent else c.base.text)
+                    if (subtitle != null && !open) Text(subtitle, style = MotoType.label, color = c.base.textMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                Icon(
+                    if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    if (open) tr("Κλείσιμο") else tr("Άνοιγμα"),
+                    tint = if (open) c.accent else c.base.textMuted,
+                )
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = open,
+                enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+            ) {
+                Column(
+                    Modifier.padding(start = Space.sm, end = Space.sm, bottom = Space.sm),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm),
+                ) { content() }
+            }
+        }
+    }
+}
+
+/** Πεδίο αναζήτησης ρυθμίσεων. */
+@Composable
+internal fun SettingsSearch(query: String, onQuery: (String) -> Unit) {
+    val c = LocalAppColors.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQuery,
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Filled.Search, null, tint = c.base.textMuted) },
+        trailingIcon = {
+            if (query.isNotEmpty()) TextButton(onClick = { onQuery("") }) {
+                Text("✕", style = MotoType.body, color = c.base.textMuted)
+            }
+        },
+        placeholder = { Text(tr("Βρες ρύθμιση…"), style = MotoType.body, color = c.base.textMuted) },
+        textStyle = MotoType.body.copy(color = c.base.text),
+        shape = RoundedCornerShape(Radius.md),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = c.accent,
+            unfocusedBorderColor = c.base.borderInput,
+            cursorColor = c.accent,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }

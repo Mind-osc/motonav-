@@ -44,7 +44,7 @@ internal fun BackupPage() {
                 runCatching { context.contentResolver.openOutputStream(uri)!!.use { Backup.export(context, it) } }
             }
             r.onSuccess { status = trf("Έτοιμο: {0} αρχεία, {1}. Κράτα το αρχείο κάπου ασφαλές.", it.files, kb(it.bytes)) }
-                .onFailure { status = trf("Δεν αποθηκεύτηκε: {0}", it.message); error = true }
+                .onFailure { status = trf("Δεν αποθηκεύτηκε. Έλεγξε τον ελεύθερο χώρο και δοκίμασε ξανά. ({0})", it.message); error = true }
         }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -58,7 +58,7 @@ internal fun BackupPage() {
                 status = trf("Έγινε: {0} αρχεία. Η εφαρμογή ξανανοίγει…", it.files)
                 delay(1200)
                 Backup.restart(context)
-            }.onFailure { status = trf("Δεν έγινε επαναφορά: {0}", it.message); error = true }
+            }.onFailure { status = trf("Δεν έγινε επαναφορά. Διάλεξε αρχείο αντιγράφου του Streetwolf. ({0})", it.message); error = true }
         }
     }
 
@@ -76,7 +76,7 @@ internal fun BackupPage() {
         }
         Text(
             tr("Το αρχείο έχει μέσα τα κλειδιά σου (TomTom, ElevenLabs, MapTiler) και τον κωδικό της παρέας. Μην το μοιράζεσαι. ") +
-                tr("Δεν έχει τους offline χάρτες: τους ξανακατεβάζεις."),
+                tr("Δεν έχει τους χάρτες χωρίς internet: τους ξανακατεβάζεις."),
             style = MotoType.label,
             color = c.base.textMuted,
         )

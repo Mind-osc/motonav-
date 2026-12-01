@@ -349,6 +349,7 @@ fun PlannerScreen(
             m.setStyle(Style.Builder().fromUri(url)) { s ->
                 if (c.base.isDark) MapContrast.apply(s)
                 Terrain.apply(s, c.base.isDark, false, "", false, true)
+                MapLabels.apply(s, false, app.motonav.i18n.Lang.english)
                 installPlanLayers(s, c.accent.toArgb(), c.base.surface.toArgb(), c.base.text.toArgb(), if (c.base.isDark) 0xFF8A8F99.toInt() else 0xFF7A7F88.toInt())
                 style = s
             }
@@ -549,14 +550,14 @@ fun PlannerScreen(
                 // Τύπος (όπως στην κάρτα διαδρομής) και αποφυγές
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     fun setType(t: RouteType) { if (type != t && !busy) { type = t; activeLeg = null; recompute(legs.indices.toList()) } }
-                    RouteTypeButton(app.motonav.R.drawable.ic_route_fast, tr("Γρήγορη"), type == RouteType.FASTEST) { setType(RouteType.FASTEST) }
-                    RouteTypeButton(app.motonav.R.drawable.ic_route_twisty, tr("Στροφές"), type == RouteType.TWISTY) { setType(RouteType.TWISTY) }
-                    if (!app.motonav.routing.Vehicle.car) RouteTypeButton(app.motonav.R.drawable.ic_route_dirt, tr("Χώμα"), type == RouteType.DIRT) { setType(RouteType.DIRT) }
+                    RouteTypeButton(app.motonav.R.drawable.ic_route_fast, tr("Γρήγορη"), type == RouteType.FASTEST, tr("Γρήγορη")) { setType(RouteType.FASTEST) }
+                    RouteTypeButton(app.motonav.R.drawable.ic_route_twisty, tr("Στροφές"), type == RouteType.TWISTY, tr("Στροφές")) { setType(RouteType.TWISTY) }
+                    if (!app.motonav.routing.Vehicle.car) RouteTypeButton(app.motonav.R.drawable.ic_route_dirt, tr("Χώμα"), type == RouteType.DIRT, tr("Χώμα")) { setType(RouteType.DIRT) }
                     Spacer(Modifier.weight(1f))
-                    AvoidButton(app.motonav.R.drawable.ic_motorway, tr("Χωρίς αυτοκινητόδρομους"), avoidMotorways) {
+                    AvoidButton(app.motonav.R.drawable.ic_motorway, tr("Χωρίς αυτοκινητόδρομους"), avoidMotorways, tr("Εθνικές")) {
                         if (!busy) { avoidMotorways = !avoidMotorways; activeLeg = null; recompute(legs.indices.toList()) }
                     }
-                    AvoidButton(app.motonav.R.drawable.ic_toll, tr("Χωρίς διόδια"), avoidTolls) {
+                    AvoidButton(app.motonav.R.drawable.ic_toll, tr("Χωρίς διόδια"), avoidTolls, tr("Διόδια")) {
                         if (!busy) { avoidTolls = !avoidTolls; activeLeg = null; recompute(legs.indices.toList()) }
                     }
                 }

@@ -190,7 +190,7 @@ fun OfflineMapsScreen(onBack: () -> Unit) {
                             )
                         }
                         TextChoice(
-                            if (confirmDelete == item.name) tr("Σίγουρα;") else tr("Σβήσε"),
+                            if (confirmDelete == item.name) tr("Οριστικά; Πάτα ξανά") else tr("Σβήσε"),
                             selected = false,
                             onClick = {
                                 if (confirmDelete == item.name) {

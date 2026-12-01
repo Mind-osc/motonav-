@@ -8,14 +8,16 @@ import androidx.compose.ui.unit.sp
 
 // Από tokens.json: type, touch, radius, space.
 object MotoType {
-    val label = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
-    val body = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal)
-    val title = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
-    val street = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
-    val maneuver = TextStyle(fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
-    val speed = TextStyle(fontSize = 64.sp, lineHeight = 64.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum")
+    // Getters (όχι val): η γραμματοσειρά αλλάζει με το θέμα εικονιδίων (IconTheme), αμέσως.
+    private val f get() = IconTheme.fontFamily
+    val label get() = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = f)
+    val body get() = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal, fontFamily = f)
+    val title get() = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, fontFamily = f)
+    val street get() = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, fontFamily = f)
+    val maneuver get() = TextStyle(fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, fontFamily = f)
+    val speed get() = TextStyle(fontSize = 64.sp, lineHeight = 64.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum", fontFamily = f)
 
-    val material = Typography(
+    val material get() = Typography(
         bodyLarge = body,
         bodyMedium = body,
         labelLarge = label,

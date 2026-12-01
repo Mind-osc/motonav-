@@ -121,7 +121,7 @@ fun BatteryIcon(b: BatteryState, width: Dp = 40.dp) {
     val wave by t.animateFloat(0f, 6f, infiniteRepeatable(tween(2400), RepeatMode.Restart), label = "wave")
     val blink by t.animateFloat(1f, 0.25f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "blink")
     val col = if (b.charging) Color(0xFF12B04B) else batteryColor(b.percent)
-    val alpha = if (!b.charging && b.percent < 10) blink else 1f
+    val alpha = if (!b.charging && b.percent < 10 && !app.motonav.ui.theme.MotionPrefs.reduce) blink else 1f
     Canvas(Modifier.size(width, width * 0.48f)) {
         val s = size.height / 19f // κλίμακα: όλη η μπαταρία 40×19
         val stroke = 2f * s

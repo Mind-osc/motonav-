@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,14 +56,21 @@ fun FuelPill(next: FuelOnRouteStop?, progressM: Double, loading: Boolean, failed
         onClick = onClick,
     ) {
         Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
-            Text(
-                text,
-                style = MotoType.label,
-                color = c.base.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = Space.md, vertical = Space.sm),
-            )
+            androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = Space.md, vertical = Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                // Εικονίδιο αντλίας (vector) αντί για emoji ⛽: ίδιο σε κάθε κινητό.
+                androidx.compose.material3.Icon(
+                    themedRes(app.motonav.R.drawable.ic_fuel), contentDescription = null,
+                    tint = c.accent, modifier = Modifier.size(20.dp),
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+                Text(
+                    text.removePrefix("⛽ "),
+                    style = MotoType.label,
+                    color = c.base.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -105,6 +115,7 @@ fun FuelList(ahead: List<FuelOnRouteStop>, progressM: Double, onAddStop: (FuelOn
 
 /** Τα βενζινάδικα της διαδρομής στον χάρτη: ⛽ σε σκούρο κύκλο· το επόμενο μεγαλύτερο, με όνομα και πράσινο δαχτυλίδι. */
 object FuelLayer {
+    private const val FUEL_PATH = "M19.77,7.23l0.01,-0.01 -3.72,-3.72L15,4.56l2.11,2.11c-0.94,0.36 -1.61,1.26 -1.61,2.33 0,1.38 1.12,2.5 2.5,2.5 0.36,0 0.69,-0.08 1,-0.21v7.21c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1L17,14c0,-1.1 -0.9,-2 -2,-2h-1L14,5c0,-1.1 -0.9,-2 -2,-2L6,3c-1.1,0 -2,0.9 -2,2v16h10v-7.5h1.5v5c0,1.38 1.12,2.5 2.5,2.5s2.5,-1.12 2.5,-2.5L20.5,9c0,-0.69 -0.28,-1.32 -0.73,-1.77zM12,10L6,10L6,5h6v5zM18,10c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1z"
     private const val SRC = "moto-fuel"
     const val LAYER = "moto-fuel-layer"
     private const val NORMAL = "fuel-normal"
@@ -122,9 +133,14 @@ object FuelLayer {
         p.strokeWidth = 3f * density
         p.color = ring
         cv.drawCircle(r, r, r - 2f * density, p)
-        val t = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = size * 0.5f; textAlign = android.graphics.Paint.Align.CENTER }
-        val fm = t.fontMetrics
-        cv.drawText("⛽", r, r - (fm.ascent + fm.descent) / 2, t)
+        // Αντλία (το ίδιο σχήμα με το ic_fuel), όχι emoji: ίδια σε κάθε κινητό.
+        val path = androidx.core.graphics.PathParser.createPathFromPathData(FUEL_PATH)
+        val k = size * 0.55f / 24f
+        cv.save()
+        cv.translate(r - 12f * k, r - 12f * k)
+        cv.scale(k, k)
+        cv.drawPath(path, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        cv.restore()
         return bmp
     }
 

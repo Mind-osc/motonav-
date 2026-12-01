@@ -1,5 +1,7 @@
 package app.motonav.ui.theme
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import app.motonav.i18n.tr
 
@@ -70,4 +72,20 @@ object Tokens {
         AccentPreset(tr("Ροζ"), dark = Color(0xFFF472B6), light = Color(0xFFBE185D)),
         AccentPreset(tr("Λευκό/Γκρι"), dark = Color(0xFFE5E7EB), light = Color(0xFF374151)),
     )
+}
+
+
+/** «Ξεκούραστη ματιά»: μεγαλύτερα γράμματα στα όργανα (πυξίδα, g, υψόμετρο, κάμερα). Το ορίζει η MapScreen από τις ρυθμίσεις. */
+object GaugePrefs {
+    var readable by androidx.compose.runtime.mutableStateOf(false)
+}
+
+/** Ετικέτες κάτω από τα εικονίδια τύπου διαδρομής (κλειστό = μόνο εικονίδια). Το ορίζει η MapScreen. */
+object RouteIconPrefs {
+    var labels by androidx.compose.runtime.mutableStateOf(true)
+}
+
+/** «Λιγότερη κίνηση»: χωρίς παλμό (άκρες, κάμερα, μπαταρία). Από τη ρύθμιση της εφαρμογής ή του κινητού (κινούμενες εικόνες κλειστές). */
+object MotionPrefs {
+    var reduce by androidx.compose.runtime.mutableStateOf(false)
 }

@@ -59,6 +59,9 @@ fun AppearanceScreen(
     onBack: () -> Unit,
 ) {
     var wheelOpen by remember { mutableStateOf(false) }
+    // Πτυσσόμενες ενότητες, μία ανοιχτή κάθε φορά.
+    var openSec by remember { mutableStateOf<String?>("color") }
+    fun toggle(id: String) { openSec = if (openSec == id) null else id }
     if (wheelOpen) ColorWheelDialog(
         if (settings.customColor != 0) settings.customColor else null,
         onPick = { onChange(settings.copy(accentPreset = ThemeSettings.CUSTOM, customColor = it)); wheelOpen = false },
@@ -89,12 +92,12 @@ fun AppearanceScreen(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
-                verticalArrangement = Arrangement.spacedBy(Space.xl),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
 
             PreviewCard()
 
-            Section(tr("Φόντο")) {
+            Section(tr("Φόντο"), openSec == "bg", { toggle("bg") }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     val modes = listOf(
                         ThemeMode.DARK to tr("Σκούρο"),
@@ -123,14 +126,18 @@ fun AppearanceScreen(
                 )
             }
 
-            Section(tr("Χρώμα")) {
+            Section(tr("Χρώμα"), openSec == "color", { toggle("color") }) {
                 val all = Tokens.accents.indices.toList() + ThemeSettings.CUSTOM
-                all.chunked(5).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                        row.forEach { index ->
+                // Μικρότεροι κύκλοι (40 dp), μαζεμένοι σε 1–2 γραμμές· το «Δικό μου» τελευταίο.
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm),
+                ) {
+                        all.forEach { index ->
                             val selected = settings.accentPreset == index
                             if (index == ThemeSettings.CUSTOM) {
-                                CustomSwatch(selected) {
+                                CustomSwatch(selected, Modifier.size(40.dp)) {
                                     onChange(settings.copy(accentPreset = ThemeSettings.CUSTOM))
                                     wheelOpen = true
                                 }
@@ -142,12 +149,12 @@ fun AppearanceScreen(
                                     selected = selected,
                                     description = p.name,
                                     onClick = { onChange(settings.copy(accentPreset = index)) },
+                                    modifier = Modifier.size(40.dp),
                                 ) {
-                                    if (selected) Icon(Icons.Filled.Check, null, tint = Contrast.onColor(color))
+                                    if (selected) Icon(Icons.Filled.Check, null, Modifier.size(20.dp), tint = Contrast.onColor(color))
                                 }
                             }
                         }
-                    }
                 }
                 val name = if (settings.accentPreset == ThemeSettings.CUSTOM) tr("Δικό μου")
                 else Tokens.accents.getOrNull(settings.accentPreset)?.name ?: ""
@@ -155,7 +162,7 @@ fun AppearanceScreen(
             }
 
             if (settings.accentPreset == ThemeSettings.CUSTOM) {
-                Section(tr("Δικό μου χρώμα")) {
+                Section(tr("Δικό μου χρώμα"), openSec == "custom", { toggle("custom") }) {
                     // Όλο το φάσμα: απόχρωση, ένταση, φωτεινότητα (και άσπρο/μαύρο), όπως στο βελάκι.
                     Surface(
                         onClick = { wheelOpen = true },
@@ -191,11 +198,9 @@ fun AppearanceScreen(
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    val c = LocalAppColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        Text(title, style = MotoType.title, color = c.base.text)
-        content()
+private fun Section(title: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
+    CollapsibleGroup(title, null, open, onToggle) {
+        Column(Modifier.padding(horizontal = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.md)) { content() }
     }
 }
 
@@ -208,7 +213,7 @@ private fun PreviewCard() {
         color = c.base.bg,
         modifier = Modifier
             .fillMaxWidth()
-            .height(180.dp),
+            .height(120.dp),
         border = androidx.compose.foundation.BorderStroke(2.dp, c.base.border),
     ) {
         Box {
@@ -252,7 +257,7 @@ private fun PreviewCard() {
 }
 
 @Composable
-private fun CustomSwatch(selected: Boolean, onClick: () -> Unit) {
+private fun CustomSwatch(selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val rainbow = Brush.sweepGradient(
         listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
     )
@@ -262,6 +267,7 @@ private fun CustomSwatch(selected: Boolean, onClick: () -> Unit) {
         selected = selected,
         description = tr("Δικό μου χρώμα"),
         onClick = onClick,
+        modifier = modifier,
     ) {
         Box(
             Modifier
@@ -274,7 +280,7 @@ private fun CustomSwatch(selected: Boolean, onClick: () -> Unit) {
                     if (selected) Icons.Filled.Check else Icons.Filled.Edit,
                     contentDescription = null,
                     tint = c.base.text,
-                    modifier = Modifier.padding(4.dp).size(20.dp),
+                    modifier = Modifier.padding(3.dp).size(16.dp),
                 )
             }
         }

@@ -54,7 +54,7 @@ data class AppColors(
     /** true όταν το «Δικό μου» χρώμα φωτίστηκε/σκούρυνε για να φαίνεται. */
     val accentAdjusted: Boolean,
     /** Λεπτό γκρι περίγραμμα για σκούρα κουμπιά και πάνελ, ώστε να ξεχωρίζουν πάνω στον χάρτη. */
-    val outline: Color = if (base.isDark) Color(0xFF4A505A) else Color(0xFFC4C9D1),
+    val outline: Color = if (base.isDark) Color(0xFF6B7280) else Color(0xFF80878F),
 )
 
 val LocalAppColors = staticCompositionLocalOf<AppColors> { error(tr("MotoTheme λείπει")) }

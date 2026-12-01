@@ -249,6 +249,8 @@ object OfflineMaps {
                     return
                 }
                 updateAll(context)
+                // Και η αναζήτηση των χωρών (ΤΚ, δρόμοι), αν είναι παλιά.
+                runCatching { app.motonav.search.CountrySearch.refreshOld(context) }
             }
 
             override fun onError(error: String) = Unit

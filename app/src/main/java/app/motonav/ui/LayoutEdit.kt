@@ -1,5 +1,6 @@
 package app.motonav.ui
 
+import androidx.compose.foundation.layout.safeDrawing
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -100,6 +101,8 @@ object LayoutPrefs {
 
     /** Πού είναι τώρα κάθε στοιχείο στην οθόνη (px, ορατά σχήματα) — για να μην πέφτει το ένα πάνω στο άλλο. */
     val shapes = HashMap<String, List<androidx.compose.ui.geometry.Rect>>()
+    /** Κρυμμένα (στην αλλαγή διάταξης): έχουν σχήμα για τα όρια της οθόνης, αλλά δεν είναι εμπόδιο για τα άλλα. */
+    val hiddenIds = HashSet<String>()
     var screen = androidx.compose.ui.geometry.Rect.Zero
 
     fun key(id: String, landscape: Boolean) = (if (landscape) "l:" else "p:") + id
@@ -133,8 +136,15 @@ fun Modifier.movable(
     val editing = LayoutPrefs.editing
     val c = LocalAppColors.current
     val density = LocalDensity.current
+    // Ασφαλής περιοχή (μπάρα ειδοποιήσεων, κάτω μπάρα, κάμερα): τα στοιχεία δεν μπαίνουν από κάτω τους.
+    val safe = androidx.compose.foundation.layout.WindowInsets.safeDrawing
+    val layoutDir = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val safeL = safe.getLeft(density, layoutDir).toFloat()
+    val safeT = safe.getTop(density).toFloat()
+    val safeR = safe.getRight(density, layoutDir).toFloat()
+    val safeB = safe.getBottom(density).toFloat()
     var m: Modifier = this
-    androidx.compose.runtime.DisposableEffect(id) { onDispose { LayoutPrefs.shapes.remove(id) } }
+    androidx.compose.runtime.DisposableEffect(id) { onDispose { LayoutPrefs.shapes.remove(id); LayoutPrefs.hiddenIds.remove(id) } }
     if (p.hidden && !editing) {
         LayoutPrefs.shapes.remove(id)
         return@composed m.requiredSize(0.dp)
@@ -149,9 +159,9 @@ fun Modifier.movable(
         }
         // Η θέση του στην οθόνη (μετά τη μετατόπιση και την κλίμακα). Τα κρυμμένα δεν είναι εμπόδιο.
         .onGloballyPositioned { co ->
-            if (p.hidden) { LayoutPrefs.shapes.remove(id); return@onGloballyPositioned }
+            if (p.hidden) LayoutPrefs.hiddenIds.add(id) else LayoutPrefs.hiddenIds.remove(id)
             val root = co.findRootCoordinates()
-            LayoutPrefs.screen = androidx.compose.ui.geometry.Rect(0f, 0f, root.size.width.toFloat(), root.size.height.toFloat())
+            LayoutPrefs.screen = androidx.compose.ui.geometry.Rect(safeL, safeT, root.size.width - safeR, root.size.height - safeB)
             val local = parts?.invoke(co.size) ?: listOf(androidx.compose.ui.geometry.Rect(0f, 0f, co.size.width.toFloat(), co.size.height.toFloat()))
             LayoutPrefs.shapes[id] = local.map { r ->
                 val a = co.localToRoot(r.topLeft)
@@ -182,7 +192,7 @@ fun Modifier.movable(
                     val gap = Space.sm.toPx()
                     // Όσα ήδη ακουμπάνε στην αρχή (παλιές διατάξεις) δεν μπλοκάρουν: να μπορεί να ξεφύγει.
                     val start = LayoutPrefs.shapes[id].orEmpty()
-                    val obstacles = LayoutPrefs.shapes.filterKeys { it != id }.values.flatten()
+                    val obstacles = LayoutPrefs.shapes.filterKeys { it != id && it !in LayoutPrefs.hiddenIds }.values.flatten()
                         .map { it.inflate(gap) }
                         .filter { o -> start.none { it.overlaps(o) } }
                     var shift = Offset.Zero // πόσο (px οθόνης) έχει μετακινηθεί από την αρχή του συρσίματος
@@ -199,13 +209,16 @@ fun Modifier.movable(
                             // Πρώτα οριζόντια, μετά κάθετα: έτσι «γλιστράει» γύρω από τα άλλα αντί να κολλάει.
                             val sx = slide(start, shift, Offset(want.x, 0f), obstacles, LayoutPrefs.screen)
                             val sy = slide(start, shift + Offset(sx, 0f), Offset(0f, want.y), obstacles, LayoutPrefs.screen)
-                            shift += Offset(sx, sy)
                             val k = 1f / density.density
+                            val before = LayoutPrefs.get(id, landscape)
                             LayoutPrefs.update(id, landscape) {
                                 val ny = it.dy + sy * k
                                 val nx = it.dx + sx * k
                                 it.copy(dx = xRange?.let { r -> nx.coerceIn(r) } ?: nx, dy = yRange?.let { r -> ny.coerceIn(r) } ?: ny)
                             }
+                            // Μόνο η μετακίνηση που έγινε πραγματικά (μετά τα όρια xRange/yRange) — αλλιώς ο λογαριασμός «ξεφεύγει».
+                            val after = LayoutPrefs.get(id, landscape)
+                            shift += Offset((after.dx - before.dx) * density.density, (after.dy - before.dy) * density.density)
                         }
                     }
                     if (abs(moved.x) + abs(moved.y) > 0f) LayoutPrefs.save()
@@ -219,7 +232,7 @@ fun Modifier.movable(
  * Πόσο μπορεί να μετακινηθεί το σχήμα (start + already) κατά `step` (μόνο σε έναν άξονα) χωρίς να μπει σε εμπόδιο
  * ή να βγει από την οθόνη. Επιστρέφει την επιτρεπτή μετακίνηση στον άξονα αυτό: σταματάει ακριβώς στην άκρη (με το κενό).
  */
-private fun slide(
+internal fun slide(
     start: List<androidx.compose.ui.geometry.Rect>,
     already: Offset,
     step: Offset,
@@ -263,34 +276,46 @@ fun LayoutEditBar(modifier: Modifier = Modifier) {
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val sel = LayoutPrefs.selected
     val p = sel?.let { LayoutPrefs.get(it, landscape) }
+    var confirmReset by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Surface(
         shape = RoundedCornerShape(Radius.lg),
         color = c.base.surface.copy(alpha = 0.96f),
         border = BorderStroke(2.dp, c.accent),
-        modifier = modifier.widthIn(max = 560.dp).padding(Space.sm),
+        modifier = modifier.widthIn(max = 640.dp).padding(Space.sm),
     ) {
-        Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Column(Modifier.padding(horizontal = Space.md, vertical = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
                 if (sel == null) tr("Αλλαγή διάταξης: σύρε ό,τι θες όπου θες. Πάτα ένα στοιχείο για μέγεθος ή απόκρυψη.")
                 else if (p?.hidden == true) trf("{0} · κρυμμένο", LayoutPrefs.selectedLabel)
                 else LayoutPrefs.selectedLabel,
-                style = MotoType.body, color = c.base.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = MotoType.label, color = c.base.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+            // Μία σειρά (αν χωράει): στοιχεία του επιλεγμένου, μετά «Τέλος». Το «Επαναφορά όλων» θέλει 2ο πάτημα.
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 if (sel != null && p != null) {
                     EditChip("−") { LayoutPrefs.update(sel, landscape) { it.copy(scale = (it.scale - 0.1f).coerceAtLeast(0.5f)) }; LayoutPrefs.save() }
-                    Text("${(p.scale * 100).roundToInt()}%", style = MotoType.label, color = c.base.text)
+                    Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { Text("${(p.scale * 100).roundToInt()}%", style = MotoType.label, color = c.base.text) }
                     EditChip("＋") { LayoutPrefs.update(sel, landscape) { it.copy(scale = (it.scale + 0.1f).coerceAtMost(1.8f)) }; LayoutPrefs.save() }
                     EditChip(if (p.hidden) tr("Δείξε") else tr("Κρύψε")) { LayoutPrefs.update(sel, landscape) { it.copy(hidden = !it.hidden) }; LayoutPrefs.save() }
-                    EditChip(tr("Θέση αρχική")) { LayoutPrefs.update(sel, landscape) { Placement(hidden = it.hidden) }; LayoutPrefs.save() }
+                    EditChip(tr("Αρχική θέση")) { LayoutPrefs.update(sel, landscape) { Placement(hidden = it.hidden) }; LayoutPrefs.save() }
+                } else {
+                    EditChip(if (confirmReset) tr("Όλα στην αρχή; Πάτα ξανά") else tr("Επαναφορά όλων")) {
+                        if (confirmReset) { LayoutPrefs.resetAll(landscape); LayoutPrefs.selected = null; confirmReset = false } else confirmReset = true
+                    }
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                EditChip(tr("Επαναφορά όλων")) { LayoutPrefs.resetAll(landscape); LayoutPrefs.selected = null }
                 EditChip(tr("Τέλος"), primary = true) { LayoutPrefs.editing = false; LayoutPrefs.selected = null; LayoutPrefs.save() }
             }
         }
     }
+}
+
+/** Η μπάρα πάει στην αντίθετη μεριά από το επιλεγμένο στοιχείο (να μην το κρύβει): πάνω ή κάτω. */
+fun layoutBarAtTop(): Boolean {
+    val sel = LayoutPrefs.selected ?: return false
+    val r = LayoutPrefs.shapes[sel]?.firstOrNull() ?: return false
+    val scr = LayoutPrefs.screen
+    return r.center.y > scr.center.y
 }
 
 @Composable
@@ -301,7 +326,7 @@ private fun EditChip(text: String, primary: Boolean = false, onClick: () -> Unit
         color = if (primary) c.accent else c.base.surface2,
         border = BorderStroke(1.dp, if (primary) c.accent else c.outline),
         onClick = onClick,
-        modifier = Modifier.height(40.dp),
+        modifier = Modifier.height(48.dp),
     ) {
         Box(Modifier.padding(horizontal = Space.md), contentAlignment = Alignment.Center) {
             Text(text, style = MotoType.label, color = if (primary) c.onAccent else c.base.text, maxLines = 1)

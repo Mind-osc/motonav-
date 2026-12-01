@@ -66,6 +66,15 @@ object CountrySearch {
         }
     }
 
+    /** Ενημέρωση: όσα αρχεία αναζήτησης είναι πάνω από 60 μέρες, ξανακατεβαίνουν (μαζί με τη μηνιαία ενημέρωση χαρτών). */
+    fun refreshOld(c: Context) {
+        val limit = System.currentTimeMillis() - 60L * 24 * 3600 * 1000
+        dir(c).listFiles()?.filter { it.name.endsWith(".tsv") && it.lastModified() < limit }?.forEach { f ->
+            val code = f.name.removeSuffix(".tsv")
+            download(c, code, code.uppercase())
+        }
+    }
+
     private fun fetch(c: Context, code: String, name: String) {
         val target = file(c, code)
         val part = File(target.parentFile, "$code.tsv.part")

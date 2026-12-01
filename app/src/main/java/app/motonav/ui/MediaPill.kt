@@ -182,14 +182,14 @@ fun MediaPill(docked: Boolean = false) {
                     // Εξώφυλλο (ή εικονίδιο της εφαρμογής). Πάτημα = άνοιγμα της εφαρμογής.
                     val img = art ?: appIcon
                     Box(
-                        Modifier.size(36.dp).clip(CircleShape).background(c.base.surface2)
+                        Modifier.size(44.dp).clip(CircleShape).background(c.base.surface2)
                             .clickable { pkg?.let { MyApps.open(context, it) } },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (img != null) Image(img, label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
                     Column(
-                        Modifier.padding(horizontal = Space.sm).widthIn(max = 170.dp)
+                        Modifier.weight(1f, fill = false).padding(horizontal = Space.sm).widthIn(max = 170.dp)
                             .clickable(remember { MutableInteractionSource() }, null) { pkg?.let { MyApps.open(context, it) } },
                     ) {
                         Text(
@@ -199,7 +199,7 @@ fun MediaPill(docked: Boolean = false) {
                         )
                         val sub = now?.artist?.takeIf { it.isNotBlank() && now.pkg == pkg } ?: if (now == null) tr("Πάτα ▶") else ""
                         if (sub.isNotBlank()) Text(
-                            sub, fontSize = 11.sp, lineHeight = 13.sp, color = c.base.textMuted,
+                            sub, fontSize = 12.sp, lineHeight = 14.sp, color = c.base.textMuted,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -208,7 +208,7 @@ fun MediaPill(docked: Boolean = false) {
                     }
                     Surface(
                         shape = CircleShape, color = c.accent, contentColor = c.onAccent,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(46.dp),
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             st.touch++
@@ -229,8 +229,8 @@ fun MediaPill(docked: Boolean = false) {
                     PillButton(ImageVector.vectorResource(R.drawable.ic_skip_next), tr("Επόμενο")) {
                         st.touch++; MediaHub.next(context, pkg)
                     }
-                    // ✕ μόνο όταν δεν παίζει, για να το κλείσεις τελείως.
-                    if (!playing) Box(
+                    // ✕ πάντα ορατό: ο τίτλος μαζεύεται (weight), όχι τα κουμπιά.
+                    Box(
                         Modifier.size(28.dp).clip(CircleShape).clickable { st.hidden = true; st.pkg = null },
                         contentAlignment = Alignment.Center,
                     ) { Text("✕", fontSize = 13.sp, color = c.base.textMuted) }
@@ -284,7 +284,7 @@ fun MediaHandle() {
 private fun PillButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     val c = LocalAppColors.current
     Box(
-        Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(46.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, Modifier.size(22.dp), tint = c.base.text) }
 }

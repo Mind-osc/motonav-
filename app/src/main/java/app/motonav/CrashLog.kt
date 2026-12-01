@@ -44,6 +44,7 @@ object CrashLog {
     fun install(ctx: Context) {
         val app = ctx.applicationContext
         dir = app.filesDir
+        this.app = app
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             runCatching {
@@ -70,10 +71,7 @@ object CrashLog {
     private fun load(ctx: Context) {
         val f = File(ctx.filesDir, FILE)
         val parts = mutableListOf<String>()
-        if (f.exists()) {
-            parts += f.readText()
-            f.delete()
-        }
+        if (f.exists()) parts += readHead(f.inputStream(), 16_000) // σβήνεται μόνο όταν ο χρήστης κλείσει το παράθυρο
         // Android 11+: γιατί έκλεισε η προηγούμενη φορά (πιάνει και σφάλματα του χάρτη και κολλήματα).
         if (Build.VERSION.SDK_INT >= 30) {
             val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -81,23 +79,23 @@ object CrashLog {
             val am = ctx.getSystemService(ActivityManager::class.java)
             val exits = runCatching { am.getHistoricalProcessExitReasons(null, 0, 5) }.getOrNull().orEmpty()
             val newest = exits.maxOfOrNull { it.timestamp } ?: 0L
-            if (seen == 0L) {
+            seenCandidate = maxOf(newest, seen)
+            if (!prefs.getBoolean("init", false)) {
                 // Πρώτη φορά με αυτή τη λειτουργία: δεν δείχνουμε παλιά κλεισίματα.
-                prefs.edit().putLong("lastExit", newest).apply()
+                prefs.edit().putBoolean("init", true).putLong("lastExit", newest).apply()
             } else {
                 exits.filter { it.timestamp > seen }
                     .filter { it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE || it.reason == ApplicationExitInfo.REASON_ANR || (it.reason == ApplicationExitInfo.REASON_CRASH && parts.isEmpty()) }
                     .sortedByDescending { it.timestamp }
                     .take(1)
                     .forEach { parts += describe(ctx, it) }
-                if (newest > seen) prefs.edit().putLong("lastExit", newest).apply()
             }
         }
         val oldTrail = File(ctx.filesDir, TRAIL)
         if (parts.isNotEmpty() && oldTrail.exists() && parts.none { it.contains("Τελευταία γεγονότα") }) {
-            parts += "Τελευταία γεγονότα:\n" + oldTrail.readText()
+            parts += "Τελευταία γεγονότα:\n" + readHead(oldTrail.inputStream(), 8_000)
         }
-        oldTrail.delete()
+        if (parts.isEmpty()) oldTrail.delete()
         pending = parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n— — —\n\n")
     }
 
@@ -115,13 +113,13 @@ object CrashLog {
         // Για ANR το Android δίνει κείμενο με όλα τα νήματα· κρατάμε την αρχή (το κύριο νήμα).
         if (e.reason == ApplicationExitInfo.REASON_ANR) {
             runCatching {
-                e.traceInputStream?.bufferedReader()?.use { r -> sb.append("\n").append(r.readText().take(10_000)) }
+                e.traceInputStream?.let { sb.append("\n").append(readHead(it, 10_000)) }
             }
         }
         // Για native δίνει tombstone (δυαδικό)· βγάζουμε τα αναγνώσιμα κομμάτια (ονόματα συναρτήσεων/βιβλιοθηκών).
         if (e.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
             runCatching {
-                val bytes = e.traceInputStream?.use { it.readBytes() } ?: return@runCatching
+                val bytes = e.traceInputStream?.use { ins -> ins.readNBytesCompat(64 * 1024) } ?: return@runCatching
                 val strings = Regex("[\\x20-\\x7E]{6,}").findAll(String(bytes, Charsets.ISO_8859_1))
                     .map { it.value }
                     .filter { it.contains(".so") || it.contains("::") || it.contains("SIG") || it.contains("Abort") || it.contains("mbgl") || it.contains("maplibre") }
@@ -132,5 +130,36 @@ object CrashLog {
         return sb.toString()
     }
 
-    fun clear() { pending = null }
+    private var seenCandidate = 0L
+
+    /** Ο χρήστης έκλεισε το παράθυρο: τώρα σβήνουμε την αναφορά και σημειώνουμε ότι την είδε. */
+    fun clear() {
+        pending = null
+        dir?.let { d ->
+            runCatching { File(d, FILE).delete(); File(d, TRAIL).delete() }
+        }
+        app?.let { a ->
+            if (Build.VERSION.SDK_INT >= 30 && seenCandidate > 0L) {
+                a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("lastExit", seenCandidate).apply()
+            }
+        }
+    }
+
+    private var app: Context? = null
+
+    /** Διαβάζει μόνο την αρχή (όχι ολόκληρο αρχείο πολλών MB στο άνοιγμα της εφαρμογής). */
+    private fun readHead(ins: java.io.InputStream, maxChars: Int): String = ins.use { s ->
+        String(s.readNBytesCompat(maxChars * 2), Charsets.UTF_8).take(maxChars)
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(n: Int): ByteArray {
+        val buf = ByteArray(n)
+        var off = 0
+        while (off < n) {
+            val r = read(buf, off, n - off)
+            if (r < 0) break
+            off += r
+        }
+        return buf.copyOf(off)
+    }
 }

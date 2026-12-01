@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package app.motonav.ui
 
@@ -113,6 +113,8 @@ fun SearchScreen(
     favorites: List<Place> = emptyList(),
     onSetHome: (Place) -> Unit = {},
     onSetWork: (Place) -> Unit = {},
+    onClearHome: () -> Unit = {},
+    onClearWork: () -> Unit = {},
     onToggleFavorite: (Place) -> Unit = {},
     /** true: διαλέγεις ενδιάμεση στάση, όχι προορισμό. */
     stopMode: Boolean = false,
@@ -136,6 +138,12 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
 
     var query by remember { mutableStateOf("") }
+    // Το πεδίο κρατάει και τη θέση του κέρσορα: μετά τη συμπλήρωση λέξης πάει στο τέλος.
+    var fieldTv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
+    LaunchedEffect(query) {
+        if (fieldTv.text != query) fieldTv = androidx.compose.ui.text.input.TextFieldValue(query, androidx.compose.ui.text.TextRange(query.length))
+    }
+    remember { SearchRadius.load(context) }
     // Πλήρης αναζήτηση (και με Nominatim) μόνο με «Αναζήτηση» στο πληκτρολόγιο ή με φωνή:
     // το Nominatim δεν επιτρέπει αναζήτηση σε κάθε γράμμα.
     var thoroughFor by remember { mutableStateOf<String?>(null) }
@@ -148,6 +156,7 @@ fun SearchScreen(
     var selected by remember { mutableStateOf<Place?>(null) }
     var selectedText by remember { mutableStateOf("") }
     var voiceError by remember { mutableStateOf<String?>(null) }
+    var editSaved by remember { mutableStateOf<String?>(null) }
     val fieldInteraction = remember { MutableInteractionSource() }
 
     val choose: (Place) -> Unit = { place ->
@@ -221,8 +230,13 @@ fun SearchScreen(
         }
     }
 
-    // Κατηγορία κοντά σου.
+    // Ο κύκλος ακτίνας στον χάρτη ακολουθεί την κατηγορία που ψάχνεις.
     LaunchedEffect(category) {
+        SearchRadius.category = category
+        if (category != null) SearchRadius.center = near
+    }
+    // Κατηγορία κοντά σου, μέσα στον κύκλο (ακτίνα από το slider).
+    LaunchedEffect(category, SearchRadius.meters) {
         val cat = category
         if (cat == null) {
             if (query.isEmpty()) { results = emptyList(); searchedOnce = false; error = null }
@@ -236,7 +250,9 @@ fun SearchScreen(
         keyboard?.hide()
         loading = true; error = null; results = emptyList()
         try {
-            results = search.category(cat, here)
+            val r = SearchRadius.meters
+            SearchRadius.center = here
+            results = search.category(cat, here, radiusM = r).filter { Geo.distance(here, it.latLon) <= r }
             searchedOnce = true
         } catch (e: CancellationException) {
             throw e
@@ -255,10 +271,7 @@ fun SearchScreen(
     val placeKinds = remember { setOf("city", "town", "village", "hamlet", "suburb", "municipality", "locality", "neighbourhood", "quarter", "island", "administrative", "county", "state", "region") }
     val mapped = when {
         selected != null -> listOfNotNull(selected) // το σημείο που διάλεξες, στον χάρτη (focus)
-        category != null -> {
-            val nearBy = near?.let { n -> results.filter { Geo.distance(n, it.latLon) <= 3000 } } ?: results
-            nearBy.ifEmpty { results.take(10) }
-        }
+        category != null -> results // ήδη μόνο όσα είναι μέσα στον κύκλο
         query.isNotBlank() && near != null -> results.filter {
             it.kind !in placeKinds && Geo.distance(near, it.latLon) <= 5000 &&
                 app.motonav.search.PlaceParsers.looseMatch(query, it.name)
@@ -275,7 +288,10 @@ fun SearchScreen(
             .background(Color.Black.copy(alpha = if (mapped.isNotEmpty()) 0.06f else 0.35f))
             .clickable(remember { MutableInteractionSource() }, indication = null) {
                 val cat = category
-                if (mapped.isNotEmpty()) onBrowseMap(cat?.label ?: query.trim(), mapped) else onBack()
+                val sel = selected
+                // Διάλεξες ήδη αποτέλεσμα: πάτημα στον χάρτη = πάμε εκεί (κάρτα προορισμού), όχι μπάρα με ένα σημείο.
+                if (sel != null) onPick(sel)
+                else if (mapped.isNotEmpty()) onBrowseMap(cat?.label ?: query.trim(), mapped) else onBack()
             },
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -316,6 +332,9 @@ fun SearchScreen(
                     loading -> Hint(tr("Ψάχνω…"))
                     error != null -> Hint(error!!)
                     moving && idle -> Hint(tr("Όσο κινείσαι: κατηγορία ή πρόσφατο. Για να γράψεις, σταμάτα."))
+                    selected == null && searchedOnce && results.isEmpty() && category != null -> Hint(
+                        trf("Κανένα μέσα σε {0}. Μεγάλωσε τον κύκλο.", SearchRadius.label(SearchRadius.meters)),
+                    )
                     selected == null && searchedOnce && results.isEmpty() && !idle -> Hint(
                         if (app.motonav.routing.RoutingData.online(context)) tr("Δεν βρέθηκε τίποτα.")
                         else tr("Δεν βρέθηκε τίποτα χωρίς internet. Βρίσκω μόνο μέρη στην Ελλάδα και στις χώρες που έχεις κατεβάσει (Ρυθμίσεις → Χάρτης → Χάρτες χωρίς internet → Άλλες χώρες). Αλλιώς: ψάξ' το με internet και πάτα ★, ή πάτα κατευθείαν στον χάρτη."),
@@ -406,6 +425,20 @@ fun SearchScreen(
                             Chip(cat.label, selected = category == cat, onClick = { query = ""; category = if (category == cat) null else cat })
                         }
                     }
+                    RadiusSlider(Modifier.fillMaxWidth())
+                }
+
+                // Συμπλήρωση λέξης: γράφεις «μωραιτ», πατάς «Μωραϊτίνη» και γράφεις μόνο το νούμερο.
+                val completions = if (selected == null && category == null) wordCompletions(query, results.map { it.name } + favorites.map { it.name } + recents.map { it.name }) else emptyList()
+                if (completions.isNotEmpty() && !moving) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        items(completions) { w ->
+                            Chip("$w ➜", onClick = {
+                                val token = query.takeLastWhile { !it.isWhitespace() }
+                                query = query.dropLast(token.length) + w + " "
+                            })
+                        }
+                    }
                 }
 
                 // ---- Μπάρα αναζήτησης (πάντα ακριβώς πάνω από το πληκτρολόγιο, μαζί με Σπίτι · Δουλειά)
@@ -430,12 +463,16 @@ fun SearchScreen(
                             )
                         }
                         BasicTextField(
-                            value = query,
-                            onValueChange = {
+                            value = fieldTv,
+                            onValueChange = { tv ->
                                 if (!moving) {
-                                    query = it
-                                    category = null
-                                    if (selected != null && it != selectedText) selected = null
+                                    fieldTv = tv
+                                    val it = tv.text
+                                    if (it != query) {
+                                        query = it
+                                        category = null
+                                        if (selected != null && it != selectedText) selected = null
+                                    }
                                 }
                             },
                             interactionSource = fieldInteraction,
@@ -468,8 +505,22 @@ fun SearchScreen(
                                     if (place != null) onPick(place.copy(name = label))
                                     else voiceError = trf("Για να ορίσεις «{0}»: ψάξε τη διεύθυνση, πάτα την και μετά «{1}».", label, label)
                                 },
+                                // Παρατεταμένο πάτημα: αλλαγή ή σβήσιμο.
+                                onLongClick = { if (place != null) editSaved = label },
                                 modifier = Modifier.weight(1f),
                             )
+                        }
+                    }
+                    editSaved?.let { label ->
+                        val isHome = label == tr("Σπίτι")
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                            Text(trf("«{0}»:", label), style = MotoType.label, color = LocalAppColors.current.base.text)
+                            Chip(tr("Άλλαξε"), onClick = {
+                                voiceError = trf("Ψάξε τη νέα διεύθυνση, πάτα την και μετά «{0}».", label)
+                                editSaved = null
+                            })
+                            Chip(tr("Σβήσε"), onClick = { if (isHome) onClearHome() else onClearWork(); editSaved = null })
+                            Chip(tr("Άκυρο"), onClick = { editSaved = null })
                         }
                     }
                 }
@@ -530,14 +581,14 @@ private fun Chip(
     selected: Boolean = false,
     dim: Boolean = false,
     icon: ImageVector? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val c = LocalAppColors.current
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = if (selected) c.accent.copy(alpha = 0.18f) else c.base.surface2,
         border = BorderStroke(1.dp, if (selected) c.accent else c.outline.copy(alpha = 0.5f)),
-        onClick = onClick,
-        modifier = modifier.height(40.dp),
+        modifier = modifier.height(48.dp).clip(RoundedCornerShape(20.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
             Modifier.padding(horizontal = 14.dp),
@@ -622,4 +673,20 @@ private fun distanceLabel(m: Double): String = when {
     m < 1000 -> "${(m / 10).roundToInt() * 10} m"
     m < 100_000 -> String.format(Locale("el", "GR"), "%.1f km", m / 1000)
     else -> "${(m / 1000).roundToInt()} km"
+}
+
+/**
+ * Προτάσεις για τη λέξη που γράφεις (η τελευταία, από 3 γράμματα και πάνω), από τα ονόματα των αποτελεσμάτων:
+ * «μωραιτ» → «Μωραϊτίνη». Χωρίς τόνους/κεφαλαία στη σύγκριση, έως 3.
+ */
+internal fun wordCompletions(query: String, names: List<String>): List<String> {
+    val token = query.takeLastWhile { !it.isWhitespace() }
+    if (token.length < 3 || token.any { it.isDigit() } || query.endsWith(" ")) return emptyList()
+    val nt = app.motonav.search.PlaceParsers.normalize(token)
+    return names.asSequence()
+        .flatMap { it.split(Regex("[^\\p{L}]+")).asSequence() }
+        .filter { it.length > token.length && app.motonav.search.PlaceParsers.normalize(it).startsWith(nt) }
+        .distinctBy { app.motonav.search.PlaceParsers.normalize(it) }
+        .take(3)
+        .toList()
 }

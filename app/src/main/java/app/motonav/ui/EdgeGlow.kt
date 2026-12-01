@@ -42,7 +42,7 @@ fun EdgeGlow(alert: EdgeAlert?, modifier: Modifier = Modifier) {
         targetValue = 0.9f,
         animationSpec = infiniteRepeatable(tween(alert.periodMs, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "edge-alpha",
-    )
+    ).let { if (app.motonav.ui.theme.MotionPrefs.reduce) androidx.compose.runtime.mutableStateOf(0.7f) else it }
     Canvas(modifier.fillMaxSize()) {
         val w = 22.dp.toPx()
         if (alert == EdgeAlert.CHECKERED) {

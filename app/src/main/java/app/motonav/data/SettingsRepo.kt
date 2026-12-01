@@ -29,6 +29,14 @@ data class DisplayPrefs(
     val trafficAllRoads: Boolean = false,
     /** Κουμπιά zoom ＋/− στον χάρτη. */
     val zoomButtons: Boolean = false,
+    /** Λιγότερη κίνηση: χωρίς παλμό στις άκρες και πιο ήπιες κινήσεις κάμερας. */
+    val reduceMotion: Boolean = false,
+    /** Ονόματα δρόμων και με λατινικούς (π.χ. «IONIAS ΙΩΝΙΑΣ»). Κλειστό = μόνο ελληνικά όπου υπάρχουν. */
+    val mapLatinNames: Boolean = false,
+    /** Ετικέτες κάτω από τα εικονίδια τύπου διαδρομής (κλειστό = μόνο εικονίδια). */
+    val routeIconLabels: Boolean = true,
+    /** Όργανα με μεγαλύτερα γράμματα (ξεκούραστη ματιά). */
+    val readableGauges: Boolean = false,
     /** Κλειδί TomTom του χρήστη. Μένει μόνο στο κινητό. */
     val tomtomKey: String = "",
     /** Κάμερες στον χάρτη και κίτρινη μπάρα 300 m πριν. */
@@ -120,6 +128,10 @@ class SettingsRepo(private val context: Context) {
     private val showTrafficKey = booleanPreferencesKey("show_traffic")
     private val trafficAllKey = booleanPreferencesKey("traffic_all_roads")
     private val zoomButtonsKey = booleanPreferencesKey("zoom_buttons")
+    private val reduceMotionKey = booleanPreferencesKey("reduce_motion")
+    private val mapLatinNamesKey = booleanPreferencesKey("map_latin_names")
+    private val routeIconLabelsKey = booleanPreferencesKey("route_icon_labels")
+    private val readableGaugesKey = booleanPreferencesKey("readable_gauges")
     private val tomtomKeyKey = stringPreferencesKey("tomtom_key")
     private val showCamerasKey = booleanPreferencesKey("show_cameras")
     private val cameraVoiceKey = booleanPreferencesKey("camera_voice")
@@ -160,6 +172,10 @@ class SettingsRepo(private val context: Context) {
             showTraffic = p[showTrafficKey] ?: true,
             trafficAllRoads = p[trafficAllKey] ?: false,
             zoomButtons = p[zoomButtonsKey] ?: false,
+            reduceMotion = p[reduceMotionKey] ?: false,
+            mapLatinNames = p[mapLatinNamesKey] ?: false,
+            routeIconLabels = p[routeIconLabelsKey] ?: true,
+            readableGauges = p[readableGaugesKey] ?: false,
             tomtomKey = p[tomtomKeyKey] ?: "",
             showCameras = p[showCamerasKey] ?: true,
             cameraVoice = p[cameraVoiceKey] ?: true,
@@ -240,6 +256,10 @@ class SettingsRepo(private val context: Context) {
             p[showTrafficKey] = d.showTraffic
             p[trafficAllKey] = d.trafficAllRoads
             p[zoomButtonsKey] = d.zoomButtons
+            p[reduceMotionKey] = d.reduceMotion
+            p[mapLatinNamesKey] = d.mapLatinNames
+            p[routeIconLabelsKey] = d.routeIconLabels
+            p[readableGaugesKey] = d.readableGauges
             p[tomtomKeyKey] = d.tomtomKey.trim()
             p[showCamerasKey] = d.showCameras
             p[cameraVoiceKey] = d.cameraVoice
@@ -308,6 +328,9 @@ class SettingsRepo(private val context: Context) {
     suspend fun setWork(place: Place) {
         context.settingsStore.edit { p -> p[workKey] = encode(listOf(place)) }
     }
+
+    suspend fun clearHome() { context.settingsStore.edit { p -> p.remove(homeKey) } }
+    suspend fun clearWork() { context.settingsStore.edit { p -> p.remove(workKey) } }
 
     /** Προσθέτει ή βγάζει (ίδιο σημείο σε ακτίνα ~20 m = ίδιο μέρος). */
     suspend fun toggleFavorite(place: Place) {

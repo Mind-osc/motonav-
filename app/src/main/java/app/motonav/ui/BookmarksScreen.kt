@@ -104,7 +104,7 @@ fun BookmarksScreen(onGo: (Place) -> Unit, onBack: () -> Unit, onFollowRoute: (a
                     message = trf("Μπήκαν {0} σημεία στη λίστα «{1}».", places.size, name)
                     open = name
                 }
-            }.onFailure { message = trf("Δεν άνοιξε το αρχείο: {0}", it.message) }
+            }.onFailure { message = trf("Δεν άνοιξε το αρχείο. Δοκίμασε να το αποθηκεύσεις πρώτα στο κινητό. ({0})", it.message) }
         }
     }
 
@@ -121,7 +121,7 @@ fun BookmarksScreen(onGo: (Place) -> Unit, onBack: () -> Unit, onFollowRoute: (a
                 .putExtra(android.content.Intent.EXTRA_SUBJECT, name)
                 .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             context.startActivity(android.content.Intent.createChooser(send, tr("Κοινοποίηση λίστας")))
-        }.onFailure { message = trf("Δεν έγινε η κοινοποίηση: {0}", it.message) }
+        }.onFailure { message = trf("Δεν έγινε η κοινοποίηση. Δοκίμασε ξανά. ({0})", it.message) }
     }
 
     androidx.activity.compose.BackHandler(enabled = open != null) { open = null; renaming = null; confirmDelete = null }
@@ -223,7 +223,7 @@ fun BookmarksScreen(onGo: (Place) -> Unit, onBack: () -> Unit, onFollowRoute: (a
                     TextChoice(tr("Κοινοποίηση (GPX)"), selected = false, onClick = { share(current, ps) }, modifier = Modifier.weight(1f))
                     TextChoice(tr("Μετονομασία"), selected = renaming != null, onClick = { renaming = if (renaming == null) current else null }, modifier = Modifier.weight(1f))
                     TextChoice(
-                        if (confirmDelete == current) tr("Σίγουρα;") else tr("Διαγραφή"),
+                        if (confirmDelete == current) tr("Οριστικά; Πάτα ξανά") else tr("Διαγραφή"),
                         selected = confirmDelete == current,
                         onClick = {
                             if (confirmDelete == current) {

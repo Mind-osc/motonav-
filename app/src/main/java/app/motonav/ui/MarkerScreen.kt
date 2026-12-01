@@ -247,14 +247,16 @@ private fun Swatches(selected: Int?, allowTheme: Boolean = true, onPick: (Int?) 
     // Το χρώμα δεν είναι κανένα από τα έτοιμα: το δείχνει ο κύκλος.
     val custom = selected != null && PALETTE.none { it.first == selected }
     if (wheel) ColorWheelDialog(selected, onPick = { onPick(it); wheel = false }, onDismiss = { wheel = false })
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+    // Μικροί κύκλοι που αναδιπλώνονται, αντί για μεγάλους με κύλιση στο πλάι.
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         WheelSwatch(custom, selected) { wheel = true }
         PALETTE.filter { allowTheme || it.first != null }.forEach { (color, name) ->
             val shown = Color(color ?: c.accent.toArgb())
             val on = selected == color
             ColorSwatch(shown, on, name, onClick = { onPick(color) }) {
                 if (color == null) Text(tr("Θ"), style = MotoType.label, color = c.onAccent)
-                else if (on) Icon(Icons.Filled.Check, contentDescription = null, tint = if (color == 0xFFFFFFFF.toInt() || color == 0xFFFFD21F.toInt()) Color.Black else Color.White)
+                else if (on) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp), tint = if (color == 0xFFFFFFFF.toInt() || color == 0xFFFFD21F.toInt()) Color.Black else Color.White)
             }
         }
     }

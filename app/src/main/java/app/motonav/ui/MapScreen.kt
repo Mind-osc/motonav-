@@ -458,6 +458,7 @@ fun MapScreen(
     var fuelShown by remember { mutableStateOf(false) }
     var stopsOpen by remember { mutableStateOf(false) }
     var fuelLoading by remember { mutableStateOf(false) }
+    var tollSummary by remember { mutableStateOf<app.motonav.tolls.Tolls.Summary?>(null) }
     // Το Overpass δεν απάντησε (μετά από 3 προσπάθειες). Πάτημα στο ⛽ = ξανά.
     var fuelFailed by remember { mutableStateOf(false) }
     var fuelRetry by remember { mutableStateOf(0) }
@@ -481,6 +482,18 @@ fun MapScreen(
     // Μετά από πάτημα στον χάρτη: η κατηγορία μένει στον χάρτη χωρίς το φύλλο (πάτημα σε σημείο = προορισμός)
     var browse by remember { mutableStateOf<Pair<String, List<app.motonav.search.Place>>?>(null) }
     val shownPins = if (categoryPins.isNotEmpty()) categoryPins else browse?.second.orEmpty()
+    // Κύκλος ακτίνας: όσο ψάχνεις κατηγορία (στο φύλλο ή στον χάρτη).
+    val radiusOn = SearchRadius.category != null && SearchRadius.center != null && (showSearch || browse != null) && !session.navigating
+    LaunchedEffect(browse == null, showSearch) { if (browse == null && !showSearch) SearchRadius.category = null }
+    // Στον χάρτη (μετά το φύλλο): αλλάζεις την ακτίνα → ξαναψάχνει γύρω από το ίδιο κέντρο.
+    LaunchedEffect(SearchRadius.meters) {
+        val cat = SearchRadius.category ?: return@LaunchedEffect
+        val center = SearchRadius.center ?: return@LaunchedEffect
+        if (browse == null || showSearch) return@LaunchedEffect
+        val r = SearchRadius.meters
+        val found = runCatching { app.motonav.search.PlaceSearch(display.tomtomKey).category(cat, center, radiusM = r) }.getOrNull() ?: return@LaunchedEffect
+        if (browse != null) browse = cat.label to found.filter { app.motonav.geo.Geo.distance(center, it.latLon) <= r }
+    }
     LaunchedEffect(session.navigating) { if (session.navigating) browse = null }
     var mapReportOpen by remember { mutableStateOf(false) }
     // Μετρητής ταξιδιού A/B: κάθε στίγμα (με ή χωρίς πλοήγηση)
@@ -660,6 +673,9 @@ fun MapScreen(
             )
             Terrain.apply(s, c.base.isDark, display.showRelief && !display.powerSave, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
         }
+        LaunchedEffect(style, display.mapLatinNames, app.motonav.i18n.Lang.english) {
+            style?.let { MapLabels.apply(it, display.mapLatinNames, app.motonav.i18n.Lang.english) }
+        }
         LaunchedEffect(style, hasLocation, c, markerPrefs) {
             val m = map ?: return@LaunchedEffect
             val s = style ?: return@LaunchedEffect
@@ -803,10 +819,27 @@ fun MapScreen(
             spotsLoading = false
             if (found == null) spotCache.failed(missing, now) else spots = spotCache.all
         }
-        LaunchedEffect(style, shownPins, c) {
+        LaunchedEffect(style, shownPins, c, radiusOn, SearchRadius.meters, SearchRadius.center) {
             val s = style ?: return@LaunchedEffect
             val m = map ?: return@LaunchedEffect
             runCatching { CategoryPins.set(s, shownPins, c.accent.toArgb(), c.onAccent.toArgb(), c.base.bg.toArgb(), c.base.text.toArgb()) }
+            runCatching { RadiusCircle.set(s, if (radiusOn) SearchRadius.center else null, SearchRadius.meters, c.accent.toArgb()) }
+            // Με κύκλο: ο χάρτης χωράει όλο τον κύκλο (απομακρύνεται ή πλησιάζει μαζί με το slider).
+            if (radiusOn) {
+                val center = SearchRadius.center!!
+                if (m.locationComponent.isLocationComponentActivated) m.locationComponent.cameraMode = CameraMode.NONE
+                val b = LatLngBounds.Builder().apply { SearchRadius.ring(center, SearchRadius.meters, 16).forEach { include(LatLng(it.latitude(), it.longitude())) } }
+                runCatching {
+                    val update = if (landscape) {
+                        CameraUpdateFactory.newLatLngBounds(b.build(), (60 * density).toInt(), (70 * density).toInt(), (60 * density).toInt(), (40 * density).toInt())
+                    } else {
+                        val bottom = if (showSearch) (m.height * 0.58f).toInt() else (150 * density).toInt()
+                        CameraUpdateFactory.newLatLngBounds(b.build(), (40 * density).toInt(), (110 * density).toInt(), (40 * density).toInt(), bottom)
+                    }
+                    m.animateCamera(update, 700)
+                }
+                return@LaunchedEffect
+            }
             if (shownPins.isEmpty()) return@LaunchedEffect
             // Όλα τα σημεία (και εσύ) στο πάνω μέρος της οθόνης, πάνω από το φύλλο της αναζήτησης.
             if (m.locationComponent.isLocationComponentActivated) m.locationComponent.cameraMode = CameraMode.NONE
@@ -930,6 +963,12 @@ fun MapScreen(
             }
             onDispose { RotationBus.beforeResize = null }
         }
+        LaunchedEffect(display.readableGauges) { app.motonav.ui.theme.GaugePrefs.readable = display.readableGauges }
+        LaunchedEffect(display.reduceMotion) {
+            val sys = runCatching { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f)
+            app.motonav.ui.theme.MotionPrefs.reduce = display.reduceMotion || sys == 0f
+        }
+        LaunchedEffect(display.routeIconLabels) { app.motonav.ui.theme.RouteIconPrefs.labels = display.routeIconLabels }
         LaunchedEffect(landscape, pip, display.navTilt) {
             app.motonav.CrashLog.note("οθόνη: landscape=$landscape pip=$pip tilt=${display.navTilt} nav=${session.navigating} map=${map?.width?.toInt()}x${map?.height?.toInt()}")
             CameraPrefs.pip = pip
@@ -1194,6 +1233,20 @@ fun MapScreen(
                 fuelLoading = false
             }
         }
+        // Διόδια στη διαδρομή (μοτοσικλέτα, τιμές 2026): σταθμοί από OpenStreetMap, τιμές από τον πίνακα.
+        LaunchedEffect(session.route, session.avoidTolls) {
+            val r = session.route
+            tollSummary = null
+            if (r == null || session.avoidTolls || app.motonav.routing.Vehicle.car) return@LaunchedEffect
+            kotlinx.coroutines.delay(2_500) // μετά τα βενζινάδικα, να μη ρωτάμε μαζί το Overpass
+            for (attempt in 0 until 2) {
+                val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { app.motonav.tolls.Tolls.along(r, app.motonav.tolls.Tolls.parse(app.motonav.net.Overpass.query(app.motonav.tolls.Tolls.query(r), 60_000))) }
+                }
+                if (res.isSuccess) { tollSummary = res.getOrNull(); break }
+                kotlinx.coroutines.delay(8_000)
+            }
+        }
         LaunchedEffect(session.navigating) { if (!session.navigating) fuelOpen = false }
         // Τα βενζινάδικα στον χάρτη: στην προεπισκόπηση μόνο αν πατήσεις τη γραμμή ⛽ της κάρτας·
         // στην πλοήγηση μόνο το επόμενο (όλα όσα είναι μπροστά αν ανοίξεις τη λίστα).
@@ -1455,24 +1508,25 @@ fun MapScreen(
             // Καθυστέρηση από κίνηση στον χρόνο που μένει (0 χωρίς κλειδί TomTom → πράσινο).
             val tripDelayS = session.state?.let { it.remainingS * (session.trafficFactor - 1.0) }?.coerceAtLeast(0.0) ?: 0.0
             val navControls: @Composable () -> Unit = {
-                RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, kind = ButtonKind.STOP, size = sizes.button)
+                RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, kind = ButtonKind.STOP, size = sizes.button, themeName = "close")
                 RideIconButton(
                     ImageVector.vectorResource(if (session.muted) R.drawable.ic_voice_off else R.drawable.ic_voice),
                     if (session.muted) tr("Άνοιγμα φωνής") else tr("Σίγαση φωνής"),
                     session::toggleMute,
                     kind = if (session.muted) ButtonKind.SECONDARY else ButtonKind.PRIMARY,
                     size = sizes.button,
+                    themeName = if (session.muted) "mute" else "soundOn",
                 )
             }
             val quickButton: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { sz ->
-                RideIconButton(ImageVector.vectorResource(R.drawable.ic_bolt), tr("Γρήγορες ενέργειες"), { quickOpen = true }, size = sz)
+                RideIconButton(ImageVector.vectorResource(R.drawable.ic_bolt), tr("Γρήγορες ενέργειες"), { quickOpen = true }, size = sz, themeName = "lightningAction")
             }
             val appsButton: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { sz ->
-                RideIconButton(ImageVector.vectorResource(R.drawable.ic_apps), tr("Εφαρμογές"), { appsOpen = true }, size = sz)
+                RideIconButton(ImageVector.vectorResource(R.drawable.ic_apps), tr("Εφαρμογές"), { appsOpen = true }, size = sz, themeName = "menuGrid")
             }
             val browseButtons: @Composable () -> Unit = {
-                RideIconButton(Icons.Filled.Search, tr("Αναζήτηση"), { showSearch = true }, size = sizes.button)
-                RideIconButton(Icons.Filled.Settings, tr("Ρυθμίσεις"), onOpenSettings, size = sizes.button)
+                RideIconButton(Icons.Filled.Search, tr("Αναζήτηση"), { showSearch = true }, size = sizes.button, themeName = "search")
+                RideIconButton(Icons.Filled.Settings, tr("Ρυθμίσεις"), onOpenSettings, size = sizes.button, themeName = "settings")
             }
             val recenterButton: @Composable () -> Unit = {
                 RideIconButton(Icons.Filled.LocationOn, tr("Κέντραρε σε μένα"), recenter, kind = ButtonKind.PRIMARY, size = sizes.button)
@@ -1535,7 +1589,7 @@ fun MapScreen(
                         if (!session.navigating && session.destination != null) {
                             // Η κάρτα «Ξεκίνα» μένει όπου ήταν: με κενό για την κάμερα της οθόνης.
                             Box(Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
-                                DestinationCard(session, gps.value.location, onAddStop = { session.addingStop = true; showSearch = true }, onSave = saveDestination, spot = selectedSpot?.takeIf { it.latLon == session.destination }, fuel = if (display.showFuel) fuelOnRoute else null, fuelLoading = fuelLoading, fuelFailed = fuelFailed, elevation = elevation, lists = favLists, fuelShown = fuelShown, onFuelTap = { fuelShown = !fuelShown })
+                                DestinationCard(session, gps.value.location, onAddStop = { session.addingStop = true; showSearch = true }, onSave = saveDestination, spot = selectedSpot?.takeIf { it.latLon == session.destination }, fuel = if (display.showFuel) fuelOnRoute else null, fuelLoading = fuelLoading, fuelFailed = fuelFailed, elevation = elevation, lists = favLists, fuelShown = fuelShown, onFuelTap = { fuelShown = !fuelShown }, tolls = tollSummary)
                             }
                         }
                     }
@@ -1563,15 +1617,17 @@ fun MapScreen(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
-                        Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                            if (groupActive) TalkButton(sizes.smallButton, { recording = it })
-                            RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton)
-                            quickButton(sizes.smallButton)
-                            appsButton(sizes.smallButton)
-                            if (!session.navigating) browseButtons()
-                            // Πλάγιο: το ✕ πάνω δεξιά, δίπλα στις συντομεύσεις (κάτω δεξιά έσπρωχνε τα zoom προς τα πάνω).
-                            // Νέο id: η παλιά μετατόπιση του ✕ (από τη θέση κάτω δεξιά) δεν ισχύει εδώ.
-                            if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, Modifier.movable("closeTop", tr("Τέλος πλοήγησης")), kind = ButtonKind.STOP, size = sizes.smallButton)
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                                if (groupActive) TalkButton(sizes.smallButton, { recording = it })
+                                RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton, themeName = "dangerWarning")
+                                quickButton(sizes.smallButton)
+                                appsButton(sizes.smallButton)
+                                if (!session.navigating) browseButtons()
+                            }
+                            // Πλάγιο: το ✕ πάνω δεξιά, δίπλα στις συντομεύσεις, ΞΕΧΩΡΙΣΤΟ στοιχείο:
+                            // κρύβεται/κουνιέται μόνο του (αν κρύψεις τα «Κουμπιά», το ✕ μένει).
+                            if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, Modifier.movable("closeTop", tr("Τέλος πλοήγησης")), kind = ButtonKind.STOP, size = sizes.smallButton, themeName = "close")
                         }
                         // Pill μουσικής: κάτω από τα κουμπιά, με μικρό κενό.
                         Box(Modifier.movable("media", tr("Μουσική"))) { MediaPill(docked = true) }
@@ -1611,7 +1667,7 @@ fun MapScreen(
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
                         if (!session.navigating && session.destination != null) {
-                            DestinationCard(session, gps.value.location, onAddStop = { session.addingStop = true; showSearch = true }, onSave = saveDestination, spot = selectedSpot?.takeIf { it.latLon == session.destination }, fuel = if (display.showFuel) fuelOnRoute else null, fuelLoading = fuelLoading, fuelFailed = fuelFailed, elevation = elevation, lists = favLists, fuelShown = fuelShown, onFuelTap = { fuelShown = !fuelShown })
+                            DestinationCard(session, gps.value.location, onAddStop = { session.addingStop = true; showSearch = true }, onSave = saveDestination, spot = selectedSpot?.takeIf { it.latLon == session.destination }, fuel = if (display.showFuel) fuelOnRoute else null, fuelLoading = fuelLoading, fuelFailed = fuelFailed, elevation = elevation, lists = favLists, fuelShown = fuelShown, onFuelTap = { fuelShown = !fuelShown }, tolls = tollSummary)
                         }
                         // Αριστερά: (κάμερα, σίγαση) + χρόνος, και από κάτω ✕.
                         // Δεξιά, σε στήλη από κάτω προς τα πάνω: ταχύτητα · κλισιόμετρο · πυξίδα+υψόμετρο · κέντραρε.
@@ -1625,7 +1681,7 @@ fun MapScreen(
                                     // Πυξίδα, από κάτω υψόμετρο, από κάτω η κάμερα.
                                     if (groupActive) TalkButton(sizes.smallButton, { recording = it })
                                     Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
-                                        RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton)
+                                        RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton, themeName = "dangerWarning")
                                         quickButton(sizes.smallButton)
                                         appsButton(sizes.smallButton)
                                     }
@@ -1647,13 +1703,13 @@ fun MapScreen(
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                                 if (!session.navigating) Column(Modifier.movable("buttons", tr("Κουμπιά")), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                                     if (groupActive) TalkButton(sizes.smallButton, { recording = it })
-                                    RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton)
+                                    RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton, themeName = "dangerWarning")
                                     quickButton(sizes.smallButton)
                                     appsButton(sizes.smallButton)
-                                    RideIconButton(Icons.Filled.Search, tr("Αναζήτηση"), { showSearch = true }, size = sizes.smallButton)
-                                    RideIconButton(Icons.Filled.Settings, tr("Ρυθμίσεις"), onOpenSettings, size = sizes.smallButton)
+                                    RideIconButton(Icons.Filled.Search, tr("Αναζήτηση"), { showSearch = true }, size = sizes.smallButton, themeName = "search")
+                                    RideIconButton(Icons.Filled.Settings, tr("Ρυθμίσεις"), onOpenSettings, size = sizes.smallButton, themeName = "settings")
                                 }
-                                if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, Modifier.movable("close", tr("Τέλος πλοήγησης")), kind = ButtonKind.STOP, size = sizes.smallButton)
+                                if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, Modifier.movable("close", tr("Τέλος πλοήγησης")), kind = ButtonKind.STOP, size = sizes.smallButton, themeName = "close")
                                 Box(Modifier.movable("speed", tr("Ταχύτητα και πυξίδα"))) { gauges() }
                             }
                         }
@@ -1684,7 +1740,8 @@ fun MapScreen(
                             border = BorderStroke(1.dp, LocalAppColors.current.outline),
                         ) {
                             Row(Modifier.padding(start = Space.md, end = Space.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                                Text(trf("{0} · {1} κοντά σου · πάτα ένα", label, places.size), style = MotoType.label, color = LocalAppColors.current.base.text)
+                                // Μία γραμμή, σύντομο όνομα, στενή: δεν σκεπάζει τα όργανα δεξιά.
+                                Text(trf("{0} · {1} κοντά σου · πάτα ένα", label.substringBefore(",").take(28), places.size), style = MotoType.label, color = LocalAppColors.current.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
                                 TextChoice("✕", selected = false, onClick = { browse = null })
                             }
                         }
@@ -1705,6 +1762,12 @@ fun MapScreen(
                     }
                     if (!session.navigating) SaveRoutePrompt(session, Modifier.widthIn(max = 420.dp).padding(horizontal = Space.md))
                     if (!session.navigating) UpdatePill()
+                }
+            }
+            // Στον χάρτη με κατηγορία (π.χ. Φαγητό): slider ακτίνας κάτω στη μέση.
+            if (radiusOn && browse != null && !showSearch && session.destination == null) {
+                Box(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = Space.lg), contentAlignment = Alignment.BottomCenter) {
+                    RadiusSlider(Modifier.widthIn(max = 240.dp))
                 }
             }
             // Λωρίδα επιτάχυνσης στη δεξιά άκρη, ανάμεσα στα κουμπιά πάνω και στην ταχύτητα κάτω.
@@ -1754,15 +1817,15 @@ fun MapScreen(
                         Modifier.movable("zoom", tr("Κουμπιά zoom"), yRange = -(free + topPad)..(free + bottomPad), xRange = -left..gW.value),
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
-                        RideIconButton(Icons.Filled.Add, tr("Μεγέθυνση"), { map?.animateCamera(CameraUpdateFactory.zoomBy(1.0), 250) }, size = sizes.smallButton)
-                        RideIconButton(ImageVector.vectorResource(R.drawable.ic_zoom_out), tr("Σμίκρυνση"), { map?.animateCamera(CameraUpdateFactory.zoomBy(-1.0), 250) }, size = sizes.smallButton)
+                        RideIconButton(Icons.Filled.Add, tr("Μεγέθυνση"), { map?.animateCamera(CameraUpdateFactory.zoomBy(1.0), 250) }, size = sizes.smallButton, themeName = "zoomIn")
+                        RideIconButton(ImageVector.vectorResource(R.drawable.ic_zoom_out), tr("Σμίκρυνση"), { map?.animateCamera(CameraUpdateFactory.zoomBy(-1.0), 250) }, size = sizes.smallButton, themeName = "zoomOut")
                     }
                 }
             }
             // Pill μουσικής (Spotify κ.λπ.) πάνω πάνω στο κέντρο.
             if (!landscape) MediaPill()
             // Αλλαγή διάταξης: η μπάρα με μέγεθος/απόκρυψη/τέλος, στη μέση της οθόνης.
-            if (LayoutPrefs.editing && !pip) Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) { LayoutEditBar() }
+            if (LayoutPrefs.editing && !pip) Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = if (layoutBarAtTop()) Alignment.TopCenter else Alignment.BottomCenter) { LayoutEditBar() }
             MediaHandle()
         }
         if (reportOpen && !pip) ReportSheet(
@@ -1829,6 +1892,8 @@ fun MapScreen(
                 favorites = favorites,
                 onSetHome = { scope.launch { repo.setHome(it) } },
                 onSetWork = { scope.launch { repo.setWork(it) } },
+                onClearHome = { scope.launch { repo.clearHome() } },
+                onClearWork = { scope.launch { repo.clearWork() } },
                 onToggleFavorite = { scope.launch { repo.toggleFavorite(it) } },
                 stopMode = session.addingStop,
                 onLoop = { hours ->
@@ -2071,8 +2136,9 @@ private fun ManeuverPanel(s: NavState, rerouting: Boolean, signColor: Color? = n
             ) {
                 Text(
                     trf("Έπειτα μετά από {0}", formatShortDistance(af.atMeters - nx.atMeters)),
-                    style = MotoType.title.copy(fontSize = 17.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold),
-                    color = c.base.text,
+                    // Δεύτερη οδηγία: πιο ήπια από την κύρια (λιγότερο έντονη, γκρι), για να μη «συναγωνίζεται».
+                    style = MotoType.title.copy(fontSize = 17.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+                    color = c.base.textMuted,
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
@@ -2214,8 +2280,10 @@ private fun DestinationCard(
     lists: List<Pair<String, Int>> = emptyList(),
     fuelShown: Boolean = false,
     onFuelTap: () -> Unit = {},
+    tolls: app.motonav.tolls.Tolls.Summary? = null,
 ) {
     val c = LocalAppColors.current
+    var tollsOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val dest = session.destination ?: return
     var saveOpen by remember(dest) { mutableStateOf(false) }
@@ -2236,6 +2304,11 @@ private fun DestinationCard(
     }
     Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            // Σταθερό ύψος: στις εναλλαγές (Γρήγορη/Στροφές/…) η κάρτα δεν μικραίνει όσο υπολογίζει.
+            // Κάθε κομμάτι κρατάει το μεγαλύτερο ύψος που είχε για αυτόν τον προορισμό.
+            val dens = LocalDensity.current
+            var infoMin by remember(session.destination) { mutableStateOf(0.dp) }
+            var midMin by remember(session.destination) { mutableStateOf(0.dp) }
             // Λαβή: πάτημα = μάζεμα / άνοιγμα της κάρτας.
             Box(
                 Modifier
@@ -2296,32 +2369,42 @@ private fun DestinationCard(
                     }
                 }
                 // Γεμάτο αστέρι = ήδη αποθηκευμένο· περίγραμμα = όχι ακόμα.
+                // ★ ＋ (και από κάτω ⊘ ⚑): 48×48 dp, ίδια με τα κουμπιά τύπου διαδρομής, ίδιο κενό ανάμεσα.
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 RideIconButton(
                     if (savedAs != null) Icons.Filled.Star else Icons.Outlined.OutlinedStar,
                     if (savedAs != null) tr("Αποθηκευμένο") else tr("Αποθήκευση"),
                     { saveOpen = !saveOpen },
                     kind = if (saveOpen) ButtonKind.PRIMARY else ButtonKind.SECONDARY,
-                    size = 52.dp,
+                    size = 48.dp,
+                    themeName = "favoriteStar",
                 )
-                if (!session.followingTrack) RideIconButton(Icons.Filled.Add, tr("Στάση"), onAddStop, size = 52.dp)
+                if (!session.followingTrack) RideIconButton(Icons.Filled.Add, tr("Στάση"), onAddStop, size = 48.dp)
+                }
             }
             if (!collapsed) {
             // Από κάτω: ο προορισμός με λευκά, και κάτω του οι συντεταγμένες (πάτημα = αντιγραφή), κίνηση, στροφές.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            // Αριστερά (στήλη): συντεταγμένες στη δική τους γραμμή, από κάτω Εναλλακτικές · Κράτα · κίνηση (αναδιπλώνονται).
+            // Δεξιά, κλειδωμένα: ⊘ ⚑ ακριβώς κάτω από τα ★ ＋.
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                modifier = Modifier.heightIn(min = infoMin).onSizeChanged { val d = with(dens) { it.height.toDp() }; if (d > infoMin) infoMin = d },
+            ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     if (copied) "$coords ✓" else coords,
                     style = MotoType.label,
                     color = if (copied) c.accent else c.base.textMuted,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .weight(1f)
                         .clip(RoundedCornerShape(Radius.sm))
                         .clickable {
                             clipboard.setText(AnnotatedString(coords))
                             copied = true
                         },
                 )
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (session.alternativesNone) {
                     Text(tr("⇄ καμία λογική"), style = MotoType.label, color = c.base.textMuted)
                 }
@@ -2333,6 +2416,18 @@ private fun DestinationCard(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Radius.sm))
                             .clickable(enabled = !session.alternativesLoading) { session.requestAlternatives() }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+                // «Κράτα αυτή»: αν βγεις, σε γυρνάει πάνω της αντί για νέα διαδρομή (για όσους θέλουν τη δική τους).
+                if (!session.followingTrack && !session.navigating && route != null && !session.planning) {
+                    Text(
+                        tr("📌 Κράτα"),
+                        style = MotoType.label,
+                        color = c.accent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Radius.sm))
+                            .clickable { session.keepRoute() }
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
@@ -2359,12 +2454,16 @@ private fun DestinationCard(
                     // Χωρίς υψομετρικό, οι κουκκίδες στροφών μένουν εδώ (αλλιώς πάνε στη μέση κάτω από το γράφημα).
                     if (elevation == null) Text("●".repeat(route.twistinessStars) + "○".repeat(5 - route.twistinessStars), style = MotoType.label, color = c.accent)
                 }
+                }
+            }
                 // Περιοχή αποφυγής και αναφορά: κουμπάκια ακριβώς κάτω από τα ★ και ＋ (ίδιο πλάτος).
-                MiniButton("⊘", tr("Περιοχή αποφυγής"), nogoOpen, width = 52.dp) { nogoOpen = !nogoOpen }
-                MiniButton("⚑", tr("Αναφορά"), reportOpen, width = 52.dp) { reportOpen = !reportOpen; reportState = null }
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    MiniButton("⊘", tr("Περιοχή αποφυγής"), nogoOpen, icon = R.drawable.ic_block) { nogoOpen = !nogoOpen }
+                    MiniButton("⚑", tr("Αναφορά"), reportOpen, icon = R.drawable.ic_flag) { reportOpen = !reportOpen; reportState = null }
+                }
             }
             info?.let { inf ->
-                inf.hours?.let { Text("🕑 $it", style = MotoType.label, color = c.base.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                inf.hours?.let { Text(it, style = MotoType.label, color = c.base.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     inf.phone?.let { ph ->
                         TextChoice("📞 $ph", selected = false, onClick = {
@@ -2420,7 +2519,11 @@ private fun DestinationCard(
                     reportState?.let { Text(it, style = MotoType.label, color = c.base.textMuted) }
                 }
             }
-            // Προφίλ υψομέτρου και βενζίνη πάνω στη διαδρομή.
+            // Προφίλ υψομέτρου, βενζίνη, διόδια: κρατάνε τη θέση τους όσο υπολογίζεται νέα διαδρομή.
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = midMin).onSizeChanged { val d = with(dens) { it.height.toDp() }; if (d > midMin) midMin = d },
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
+            ) {
             if (route != null && !session.planning) {
                 elevation?.let { ElevationChart(it, null, Modifier.fillMaxWidth(), height = 40.dp, middle = route?.let { r ->
                     { Text("●".repeat(r.twistinessStars) + "○".repeat(5 - r.twistinessStars), style = MotoType.label, color = c.accent) }
@@ -2434,14 +2537,56 @@ private fun DestinationCard(
                         else -> trf("⛽ {0} στη διαδρομή · πρώτο σε {1} · μεγαλύτερο κενό {2}", fuel.size, fuelKm(fuel.first().alongM), fuelKm(gap))
                     }
                     // Πάτημα: εμφάνιση/απόκρυψη των βενζινάδικων στον χάρτη.
+                    Row(Modifier.fillMaxWidth().clickable(onClick = onFuelTap).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(themedRes(R.drawable.ic_fuel), contentDescription = null, tint = c.base.textMuted, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text,
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onFuelTap).padding(vertical = 2.dp),
+                        text.removePrefix("⛽ "),
+                        modifier = Modifier.weight(1f),
                         style = MotoType.label.copy(fontWeight = if (fuelShown) FontWeight.Bold else MotoType.label.fontWeight),
                         color = if (gap >= 150_000 && !(fuel.isEmpty() && (fuelLoading || fuelFailed))) c.base.warning else c.base.textMuted,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    }
+                }
+            }
+            // Διόδια: «Διόδια: 4 σταθμοί · €7,90». Πάτημα: η λίστα με κάθε σταθμό και την τιμή του.
+            if (tolls != null && tolls.tolls.isNotEmpty() && !session.planning) {
+                Row(Modifier.fillMaxWidth().clickable { tollsOpen = !tollsOpen }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(themedRes(R.drawable.ic_toll), contentDescription = null, tint = c.base.textMuted, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    val money = String.format(java.util.Locale("el"), "€%.2f", tolls.known)
+                    Text(
+                        when {
+                            tolls.unknown == 0 -> trf("Διόδια: {0} σταθμοί · {1}", tolls.tolls.size, money)
+                            tolls.known > 0 -> trf("Διόδια: {0} σταθμοί · τουλάχιστον {1} + {2} άγνωστης τιμής", tolls.tolls.size, money, tolls.unknown)
+                            else -> trf("Διόδια: {0} σταθμοί · άγνωστη τιμή", tolls.tolls.size)
+                        } + if (tollsOpen) " ▴" else " ▾",
+                        style = MotoType.label, color = c.base.textMuted, maxLines = 2, modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            }
+            if (tolls != null && tolls.tolls.isNotEmpty() && !session.planning) {
+                if (tollsOpen) {
+                    Column(Modifier.fillMaxWidth().padding(start = 24.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        tolls.tolls.forEach { t ->
+                            val st = t.station
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(
+                                    st?.let { "${it.name} · ${it.road}" } ?: t.booth.name.ifBlank { tr("Σταθμός διοδίων") },
+                                    style = MotoType.label, color = c.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    t.price?.let { String.format(java.util.Locale("el"), "€%.2f", it) }
+                                        ?: (st?.lastKnown?.let { trf("άγνωστη (τελευταία {0})", it) } ?: tr("άγνωστη")),
+                                    style = MotoType.label, color = if (t.price == null) c.base.warning else c.base.text,
+                                )
+                            }
+                        }
+                        Text(trf("Μοτοσικλέτα, τιμές {0}. Μπορεί να αλλάζουν κάθε 1η Ιανουαρίου.", app.motonav.tolls.Tolls.VALID_FROM_YEAR), style = MotoType.label, color = c.base.textMuted)
+                    }
                 }
             }
             if (saveOpen) {
@@ -2506,19 +2651,19 @@ private fun DestinationCard(
             if (session.followingTrack) {
                 Text(tr("Ακολουθείς έτοιμη διαδρομή. Αν είσαι μακριά, σε πάει πρώτα στο πιο κοντινό σημείο της· αν βγεις, σε ξαναφέρνει πάνω της."), style = MotoType.label, color = c.base.textMuted)
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    RouteTypeButton(R.drawable.ic_route_fast, tr("Γρήγορη"), session.routeType == RouteType.FASTEST) { session.chooseRouteType(RouteType.FASTEST) }
-                    RouteTypeButton(R.drawable.ic_route_twisty, tr("Στροφές"), session.routeType == RouteType.TWISTY) { session.chooseRouteType(RouteType.TWISTY) }
-                    if (!app.motonav.routing.Vehicle.car) RouteTypeButton(R.drawable.ic_route_dirt, tr("Χώμα"), session.routeType == RouteType.DIRT) { session.chooseRouteType(RouteType.DIRT) }
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+                    RouteTypeButton(R.drawable.ic_route_fast, tr("Γρήγορη"), session.routeType == RouteType.FASTEST, tr("Γρήγορη")) { session.chooseRouteType(RouteType.FASTEST) }
+                    RouteTypeButton(R.drawable.ic_route_twisty, tr("Στροφές"), session.routeType == RouteType.TWISTY, tr("Στροφές")) { session.chooseRouteType(RouteType.TWISTY) }
+                    if (!app.motonav.routing.Vehicle.car) RouteTypeButton(R.drawable.ic_route_dirt, tr("Χώμα"), session.routeType == RouteType.DIRT, tr("Χώμα")) { session.chooseRouteType(RouteType.DIRT) }
                     if (session.trafficKey.isNotBlank()) {
-                        RouteTypeButton(R.drawable.ic_route_traffic, tr("Κίνηση"), session.routeType == RouteType.TRAFFIC) { session.chooseRouteType(RouteType.TRAFFIC) }
+                        RouteTypeButton(R.drawable.ic_route_traffic, tr("Κίνηση"), session.routeType == RouteType.TRAFFIC, tr("Κίνηση")) { session.chooseRouteType(RouteType.TRAFFIC) }
                     }
                     Spacer(Modifier.weight(1f))
                     // Αποφυγή: πατημένο = χωρίς. Οι Στροφές/Χώμα αποφεύγουν ήδη αυτοκινητόδρομους.
                     if (session.routeType != RouteType.TWISTY && session.routeType != RouteType.DIRT) {
-                        AvoidButton(R.drawable.ic_motorway, tr("Χωρίς αυτοκινητόδρομους"), session.avoidMotorways) { session.toggleAvoidMotorways() }
+                        AvoidButton(R.drawable.ic_motorway, tr("Χωρίς αυτοκινητόδρομους"), session.avoidMotorways, tr("Εθνικές")) { session.toggleAvoidMotorways() }
                     }
-                    AvoidButton(R.drawable.ic_toll, tr("Χωρίς διόδια"), session.avoidTolls) { session.toggleAvoidTolls() }
+                    AvoidButton(R.drawable.ic_toll, tr("Χωρίς διόδια"), session.avoidTolls, tr("Διόδια")) { session.toggleAvoidTolls() }
                 }
             }
 
@@ -2561,7 +2706,7 @@ private fun DestinationCard(
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
-                RideIconButton(Icons.Filled.Close, tr("Άκυρο"), session::clear, size = 48.dp)
+                RideIconButton(Icons.Filled.Close, tr("Άκυρο"), session::clear, size = 48.dp, themeName = "close")
             }
         }
     }
@@ -2569,25 +2714,27 @@ private fun DestinationCard(
 
 /** Τύπος διαδρομής: μικρό κουμπί με εικονίδιο· το επιλεγμένο στο χρώμα του θέματος. */
 @Composable
-internal fun MiniButton(glyph: String, description: String, active: Boolean, width: androidx.compose.ui.unit.Dp = 40.dp, onClick: () -> Unit) {
+internal fun MiniButton(glyph: String, description: String, active: Boolean, width: androidx.compose.ui.unit.Dp = 48.dp, icon: Int? = null, onClick: () -> Unit) {
     val c = LocalAppColors.current
     Surface(
-        shape = RoundedCornerShape(Radius.sm),
+        shape = RoundedCornerShape(Radius.md),
         color = if (active) c.accent else c.base.surface2,
         border = BorderStroke(1.dp, if (active) c.accent else c.outline),
         onClick = onClick,
-        modifier = Modifier.size(width = width, height = 36.dp).semantics { contentDescription = description },
+        modifier = Modifier.size(width = width, height = 48.dp).semantics { contentDescription = description },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(glyph, style = MotoType.body, color = if (active) c.onAccent else c.base.text)
+            // Εικονίδιο (vector) αντί για emoji/σύμβολο: ίδιο σε κάθε κινητό, στο χρώμα του θέματος.
+            if (icon != null) Icon(themedRes(icon), contentDescription = null, tint = if (active) c.onAccent else c.base.text, modifier = Modifier.size(24.dp))
+            else Text(glyph, style = MotoType.body, color = if (active) c.onAccent else c.base.text)
         }
     }
 }
 
 @Composable
-internal fun RouteTypeButton(icon: Int, description: String, selected: Boolean, onClick: () -> Unit) {
+internal fun RouteTypeButton(icon: Int, description: String, selected: Boolean, short: String? = null, onClick: () -> Unit) {
     val c = LocalAppColors.current
-    Surface(
+    Labeled(short) { Surface(
         shape = RoundedCornerShape(Radius.md),
         color = if (selected) c.accent else c.base.surface2,
         border = BorderStroke(1.dp, if (selected) c.accent else c.outline),
@@ -2597,8 +2744,19 @@ internal fun RouteTypeButton(icon: Int, description: String, selected: Boolean, 
             .semantics { contentDescription = description + if (selected) tr(": επιλεγμένη") else "" },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(ImageVector.vectorResource(icon), contentDescription = null, tint = if (selected) c.onAccent else c.base.text, modifier = Modifier.size(24.dp))
+            Icon(themedRes(icon), contentDescription = null, tint = if (selected) c.onAccent else c.base.text, modifier = Modifier.size(24.dp))
         }
+    } }
+}
+
+/** Μικρή ετικέτα κάτω από κουμπί-εικονίδιο (αν είναι ανοιχτές οι ετικέτες στις ρυθμίσεις). */
+@Composable
+private fun Labeled(short: String?, content: @Composable () -> Unit) {
+    if (short == null || !app.motonav.ui.theme.RouteIconPrefs.labels) { content(); return }
+    val c = LocalAppColors.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        content()
+        Text(short, style = MotoType.label.copy(fontSize = 12.sp, lineHeight = 13.sp), color = c.base.textMuted, maxLines = 1)
     }
 }
 
@@ -2681,9 +2839,9 @@ private fun TalkButton(size: androidx.compose.ui.unit.Dp, onRecording: (Boolean)
 }
 
 @Composable
-internal fun AvoidButton(icon: Int, description: String, avoided: Boolean, onToggle: () -> Unit) {
+internal fun AvoidButton(icon: Int, description: String, avoided: Boolean, short: String? = null, onToggle: () -> Unit) {
     val c = LocalAppColors.current
-    Surface(
+    Labeled(short) { Surface(
         shape = RoundedCornerShape(Radius.md),
         color = if (avoided) c.accent else c.base.surface2,
         contentColor = if (avoided) c.onAccent else c.base.text,
@@ -2695,7 +2853,7 @@ internal fun AvoidButton(icon: Int, description: String, avoided: Boolean, onTog
     ) {
         val fg = if (avoided) c.onAccent else c.base.text
         Box(contentAlignment = Alignment.Center) {
-            Icon(ImageVector.vectorResource(icon), contentDescription = null, tint = fg, modifier = Modifier.size(26.dp))
+            Icon(themedRes(icon), contentDescription = null, tint = fg, modifier = Modifier.size(26.dp))
             if (avoided) {
                 Canvas(Modifier.size(30.dp)) {
                     drawLine(c.accent, Offset(2f, 2f), Offset(size.width - 2f, size.height - 2f), strokeWidth = 7f, cap = StrokeCap.Round)
@@ -2703,7 +2861,7 @@ internal fun AvoidButton(icon: Int, description: String, avoided: Boolean, onTog
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -3411,4 +3569,27 @@ private fun SpotPhotoBox(spot: app.motonav.spots.Spot) {
         searching -> Text(tr("Ψάχνω φωτογραφία…"), style = MotoType.label, color = c.base.textMuted)
         else -> Text(tr("Δεν βρέθηκε φωτογραφία για αυτό το σημείο."), style = MotoType.label, color = c.base.textMuted)
     }
+}
+
+
+/** Drawable της εφαρμογής → το αντίστοιχο εικονίδιο του θέματος (αν υπάρχει), αλλιώς το ίδιο. */
+@Composable
+internal fun themedRes(res: Int): ImageVector {
+    val name = when (res) {
+        R.drawable.ic_route_twisty -> "curvedRoad"
+        R.drawable.ic_route_dirt -> "mountains"
+        R.drawable.ic_route_traffic -> "trafficLight"
+        R.drawable.ic_motorway -> "highway"
+        R.drawable.ic_toll -> "tollEuro"
+        R.drawable.ic_fuel -> "fuel"
+        R.drawable.ic_block -> "avoidProhibited"
+        R.drawable.ic_flag -> "destinationFlag"
+        R.drawable.ic_camera -> "speedCamera"
+        R.drawable.ic_cafe -> "coffee"
+        R.drawable.ic_bolt -> "lightningAction"
+        R.drawable.ic_apps -> "menuGrid"
+        R.drawable.ic_zoom_out -> "zoomOut"
+        else -> null
+    }
+    return if (name != null) app.motonav.ui.theme.themedIcon(name, res) else ImageVector.vectorResource(res)
 }
