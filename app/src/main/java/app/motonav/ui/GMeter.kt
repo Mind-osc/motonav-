@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -99,6 +100,8 @@ fun GBar(i: Instruments, onReset: () -> Unit, totalWidth: androidx.compose.ui.un
     Box(
         modifier
             .width(if (open) panelW + barW else barW + TouchPad)
+            // Ύψος έως 200 dp, στη μέση του κενού (όχι όλο το ύψος ανάμεσα στα κουμπιά).
+            .heightIn(max = 200.dp)
             .fillMaxHeight()
             .pointerInput(Unit) { detectTapGestures(onTap = { GBarState.open = !GBarState.open }) }
             .drawBehind {

@@ -1751,22 +1751,41 @@ fun MapScreen(
                 else -> null
             }
             EdgeGlow(edge)
+            // Πιο γρήγορη διαδρομή λόγω κίνησης: πρόταση, ποτέ αυτόματη αλλαγή.
+            session.fasterOffer?.let { (_, gainS) ->
+                Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = Space.md), contentAlignment = androidx.compose.ui.BiasAlignment(0f, -0.1f)) {
+                    androidx.compose.material3.Surface(
+                        shape = RoundedCornerShape(Radius.lg),
+                        color = LocalAppColors.current.base.surface,
+                        border = BorderStroke(1.dp, LocalAppColors.current.outline),
+                        shadowElevation = 6.dp,
+                    ) {
+                        Row(Modifier.padding(start = Space.md, end = Space.xs, top = Space.xs, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            Text(trf("Λιγότερη κίνηση: −{0}′", (gainS / 60).roundToInt()), style = MotoType.body.copy(fontWeight = FontWeight.SemiBold), color = LocalAppColors.current.base.success)
+                            TextChoice(tr("Πάρ' την"), selected = true, onClick = { session.acceptFasterOffer() })
+                            TextChoice("✕", selected = false, onClick = { session.declineFasterOffer() })
+                        }
+                    }
+                }
+            }
             Box(
                 Modifier.fillMaxSize().safeDrawingPadding().padding(top = 64.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                     SimulationPill { app.motonav.nav.Simulator.active = false; session.stop() }
-                    browse?.let { (label, places) ->
+                    // Αποτελέσματα στον χάρτη: μόνο ένα ✕ για να κλείσουν.
+                    if (browse != null) {
                         androidx.compose.material3.Surface(
-                            shape = RoundedCornerShape(Radius.lg),
+                            onClick = { browse = null },
+                            shape = androidx.compose.foundation.shape.CircleShape,
                             color = LocalAppColors.current.base.surface,
                             border = BorderStroke(1.dp, LocalAppColors.current.outline),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.size(48.dp).semantics { contentDescription = tr("Κλείσιμο αποτελεσμάτων") },
                         ) {
-                            Row(Modifier.padding(start = Space.md, end = Space.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                                // Μία γραμμή, σύντομο όνομα, στενή: δεν σκεπάζει τα όργανα δεξιά.
-                                Text(trf("{0} · {1} κοντά σου · πάτα ένα", label.substringBefore(",").take(28), places.size), style = MotoType.label, color = LocalAppColors.current.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
-                                TextChoice("✕", selected = false, onClick = { browse = null })
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Close, contentDescription = null, tint = LocalAppColors.current.base.text, modifier = Modifier.size(24.dp))
                             }
                         }
                     }
@@ -2454,11 +2473,13 @@ private fun DestinationCard(
                     CardChip(if (session.alternativesLoading) "⇄ …" else tr("⇄ Εναλλακτικές"), enabled = !session.alternativesLoading) { session.requestAlternatives() }
                 }
                 // «Κράτα αυτή»: αν βγεις, σε γυρνάει πάνω της αντί για νέα διαδρομή (για όσους θέλουν τη δική τους).
-                if (!session.followingTrack && !session.navigating && route != null && !session.planning) {
-                    CardChip(tr("📌 Κράτα")) { session.keepRoute() }
+                // Κρατημένη: το κουμπί μένει, γεμάτο· ξαναπάτημα = ακύρωση.
+                if ((!session.followingTrack || session.keptRoute) && !session.navigating && route != null && !session.planning) {
+                    if (session.keptRoute) CardChip(tr("📌 Κρατημένη ✕"), selected = true) { session.unkeepRoute() }
+                    else CardChip(tr("📌 Κράτα")) { session.keepRoute() }
                 }
                 // Έτοιμη διαδρομή (αποθηκευμένη/GPX): ανάποδα, από το τέλος προς την αρχή.
-                if (session.followingTrack && !session.navigating) {
+                if (session.followingTrack && !session.keptRoute && !session.navigating) {
                     CardChip(tr("⇅ Ανάποδα")) { session.reverseTrack() }
                 }
                 if (route != null) {
@@ -2808,7 +2829,7 @@ private fun TollBubble(tolls: app.motonav.tolls.Tolls.Summary, open: Boolean, on
  * αλλά πατιέται σε 48 dp ύψος χωρίς να πιάνει περισσότερο χώρο στην κάρτα.
  */
 @Composable
-private fun CardChip(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun CardChip(text: String, enabled: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
     val c = LocalAppColors.current
     val touch = 48.dp
     Box(
@@ -2824,12 +2845,12 @@ private fun CardChip(text: String, enabled: Boolean = true, onClick: () -> Unit)
             Modifier
                 .height(20.dp)
                 .clip(RoundedCornerShape(50))
-                .background(c.accent.copy(alpha = 0.12f))
+                .background(if (selected) c.accent else c.accent.copy(alpha = 0.12f))
                 .border(1.dp, c.accent.copy(alpha = 0.6f), RoundedCornerShape(50))
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(text, style = MotoType.label.copy(fontWeight = FontWeight.SemiBold), color = c.accent, maxLines = 1)
+            Text(text, style = MotoType.label.copy(fontWeight = FontWeight.SemiBold), color = if (selected) c.onAccent else c.accent, maxLines = 1)
         }
     }
 }

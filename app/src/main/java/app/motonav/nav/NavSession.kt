@@ -94,6 +94,43 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
     /** Τις ζήτησες αλλά δεν βγήκε καμία λογική. */
     var alternativesNone by mutableStateOf(false)
         private set
+
+    /**
+     * Στην πλοήγηση: βρέθηκε διαδρομή με λιγότερη κίνηση (route, πόσα δευτερόλεπτα κερδίζεις).
+     * Ποτέ δεν αλλάζει μόνη της· τη διαλέγεις ή την απορρίπτεις.
+     */
+    var fasterOffer by mutableStateOf<Pair<Route, Double>?>(null)
+        private set
+    private var pendingOffer: Pair<Route, Double>? = null
+    private var offerDeclinedAt = -1_000_000L
+
+    fun acceptFasterOffer() {
+        val (r, _) = fasterOffer ?: return
+        fasterOffer = null
+        if (!navigating) return
+        route = r
+        indexStops(r)
+        fetchStreetNames(r)
+        tripDoneM += state?.progressM ?: 0.0
+        engine = NavigationEngine(r)
+        announcer.reset()
+        resetTraffic()
+        refreshTraffic(force = true)
+    }
+
+    fun declineFasterOffer() {
+        fasterOffer = null
+        offerDeclinedAt = SystemClock.elapsedRealtime()
+    }
+
+    private fun offer(o: Pair<Route, Double>?) {
+        if (o == null || !navigating) return
+        // Απέρριψες πριν λίγο: όχι ξανά για 10 λεπτά (εκτός αν κερδίζεις πολύ περισσότερο).
+        val recent = SystemClock.elapsedRealtime() - offerDeclinedAt < 10 * 60_000L
+        if (recent && o.second < 600) return
+        fasterOffer = o
+        voice.say(Phrases.L("Υπάρχει διαδρομή με λιγότερη κίνηση.", "There is a route with less traffic."), interrupt = false)
+    }
     private var altArgs: Triple<LatLon, LatLon, Float?>? = null
     private var altRequested = false
 
@@ -235,6 +272,7 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
         planJob?.cancel()
         error = null
         followingTrack = true
+        keptRoute = false
         trackPoints = full.points
         destination = full.points.last()
         destinationName = name
@@ -273,11 +311,25 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
     fun keepRoute() {
         val r = route ?: return
         if (navigating || followingTrack || r.points.size < 2) return
+        keptRoute = true
         followingTrack = true
         trackPoints = r.points
         stops = emptyList()
         addingStop = false
         clearAlternatives()
+    }
+
+    /** «Κράτα» πατημένο από την κάρτα (όχι GPX): ξαναπάτημα = ακύρωση, νέα διαδρομή κανονικά. */
+    var keptRoute by mutableStateOf(false)
+        private set
+
+    fun unkeepRoute() {
+        if (!keptRoute || navigating) return
+        keptRoute = false
+        followingTrack = false
+        keptRoute = false
+        trackPoints = null
+        plan()
     }
 
     /** Έτοιμη διαδρομή ανάποδα (από το τέλος προς την αρχή), πριν ξεκινήσεις. */
@@ -340,6 +392,7 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
         val start = LatLon(fix.latitude, fix.longitude)
         planJob?.cancel()
         followingTrack = false
+        keptRoute = false
         addingStop = false
         error = null
         arrived = false
@@ -375,6 +428,7 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
     fun pick(p: LatLon, name: String? = null) {
         if (navigating) return
         followingTrack = false
+        keptRoute = false
         if (addingStop && destination != null) {
             stops = stops + Stop(p, name)
         } else {
@@ -507,6 +561,7 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
         planning = false
         clearAlternatives()
         followingTrack = false
+        keptRoute = false
         destination = null
         destinationName = null
         stops = emptyList()
@@ -582,6 +637,8 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
         app.motonav.nav.Simulator.active = false
         navigating = false
         NavBus.navigating.value = false
+        fasterOffer = null
+        pendingOffer = null
         state = null
         engine = null
         rerouting = false
@@ -689,6 +746,7 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
     fun replay(h: HistoryEntry) {
         if (navigating) return
         followingTrack = false
+        keptRoute = false
         destination = h.dest
         destinationName = h.name
         stops = h.stops
@@ -732,6 +790,7 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
             destinationName = null
             stops = emptyList()
             followingTrack = false
+            keptRoute = false
             return
         }
         // Πέρασες στάση: βγαίνει από τη λίστα, για να μη σε γυρίσει πίσω μια νέα διαδρομή.
@@ -765,9 +824,13 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
                 val r = if (offline) {
                     val type = if (routeType == RouteType.TRAFFIC) RouteType.FASTEST else routeType
                     router.route(listOf(from) + stops.map { it.position } + dest, heading, avoidMotorways, type, avoidTolls)
-                } else computeRoute(from, dest, heading, prefer = route)
+                } else {
+                    pendingOffer = null
+                    computeRoute(from, dest, heading, prefer = route)
+                }
                 if (navigating) {
                     route = r
+                    offer(pendingOffer.also { pendingOffer = null })
                     indexStops(r)
                     fetchStreetNames(r)
                     // Η νέα διαδρομή ξεκινά από εδώ: κρατάμε ό,τι έχεις ήδη κάνει, για τη μπάρα προόδου.
@@ -852,9 +915,13 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
             val cands = runCatching { TomTomClient(trafficKey).routes(from, dest, heading, avoidTolls, avoidMotorways, via, 2) }.getOrNull()
             if (!cands.isNullOrEmpty()) {
                 val oldRest = prefer.points.drop((state?.segIndex ?: 0).coerceAtMost(prefer.points.size - 2))
-                val fastest = cands.minOf { it.durationS }
-                val sticky = cands.filter { it.durationS <= fastest + 180.0 }.maxByOrNull { overlap(it, oldRest) }
-                return sticky ?: cands.first()
+                // Μένουμε πάντα στον δρόμο που είχες· αν άλλη είναι ≥ 3′ πιο γρήγορη, σου την προτείνουμε (δεν αλλάζει μόνη της).
+                val sticky = cands.maxByOrNull { overlap(it, oldRest) } ?: cands.first()
+                val fastest = cands.minByOrNull { it.durationS }
+                if (fastest != null && fastest !== sticky && sticky.durationS - fastest.durationS >= 180.0 && overlap(fastest, oldRest) < 0.8) {
+                    pendingOffer = fastest to (sticky.durationS - fastest.durationS)
+                }
+                return sticky
             }
         }
         if (routeType == RouteType.TRAFFIC) {
@@ -930,6 +997,7 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
                         app.motonav.traffic.RouteTraffic.map(r, eta.jams, (startIdx - 1).coerceAtLeast(0)),
                     )
                 }
+                checkFaster(r, remainingPts, eta.durationS)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -937,6 +1005,23 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
                 lastTrafficAt = SystemClock.elapsedRealtime() - 4 * 60_000L
             }
         }
+    }
+
+    /**
+     * Στην πλοήγηση, με κλειδί TomTom: υπάρχει δρόμος με λιγότερη κίνηση; Αν ναι, ≥ 3′ πιο γρήγορος και αρκετά
+     * διαφορετικός, βγαίνει πρόταση. Χωρίς στάσεις και όχι σε έτοιμη/κρατημένη διαδρομή.
+     */
+    private suspend fun checkFaster(r: Route, remainingPts: List<LatLon>, nowS: Double) {
+        if (!navigating || followingTrack || stops.isNotEmpty() || fasterOffer != null) return
+        val key = trafficKey.takeIf { it.isNotBlank() } ?: return
+        val fix = lastFix ?: return
+        val dest = destination ?: return
+        val from = LatLon(fix.latitude, fix.longitude)
+        val heading = if (fix.hasBearing()) fix.bearing else null
+        val cands = runCatching { TomTomClient(key).routes(from, dest, heading, avoidTolls, avoidMotorways, emptyList(), 2) }.getOrNull() ?: return
+        val best = cands.minByOrNull { it.durationS } ?: return
+        val gain = nowS - best.durationS
+        if (route === r && gain >= 180.0 && overlap(best, remainingPts) < 0.8) offer(best to gain)
     }
 
     /** Το «Έφτασες!» φεύγει μετά από λίγο. */

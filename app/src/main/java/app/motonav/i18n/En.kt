@@ -851,6 +851,10 @@ private fun en6(m: HashMap<String, String>) {
 
 private fun en7(m: HashMap<String, String>) {
     m["Ελλάδα"] = "Greece"
+    m["Λιγότερη κίνηση: −{0}′"] = "Less traffic: −{0}′"
+    m["Πάρ' την"] = "Take it"
+    m["📌 Κρατημένη ✕"] = "📌 Kept ✕"
+    m["Κλείσιμο αποτελεσμάτων"] = "Close results"
     m["Διόδια {0}"] = "Tolls {0}"
     m["Στυλ χάρτη Δορυφορικός MapTiler Streets Outdoor Topo Winter Σημεία ενδιαφέροντος Φαγητό Καφέ Μαγαζιά Φαρμακεία ATM Πάρκινγκ Τουαλέτες Χάρτες χωρίς internet Ονόματα και με λατινικά Εξοικονόμηση ενέργειας Κλίση χάρτη Χωματόδρομοι Μέρη για μηχανόβιους Ανάγλυφο Ισοϋψείς MapTiler Δικά σου σημεία Κτίρια"] = "Map style Satellite MapTiler Streets Outdoor Topo Winter Points of interest Food Cafe Shops Pharmacies ATM Parking Toilets Offline maps Latin names Power save Map tilt Dirt roads Biker spots Relief Contours MapTiler Your own points Buildings"
     m["Κτίρια στον χάρτη"] = "Buildings on the map"

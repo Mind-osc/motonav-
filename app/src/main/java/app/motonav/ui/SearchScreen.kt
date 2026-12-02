@@ -148,6 +148,9 @@ fun SearchScreen(
     // Πλήρης αναζήτηση (και με Nominatim) μόνο με «Αναζήτηση» στο πληκτρολόγιο ή με φωνή:
     // το Nominatim δεν επιτρέπει αναζήτηση σε κάθε γράμμα.
     var thoroughFor by remember { mutableStateOf<String?>(null) }
+    // «Αναζήτηση» στο πληκτρολόγιο: μόλις έρθουν τα αποτελέσματα, κατευθείαν στον χάρτη (αν υπάρχουν κοντά σου).
+    var goMap by remember { mutableStateOf(false) }
+    var goMapReady by remember { mutableStateOf(false) }
     var category by remember { mutableStateOf<Category?>(null) }
     var results by remember { mutableStateOf<List<Place>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -222,6 +225,7 @@ fun SearchScreen(
         try {
             results = search.text(query, near, thorough)
             searchedOnce = true
+            if (thorough && goMap) goMapReady = true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -280,6 +284,11 @@ fun SearchScreen(
         else -> emptyList()
     }
     LaunchedEffect(mapped) { onMapResults(mapped) }
+    LaunchedEffect(goMapReady, mapped) {
+        if (!goMapReady) return@LaunchedEffect
+        goMap = false; goMapReady = false
+        if (mapped.isNotEmpty() && selected == null) onBrowseMap(query.trim(), mapped)
+    }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onMapResults(emptyList()) } }
 
     // Φύλλο που ανεβαίνει από κάτω· από πάνω φαίνεται ο χάρτης (σκοτεινιασμένος). Πάτημα εκεί = κλείσιμο.
@@ -489,7 +498,7 @@ fun SearchScreen(
                             textStyle = MotoType.body.copy(color = c.base.text),
                             cursorBrush = SolidColor(c.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); thoroughFor = query }),
+                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); goMap = true; goMapReady = thoroughFor == query && !loading; thoroughFor = query }),
                             modifier = Modifier.fillMaxWidth().focusRequester(focus),
                         )
                     }
