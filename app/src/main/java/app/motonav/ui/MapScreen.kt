@@ -143,6 +143,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -1259,7 +1260,7 @@ fun MapScreen(
             val r = session.route
             tollSummary = null
             if (r == null || session.avoidTolls || app.motonav.routing.Vehicle.car) return@LaunchedEffect
-            kotlinx.coroutines.delay(2_500) // μετά τα βενζινάδικα, να μη ρωτάμε μαζί το Overpass
+            kotlinx.coroutines.delay(1_000) // μετά τα βενζινάδικα, να μη ρωτάμε μαζί το Overpass
             for (attempt in 0 until 2) {
                 val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching { app.motonav.tolls.Tolls.along(r, app.motonav.tolls.Tolls.parse(app.motonav.net.Overpass.query(app.motonav.tolls.Tolls.query(r), 60_000))) }
@@ -2335,6 +2336,11 @@ private fun DestinationCard(
     LaunchedEffect(dest, session.destinationName) {
         info = app.motonav.search.PlaceInfoLookup.lookup(dest, session.destinationName)
     }
+    Box(Modifier.fillMaxWidth()) {
+    // Διόδια: μικρή φυσαλίδα «+€7,90» πάνω δεξιά, έξω από την κάρτα. Πάτημα: παραθυράκι από πάνω με κάθε σταθμό.
+    if (tolls != null && tolls.tolls.isNotEmpty() && !session.planning && !session.navigating) {
+        TollBubble(tolls, tollsOpen, { tollsOpen = it }, Modifier.align(Alignment.TopEnd).offset(y = (-30).dp).padding(end = Space.md))
+    }
     Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             // Σταθερό ύψος: στις εναλλαγές (Γρήγορη/Στροφές/…) η κάρτα δεν μικραίνει όσο υπολογίζει.
@@ -2444,39 +2450,15 @@ private fun DestinationCard(
                     Text(tr("⇄ καμία λογική"), style = MotoType.label, color = c.base.textMuted)
                 }
                 if (session.canAskAlternatives || session.alternativesLoading) {
-                    Text(
-                        if (session.alternativesLoading) "⇄ …" else tr("⇄ Εναλλακτικές"),
-                        style = MotoType.label,
-                        color = c.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Radius.sm))
-                            .clickable(enabled = !session.alternativesLoading) { session.requestAlternatives() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
+                    CardChip(if (session.alternativesLoading) "⇄ …" else tr("⇄ Εναλλακτικές"), enabled = !session.alternativesLoading) { session.requestAlternatives() }
                 }
                 // «Κράτα αυτή»: αν βγεις, σε γυρνάει πάνω της αντί για νέα διαδρομή (για όσους θέλουν τη δική τους).
                 if (!session.followingTrack && !session.navigating && route != null && !session.planning) {
-                    Text(
-                        tr("📌 Κράτα"),
-                        style = MotoType.label,
-                        color = c.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Radius.sm))
-                            .clickable { session.keepRoute() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
+                    CardChip(tr("📌 Κράτα")) { session.keepRoute() }
                 }
                 // Έτοιμη διαδρομή (αποθηκευμένη/GPX): ανάποδα, από το τέλος προς την αρχή.
                 if (session.followingTrack && !session.navigating) {
-                    Text(
-                        tr("⇅ Ανάποδα"),
-                        style = MotoType.label,
-                        color = c.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Radius.sm))
-                            .clickable { session.reverseTrack() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
+                    CardChip(tr("⇅ Ανάποδα")) { session.reverseTrack() }
                 }
                 if (route != null) {
                     val delay = if (session.trafficKnown) session.trafficDelayS else route.trafficDelayS
@@ -2624,43 +2606,6 @@ private fun DestinationCard(
                     }
                 }
             }
-            // Διόδια: «Διόδια: 4 σταθμοί · €7,90». Πάτημα: η λίστα με κάθε σταθμό και την τιμή του.
-            if (tolls != null && tolls.tolls.isNotEmpty() && !session.planning) {
-                Row(Modifier.fillMaxWidth().clickable { tollsOpen = !tollsOpen }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(themedRes(R.drawable.ic_toll), contentDescription = null, tint = c.base.textMuted, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    val money = String.format(java.util.Locale("el"), "€%.2f", tolls.known)
-                    Text(
-                        when {
-                            tolls.unknown == 0 -> trf("Διόδια: {0} σταθμοί · {1}", tolls.tolls.size, money)
-                            tolls.known > 0 -> trf("Διόδια: {0} σταθμοί · τουλάχιστον {1} + {2} άγνωστης τιμής", tolls.tolls.size, money, tolls.unknown)
-                            else -> trf("Διόδια: {0} σταθμοί · άγνωστη τιμή", tolls.tolls.size)
-                        } + if (tollsOpen) " ▴" else " ▾",
-                        style = MotoType.label, color = c.base.textMuted, maxLines = 2, modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            }
-            if (tolls != null && tolls.tolls.isNotEmpty() && !session.planning) {
-                if (tollsOpen) {
-                    Column(Modifier.fillMaxWidth().padding(start = 24.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        tolls.tolls.forEach { t ->
-                            val st = t.station
-                            Row(Modifier.fillMaxWidth()) {
-                                Text(
-                                    st?.let { "${it.name} · ${it.road}" } ?: t.booth.name.ifBlank { tr("Σταθμός διοδίων") },
-                                    style = MotoType.label, color = c.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    t.price?.let { String.format(java.util.Locale("el"), "€%.2f", it) }
-                                        ?: (st?.lastKnown?.let { trf("άγνωστη (τελευταία {0})", it) } ?: tr("άγνωστη")),
-                                    style = MotoType.label, color = if (t.price == null) c.base.warning else c.base.text,
-                                )
-                            }
-                        }
-                        Text(trf("Μοτοσικλέτα, τιμές {0}. Μπορεί να αλλάζουν κάθε 1η Ιανουαρίου.", app.motonav.tolls.Tolls.VALID_FROM_YEAR), style = MotoType.label, color = c.base.textMuted)
-                    }
-                }
             }
             if (saveOpen) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.fillMaxWidth()) {
@@ -2781,6 +2726,109 @@ private fun DestinationCard(
                 }
                 RideIconButton(Icons.Filled.Close, tr("Άκυρο"), session::clear, size = 48.dp, themeName = "close")
             }
+        }
+    }
+    }
+}
+
+/** Φυσαλίδα διοδίων «+€7,90»· πάτημα: παραθυράκι από πάνω με κάθε σταθμό και την τιμή του. */
+@Composable
+private fun TollBubble(tolls: app.motonav.tolls.Tolls.Summary, open: Boolean, onOpen: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val c = LocalAppColors.current
+    val el = java.util.Locale("el")
+    val money = String.format(el, "+%.2f €", tolls.known).replace(",00 ", " ")
+    val label = when {
+        tolls.unknown == 0 -> money
+        tolls.known > 0 -> "$money+"
+        else -> "+? €"
+    }
+    Box(modifier) {
+        Surface(
+            onClick = { onOpen(!open) },
+            shape = RoundedCornerShape(50),
+            color = c.base.surface,
+            border = BorderStroke(1.dp, if (open) c.accent else c.outline),
+            modifier = Modifier.heightIn(min = 24.dp).semantics { contentDescription = trf("Διόδια {0}", label) },
+        ) {
+            Row(Modifier.padding(horizontal = 10.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(themedRes(R.drawable.ic_toll), contentDescription = null, tint = c.base.textMuted, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(label, style = MotoType.label.copy(fontWeight = FontWeight.SemiBold), color = c.base.text, maxLines = 1)
+            }
+        }
+        if (open) {
+            val dens = LocalDensity.current
+            androidx.compose.ui.window.Popup(
+                alignment = Alignment.BottomEnd,
+                offset = with(dens) { androidx.compose.ui.unit.IntOffset(0, -(30.dp).roundToPx()) },
+                onDismissRequest = { onOpen(false) },
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(Radius.md),
+                    color = c.base.surface,
+                    border = BorderStroke(1.dp, c.outline),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.widthIn(min = 220.dp, max = 320.dp),
+                ) {
+                    Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            when {
+                                tolls.unknown == 0 -> trf("Διόδια: {0} σταθμοί · {1}", tolls.tolls.size, String.format(el, "€%.2f", tolls.known))
+                                tolls.known > 0 -> trf("Διόδια: {0} σταθμοί · τουλάχιστον {1} + {2} άγνωστης τιμής", tolls.tolls.size, String.format(el, "€%.2f", tolls.known), tolls.unknown)
+                                else -> trf("Διόδια: {0} σταθμοί · άγνωστη τιμή", tolls.tolls.size)
+                            },
+                            style = MotoType.label.copy(fontWeight = FontWeight.SemiBold), color = c.base.text,
+                        )
+                        tolls.tolls.forEach { t ->
+                            val st = t.station
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(
+                                    st?.let { "${it.name} · ${it.road}" } ?: t.booth.name.ifBlank { tr("Σταθμός διοδίων") },
+                                    style = MotoType.label, color = c.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                                )
+                                Spacer(Modifier.width(Space.sm))
+                                Text(
+                                    t.price?.let { String.format(el, "€%.2f", it) }
+                                        ?: (st?.lastKnown?.let { trf("άγνωστη (τελευταία {0})", it) } ?: tr("άγνωστη")),
+                                    style = MotoType.label, color = if (t.price == null) c.base.warning else c.base.text,
+                                )
+                            }
+                        }
+                        Text(trf("Μοτοσικλέτα, τιμές {0}. Μπορεί να αλλάζουν κάθε 1η Ιανουαρίου.", app.motonav.tolls.Tolls.VALID_FROM_YEAR), style = MotoType.label, color = c.base.textMuted)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Μικρό μακρόστενο κουμπάκι της κάρτας (⇄ Εναλλακτικές, 📌 Κράτα, ⇅ Ανάποδα). Φαίνεται 20 dp,
+ * αλλά πατιέται σε 48 dp ύψος χωρίς να πιάνει περισσότερο χώρο στην κάρτα.
+ */
+@Composable
+private fun CardChip(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val c = LocalAppColors.current
+    val touch = 48.dp
+    Box(
+        Modifier.layout { m, cons ->
+            val tp = touch.roundToPx()
+            val p = m.measure(cons.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity).let { it.copy(minHeight = tp, maxHeight = tp) })
+            val visible = 20.dp.roundToPx()
+            layout(p.width, visible) { p.place(0, (visible - tp) / 2) }
+        }.clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .height(20.dp)
+                .clip(RoundedCornerShape(50))
+                .background(c.accent.copy(alpha = 0.12f))
+                .border(1.dp, c.accent.copy(alpha = 0.6f), RoundedCornerShape(50))
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, style = MotoType.label.copy(fontWeight = FontWeight.SemiBold), color = c.accent, maxLines = 1)
         }
     }
 }
