@@ -862,11 +862,15 @@ internal fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> 
         Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             options.forEachIndexed { i, o ->
                 val on = i == selected
-                Surface(
-                    onClick = { onSelect(i) },
-                    shape = RoundedCornerShape(Radius.sm),
-                    color = if (on) c.accent else androidx.compose.ui.graphics.Color.Transparent,
-                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                // Box αντί για Surface(onClick): το Surface κρατάει 48 dp ελάχιστο και χαλάει το ίσο κενό γύρω γύρω.
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(33.dp)
+                        .clip(RoundedCornerShape(Radius.md - 3.dp))
+                        .background(if (on) c.accent else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onSelect(i) },
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
                         Text(

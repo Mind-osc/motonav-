@@ -2339,7 +2339,7 @@ private fun DestinationCard(
     Box(Modifier.fillMaxWidth()) {
     // Διόδια: μικρή φυσαλίδα «+€7,90» πάνω δεξιά, έξω από την κάρτα. Πάτημα: παραθυράκι από πάνω με κάθε σταθμό.
     if (tolls != null && tolls.tolls.isNotEmpty() && !session.planning && !session.navigating) {
-        TollBubble(tolls, tollsOpen, { tollsOpen = it }, Modifier.align(Alignment.TopEnd).offset(y = (-30).dp).padding(end = Space.md))
+        TollBubble(tolls, tollsOpen, { tollsOpen = it }, Modifier.align(Alignment.TopEnd).offset(y = (-40).dp).padding(end = Space.md))
     }
     Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -2751,7 +2751,7 @@ private fun TollBubble(tolls: app.motonav.tolls.Tolls.Summary, open: Boolean, on
             modifier = Modifier.heightIn(min = 24.dp).semantics { contentDescription = trf("Διόδια {0}", label) },
         ) {
             Row(Modifier.padding(horizontal = 10.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(themedRes(R.drawable.ic_toll), contentDescription = null, tint = c.base.textMuted, modifier = Modifier.size(14.dp))
+                Icon(themedRes(R.drawable.ic_toll), contentDescription = null, tint = c.base.success, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(label, style = MotoType.label.copy(fontWeight = FontWeight.SemiBold), color = c.base.text, maxLines = 1)
             }
@@ -3013,16 +3013,15 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
         Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             options.forEach { (value, label) ->
                 val on = value == selected
-                Surface(
-                    shape = RoundedCornerShape(Radius.md - 4.dp),
-                    color = if (on) c.accent else androidx.compose.ui.graphics.Color.Transparent,
-                    contentColor = if (on) c.onAccent else c.base.text,
-                    onClick = { onSelect(value) },
-                    // 48dp: τόσο είναι και το ελάχιστο ύψος αφής του Material 3. Με 40dp ζωγραφιζόταν
-                    // μικρότερο μέσα σε χώρο 48dp και το κενό πάνω/κάτω έβγαινε μεγαλύτερο από τα πλάγια.
+                // Box με clickable (όχι Surface onClick, που κρατάει 48 dp): ίδιο κενό 4dp γύρω γύρω.
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp),
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(Radius.md - 4.dp))
+                        .background(if (on) c.accent else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onSelect(value) },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(label, style = MotoType.label, color = if (on) c.onAccent else c.base.text, maxLines = 1)
