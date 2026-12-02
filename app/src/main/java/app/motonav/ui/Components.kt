@@ -71,7 +71,10 @@ fun RideIconButton(
     }
 }
 
-/** Κουμπί με κείμενο, ύψος ≥ 56dp. */
+/**
+ * Κουμπί με κείμενο, ύψος ≥ 42dp (25% κάτω από τα παλιά 56). Box με clickable, όχι Surface(onClick):
+ * το Surface κρατάει 48dp ελάχιστο χώρο και το κουμπί έβγαινε με άνισο κενό γύρω του.
+ */
 @Composable
 fun TextChoice(
     text: String,
@@ -80,22 +83,18 @@ fun TextChoice(
     modifier: Modifier = Modifier,
 ) {
     val c = LocalAppColors.current
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(Radius.md),
-        color = if (selected) c.accent else c.base.surface2,
-        contentColor = if (selected) c.onAccent else c.base.text,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.outline),
-        onClick = onClick,
+    val shape = RoundedCornerShape(Radius.md)
+    Box(
+        modifier = modifier
+            .heightIn(min = 42.dp)
+            .clip(shape)
+            .background(if (selected) c.accent else c.base.surface2, shape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.outline, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .heightIn(min = Touch.min)
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text, style = MotoType.label)
-        }
+        Text(text, style = MotoType.label, color = if (selected) c.onAccent else c.base.text)
     }
 }
 
