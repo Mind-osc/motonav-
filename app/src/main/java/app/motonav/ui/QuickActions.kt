@@ -333,8 +333,18 @@ fun QuickActionsPanel(
 /** Στην πλοήγηση: «⛽ 12 km · ☕ 3,4 km …». Πάτημα: στάση εκεί. */
 @Composable
 fun NextPoisBar(next: List<RoutePoi>, progressM: Double, onPick: (RoutePoi) -> Unit, modifier: Modifier = Modifier) {
-    if (next.isEmpty()) return
     val c = LocalAppColors.current
+    if (next.isEmpty()) {
+        // Στην «Αλλαγή διάταξης» φαίνεται πάντα (δείγμα), για να μετακινείται/μεγαλώνει/κρύβεται σαν τα άλλα.
+        if (LayoutPrefs.editing) {
+            Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = modifier) {
+                Row(Modifier.heightIn(min = 40.dp).padding(horizontal = Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Text("⛽ ☕ 🍴", fontSize = 16.sp)
+                }
+            }
+        }
+        return
+    }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
         next.forEach { p ->
             Surface(

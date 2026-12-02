@@ -1703,12 +1703,13 @@ fun MapScreen(
                                 if (session.navigating) {
                                     // Πυξίδα, από κάτω υψόμετρο, από κάτω η κάμερα.
                                     if (groupActive) TalkButton(sizes.smallButton, { recording = it })
+                                    // Επόμενα στη διαδρομή (⛽ ☕ …): πάνω από τα κουμπιά.
+                                    NextPoisBar(nextPois, progressNow, { p -> session.addStopNow(p.place.latLon, p.place.name) }, modifier = Modifier.movable("pois", tr("Επόμενα στη διαδρομή")))
                                     Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
                                         RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton, themeName = "dangerWarning")
                                         quickButton(sizes.smallButton)
                                         appsButton(sizes.smallButton)
                                     }
-                                    NextPoisBar(nextPois, progressNow, { p -> session.addStopNow(p.place.latLon, p.place.name) }, modifier = Modifier.movable("pois", tr("Επόμενα στη διαδρομή")))
                                     // Τέρμα κάτω αριστερά: ηχείο, και δίπλα του άφιξη/χρόνος/απόσταση (το ✕ είναι πάνω από την ταχύτητα).
                                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                                         RideIconButton(
