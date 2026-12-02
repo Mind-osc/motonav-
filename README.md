@@ -186,7 +186,11 @@ OpenStreetMap (χάρτης, κάμερες, βενζίνη, μέρη, αναζ�
 
 ## Άδεια
 
-MIT. Δες το `LICENSE`. Γραμματοσειρά Barlow Condensed: SIL OFL 1.1 (`licenses/`).
+GPLv3, με εξαίρεση μόνο για τις βιβλιοθήκες Google Play services και Firebase. Δες το `LICENSE`.
+
+Με απλά λόγια: πάρε τον κώδικα, άλλαξέ τον, μοίρασέ τον, ακόμα και πούλησέ τον. Αν όμως δώσεις σε άλλους δική σου έκδοση, πρέπει να δώσεις και τον κώδικά της ανοιχτό, με GPLv3. Οι εκδόσεις έως και το public build-59 βγήκαν με MIT και μένουν MIT.
+
+Γραμματοσειρές (Barlow Condensed, Inter, Manrope, Outfit, DM Sans κ.ά.): SIL OFL 1.1 (`licenses/`).
 
 ## Προσαρμογή
 

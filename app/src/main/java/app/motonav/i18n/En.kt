@@ -850,6 +850,8 @@ private fun en6(m: HashMap<String, String>) {
 }
 
 private fun en7(m: HashMap<String, String>) {
+    m["Άδεια εφαρμογής"] = "App licence"
+    m["GPLv3, με εξαίρεση για Google Play services και Firebase. Ανοιχτός κώδικας: github.com/Mind-osc/motonav-"] = "GPLv3, with an exception for Google Play services and Firebase. Open source: github.com/Mind-osc/motonav-"
     m["Γραμματοσειρές"] = "Fonts"
     m["Του κινητού"] = "Phone's own"
     m["μόνο στα αγγλικά"] = "English only"

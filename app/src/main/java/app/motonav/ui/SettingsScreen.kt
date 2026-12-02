@@ -466,6 +466,7 @@ private fun AlertsSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs)
 @Composable
 private fun AboutPage() {
             Group {
+                InfoRow(tr("Άδεια εφαρμογής"), tr("GPLv3, με εξαίρεση για Google Play services και Firebase. Ανοιχτός κώδικας: github.com/Mind-osc/motonav-"))
                 InfoRow(tr("Δεδομένα χάρτη"), tr("© OpenStreetMap contributors, άδεια ODbL"))
                 InfoRow(tr("Πλακίδια χάρτη"), "OpenFreeMap")
                 InfoRow(tr("Ισοϋψείς"), tr("© MapTiler, με δικό σου κλειδί"))
