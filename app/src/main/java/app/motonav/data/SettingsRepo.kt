@@ -62,6 +62,8 @@ data class DisplayPrefs(
     val tankRangeKm: Int = 0,
     /** Περιθώριο ασφαλείας του σχεδιασμού ανεφοδιασμού, % της αυτονομίας. */
     val fuelReservePct: Int = 20,
+    /** Κτίρια στον χάρτη: 0 κρυφά, 1 κανονικά (επίπεδα), 2 3D. */
+    val mapBuildings: Int = 2,
     /** Εναλλακτικές διαδρομές με τη διαφορά χρόνου, στην προεπισκόπηση. */
     val showAlternatives: Boolean = true,
     /** «Στροφές» με ακόμα περισσότερες στροφές (δέχεται μεγαλύτερη παράκαμψη). */
@@ -153,6 +155,7 @@ class SettingsRepo(private val context: Context) {
     private val mapPoiCatsKey = stringPreferencesKey("map_poi_cats")
     private val tankRangeKey = androidx.datastore.preferences.core.intPreferencesKey("tank_range_km")
     private val fuelReserveKey = androidx.datastore.preferences.core.intPreferencesKey("fuel_reserve_pct")
+    private val buildingsKey = androidx.datastore.preferences.core.intPreferencesKey("map_buildings")
     private val altKey = booleanPreferencesKey("show_alternatives")
     private val curvesKey = booleanPreferencesKey("more_curves")
     private val carKey = booleanPreferencesKey("vehicle_car")
@@ -201,6 +204,7 @@ class SettingsRepo(private val context: Context) {
             mapPoiCats = p[mapPoiCatsKey]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             tankRangeKm = p[tankRangeKey] ?: 0,
             fuelReservePct = p[fuelReserveKey] ?: 20,
+            mapBuildings = p[buildingsKey] ?: 2,
             showAlternatives = p[altKey] ?: true,
             moreCurves = p[curvesKey] ?: false,
             car = p[carKey] ?: false,
@@ -289,6 +293,7 @@ class SettingsRepo(private val context: Context) {
             p[mapPoiCatsKey] = d.mapPoiCats.joinToString(",")
             p[tankRangeKey] = d.tankRangeKm
             p[fuelReserveKey] = d.fuelReservePct
+            p[buildingsKey] = d.mapBuildings
             p[altKey] = d.showAlternatives
             p[curvesKey] = d.moreCurves
             p[carKey] = d.car

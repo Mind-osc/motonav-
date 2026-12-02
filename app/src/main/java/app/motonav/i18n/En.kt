@@ -850,6 +850,13 @@ private fun en6(m: HashMap<String, String>) {
 }
 
 private fun en7(m: HashMap<String, String>) {
+    m["Ελλάδα"] = "Greece"
+    m["Στυλ χάρτη Δορυφορικός MapTiler Streets Outdoor Topo Winter Σημεία ενδιαφέροντος Φαγητό Καφέ Μαγαζιά Φαρμακεία ATM Πάρκινγκ Τουαλέτες Χάρτες χωρίς internet Ονόματα και με λατινικά Εξοικονόμηση ενέργειας Κλίση χάρτη Χωματόδρομοι Μέρη για μηχανόβιους Ανάγλυφο Ισοϋψείς MapTiler Δικά σου σημεία Κτίρια"] = "Map style Satellite MapTiler Streets Outdoor Topo Winter Points of interest Food Cafe Shops Pharmacies ATM Parking Toilets Offline maps Latin names Power save Map tilt Dirt roads Biker spots Relief Contours MapTiler Your own points Buildings"
+    m["Κτίρια στον χάρτη"] = "Buildings on the map"
+    m["Επίπεδα"] = "Flat"
+    m["Κρυφά"] = "Hidden"
+    m["Δεν βρέθηκε χωρίς internet. Ψάχνω μόνο στις χώρες που έχεις κατεβάσει: {0}. Για άλλη χώρα (και τους ταχυδρομικούς της κώδικες), κατέβασέ τη. Αλλιώς πάτα κατευθείαν στον χάρτη."] = "Nothing found offline. I only search the countries you downloaded: {0}. For another country (and its postcodes), download it. Or tap straight on the map."
+    m["Κατέβασε χώρα για χωρίς internet"] = "Download a country for offline"
     m["Ανεφοδιασμός: ψάχνω βενζινάδικα στη διαδρομή…"] = "Refuelling: looking for fuel stations on the route…"
     m[" · +{0} ακόμα"] = " · +{0} more"
     m["{0} αρχεία"] = "{0} files"

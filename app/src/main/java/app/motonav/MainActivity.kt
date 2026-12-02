@@ -244,6 +244,7 @@ class MainActivity : ComponentActivity() {
                     MapScreen(
                         display = display,
                         onOpenSettings = { settingsPage = "main"; showSettings = true },
+                        onOpenOffline = { showOffline = true },
                         shownTrack = shownTrack,
                         onClearTrack = { shownTrack = null },
                         pip = inPip,

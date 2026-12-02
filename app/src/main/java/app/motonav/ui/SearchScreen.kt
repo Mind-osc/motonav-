@@ -120,6 +120,7 @@ fun SearchScreen(
     stopMode: Boolean = false,
     /** Κυκλική βόλτα τόσων ωρών από εδώ που είσαι. */
     onLoop: (Int) -> Unit = {},
+    onOpenOffline: () -> Unit = {},
     /** Οι τελευταίες διαδρομές που ξεκίνησες: πάτημα = ίδια διαδρομή ξανά. */
     history: List<app.motonav.nav.NavSession.HistoryEntry> = emptyList(),
     onReplay: (app.motonav.nav.NavSession.HistoryEntry) -> Unit = {},
@@ -335,10 +336,17 @@ fun SearchScreen(
                     selected == null && searchedOnce && results.isEmpty() && category != null -> Hint(
                         trf("Κανένα μέσα σε {0}. Μεγάλωσε τον κύκλο.", SearchRadius.label(SearchRadius.meters)),
                     )
-                    selected == null && searchedOnce && results.isEmpty() && !idle -> Hint(
-                        if (app.motonav.routing.RoutingData.online(context)) tr("Δεν βρέθηκε τίποτα.")
-                        else tr("Δεν βρέθηκε τίποτα χωρίς internet. Βρίσκω μόνο μέρη στην Ελλάδα και στις χώρες που έχεις κατεβάσει (Ρυθμίσεις → Χάρτης → Χάρτες χωρίς internet → Άλλες χώρες). Αλλιώς: ψάξ' το με internet και πάτα ★, ή πάτα κατευθείαν στον χάρτη."),
-                    )
+                    selected == null && searchedOnce && results.isEmpty() && !idle -> {
+                        if (app.motonav.routing.RoutingData.online(context)) Hint(tr("Δεν βρέθηκε τίποτα."))
+                        else {
+                            // Χωρίς internet: πες σε ποιες χώρες ψάχνω, και κουμπί για να κατεβάσει κι άλλη.
+                            val have = listOf(tr("Ελλάδα")) + app.motonav.map.OfflineMaps.COUNTRIES
+                                .filter { it.code != "gr" && app.motonav.search.CountrySearch.has(context, it.code) }
+                                .map { it.name }
+                            Hint(trf("Δεν βρέθηκε χωρίς internet. Ψάχνω μόνο στις χώρες που έχεις κατεβάσει: {0}. Για άλλη χώρα (και τους ταχυδρομικούς της κώδικες), κατέβασέ τη. Αλλιώς πάτα κατευθείαν στον χάρτη.", have.distinct().joinToString(", ")))
+                            TextChoice(tr("Κατέβασε χώρα για χωρίς internet"), selected = true, onClick = onOpenOffline, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
                 }
                 // Όσα έχεις ψάξει ή πάει ξανά και ταιριάζουν με ό,τι γράφεις: πρώτα, έως 2, με ρολόι.
                 val past = if (selected == null && category == null && query.trim().length >= 2) {

@@ -242,6 +242,7 @@ private val LocalSizes = staticCompositionLocalOf { Portrait }
 fun MapScreen(
     display: DisplayPrefs,
     onOpenSettings: () -> Unit,
+    onOpenOffline: () -> Unit = {},
     shownTrack: List<LatLon>? = null,
     onClearTrack: () -> Unit = {},
     pip: Boolean = false,
@@ -680,22 +681,18 @@ fun MapScreen(
                 style = loaded
             }
         }
-        LaunchedEffect(style, display.showRelief, display.maptilerKey, display.showContours, display.showDirt, display.powerSave, display.navTilt) {
+        LaunchedEffect(style, display.showRelief, display.maptilerKey, display.showContours, display.showDirt, display.powerSave, display.navTilt, display.mapBuildings) {
             CameraPrefs.powerSave = display.powerSave
             CameraPrefs.navTilt = display.navTilt.toDouble()
             val s = style ?: return@LaunchedEffect
-            // Φωτεινό θέμα (liberty): 3D κτίρια από ζουμ 14. Στην εξοικονόμηση κρύβονται (βαρύ σχέδιο στην κάρτα γραφικών).
-            s.getLayer("building-3d")?.setProperties(
-                org.maplibre.android.style.layers.PropertyFactory.visibility(
-                    if (display.powerSave) org.maplibre.android.style.layers.Property.NONE else org.maplibre.android.style.layers.Property.VISIBLE,
-                ),
-            )
+            // Κτίρια: κρυφά / επίπεδα / 3D. Στην εξοικονόμηση χωρίς 3D (βαρύ σχέδιο στην κάρτα γραφικών).
+            runCatching { MapStyles.applyBuildings(s, display.mapBuildings, display.powerSave) }
             Terrain.apply(s, c.base.isDark, display.showRelief && !display.powerSave, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
         }
         // Σημεία ενδιαφέροντος του χάρτη (φαγητό, καφέ, μαγαζιά…), ανά κατηγορία· κρυμμένα στην πλοήγηση.
         LaunchedEffect(style, display.mapPoiCats, session.navigating, c.base.isDark) {
             val s = style ?: return@LaunchedEffect
-            runCatching { MapPois.apply(s, display.mapPoiCats, density, c.base.text.toArgb(), c.base.bg.toArgb(), session.navigating) }
+            runCatching { MapPois.apply(s, display.mapPoiCats, density, c.base.textMuted.toArgb(), c.base.bg.toArgb(), session.navigating) }
         }
         LaunchedEffect(style, display.mapLatinNames, app.motonav.i18n.Lang.english) {
             style?.let { MapLabels.apply(it, display.mapLatinNames, app.motonav.i18n.Lang.english) }
@@ -1816,7 +1813,7 @@ fun MapScreen(
                         ),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    GBar(instruments, resetG, if (landscape) sizes.speedBox * 1.15f else sizes.smallButton, Modifier.movable("g", tr("Επιτάχυνση g"), parts = gBarParts(!landscape, LocalDensity.current.density)).heightIn(min = 120.dp), portrait = !landscape)
+                    GBar(instruments, resetG, if (landscape) sizes.speedBox * 1.15f else sizes.smallButton, Modifier.movable("g", tr("Επιτάχυνση g"), parts = gBarParts(!landscape, LocalDensity.current.density)).heightIn(min = 160.dp), portrait = !landscape)
                 }
             }
             // Κουμπιά zoom ＋ / − (για γάντια / off-road): δεξιά στη μέση, αριστερά από τη λωρίδα g.
@@ -1825,7 +1822,7 @@ fun MapScreen(
             if (display.zoomButtons && !pip && !(!landscape && !session.navigating && session.destination != null)) {
                 val dens = LocalDensity.current
                 val gW = if (display.showGMeter && !(!session.navigating && session.destination != null)) {
-                    (if (landscape) sizes.speedBox * 1.15f else sizes.smallButton) + Space.sm
+                    gBarWidth(!landscape) + Space.sm
                 } else 0.dp
                 androidx.compose.foundation.layout.BoxWithConstraints(
                     Modifier
@@ -1906,6 +1903,7 @@ fun MapScreen(
 
         if (showSearch && !pip) {
             SearchScreen(
+                onOpenOffline = { showSearch = false; onOpenOffline() },
                 near = (gps.value.location ?: gps.value.lastKnown)?.let { LatLon(it.latitude, it.longitude) },
                 speedKmh = gps.value.speedKmh,
                 recents = recents,

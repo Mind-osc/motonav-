@@ -147,7 +147,8 @@ fun Modifier.movable(
     androidx.compose.runtime.DisposableEffect(id) { onDispose { LayoutPrefs.shapes.remove(id); LayoutPrefs.hiddenIds.remove(id) } }
     if (p.hidden && !editing) {
         LayoutPrefs.shapes.remove(id)
-        return@composed m.requiredSize(0.dp)
+        // Μέγεθος 0 και καθόλου σχέδιο: κάποια στοιχεία (π.χ. g) ζωγραφίζουν με σταθερά dp, έξω από το κουτί τους.
+        return@composed m.requiredSize(0.dp).drawWithContent { }
     }
     m = m
         // yRange/xRange (dp): όριο μετακίνησης, π.χ. τα zoom να μένουν μέσα στην οθόνη.

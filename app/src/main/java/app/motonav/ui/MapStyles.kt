@@ -12,6 +12,8 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -37,7 +39,6 @@ object MapStyles {
     val choices = listOf(
         Choice("", "Streetwolf", tr("Ο δικός μας· δουλεύει και χωρίς internet"), emptyList()),
         Choice("hybrid", tr("Δορυφορικός με δρόμους"), tr("Δορυφόρος με δρόμους και ονόματα από πάνω"), listOf("hybrid-v4", "hybrid")),
-        Choice("satellite", tr("Δορυφορικός"), tr("Σκέτη δορυφορική εικόνα"), listOf("satellite-v4", "satellite")),
         Choice("streets", "Streets", tr("Δρόμοι, 3D κτίρια"), listOf("streets-v4", "streets-v2"), listOf("streets-v4-dark", "streets-v2-dark")),
         Choice("outdoor", "Outdoor", tr("Βουνό: κορυφές, μονοπάτια, ισοϋψείς"), listOf("outdoor-v4", "outdoor-v2"), listOf("outdoor-v4-dark", "outdoor-v2-dark")),
         Choice("topo", "Topo", tr("Τοπογραφικός με ανάγλυφο"), listOf("topo-v4", "topo-v2"), listOf("topo-v4-dark", "topo-v2-dark")),
@@ -47,8 +48,6 @@ object MapStyles {
         Choice("toner", "Toner", tr("Ασπρόμαυρος"), listOf("toner-v4", "toner-v2")),
         Choice("dataviz", "Dataviz", tr("Ουδέτερος, γκρι"), listOf("dataviz-v4", "dataviz"), listOf("dataviz-v4-dark", "dataviz-dark")),
         Choice("landscape", "Landscape", tr("Φύση και έδαφος"), listOf("landscape-v4", "landscape")),
-        Choice("ocean", "Ocean", tr("Θάλασσα και βυθός"), listOf("ocean")),
-        Choice("aquarelle", "Aquarelle", tr("Σαν ακουαρέλα"), listOf("aquarelle-v4", "aquarelle")),
     )
 
     /** Οι διευθύνσεις που δοκιμάζονται με τη σειρά· η τελευταία είναι πάντα ο δικός μας χάρτης. */
@@ -83,6 +82,30 @@ object MapStyles {
         layer.minZoom = 14f
         if (style.getLayer("building") != null) style.addLayerAbove(layer, "building") else style.addLayer(layer)
     }
+
+    /**
+     * Κτίρια σε κάθε στυλ: 0 κρυφά, 1 επίπεδα (χωρίς ύψος), 2 όπως τα έχει το στυλ (+ 3D).
+     * Πιάνει όσα στρώματα διαβάζουν το source-layer "building".
+     */
+    fun applyBuildings(style: Style, mode: Int, powerSave: Boolean) {
+        val none = org.maplibre.android.style.layers.Property.NONE
+        val vis = org.maplibre.android.style.layers.Property.VISIBLE
+        style.layers.forEach { l ->
+            val src = when (l) {
+                is FillExtrusionLayer -> l.sourceLayer
+                is org.maplibre.android.style.layers.FillLayer -> l.sourceLayer
+                is org.maplibre.android.style.layers.LineLayer -> l.sourceLayer
+                else -> null
+            }
+            if (src != "building") return@forEach
+            val show = when {
+                mode == 0 -> false
+                l is FillExtrusionLayer -> mode == 2 && !powerSave
+                else -> true
+            }
+            l.setProperties(PropertyFactory.visibility(if (show) vis else none))
+        }
+    }
 }
 
 /** Ρυθμίσεις → Χάρτης: επιλογή στυλ. Χωρίς κλειδί MapTiler μένει μόνο ο δικός μας. */
@@ -90,25 +113,27 @@ object MapStyles {
 fun MapStylePicker(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) -> Unit) {
     val c = LocalAppColors.current
     val hasKey = display.maptilerKey.isNotBlank()
-    Text(tr("Στυλ χάρτη"), style = MotoType.title, color = c.base.text)
-    Text(
-        if (hasKey) tr("Οι χάρτες MapTiler θέλουν internet. Χωρίς σύνδεση γυρίζει μόνο του στον δικό μας.")
-        else tr("Για τους χάρτες MapTiler βάλε το δωρεάν κλειδί MapTiler πιο κάτω (Ισοϋψείς)."),
-        style = MotoType.label,
-        color = c.base.textMuted,
-    )
-    Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth()) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val current = MapStyles.choices.firstOrNull { it.id == display.mapStyle && (hasKey || it.id.isEmpty()) } ?: MapStyles.choices.first()
+    SubGroup(tr("Στυλ χάρτη"), current.name, open, { open = !open }) {
+        Text(
+            if (hasKey) tr("Οι χάρτες MapTiler θέλουν internet. Χωρίς σύνδεση γυρίζει μόνο του στον δικό μας.")
+            else tr("Για τους χάρτες MapTiler βάλε το δωρεάν κλειδί MapTiler πιο κάτω (Ισοϋψείς)."),
+            style = MotoType.label,
+            color = c.base.textMuted,
+        )
         Column {
             MapStyles.choices.forEach { ch ->
                 val enabled = ch.id.isEmpty() || hasKey
-                val sel = display.mapStyle == ch.id || (!hasKey && ch.id.isEmpty())
+                val sel = ch === current
                 Surface(
+                    shape = RoundedCornerShape(Radius.sm),
                     color = if (sel) c.accent.copy(alpha = 0.14f) else c.base.surface,
                     enabled = enabled,
-                    onClick = { onDisplayChange(display.copy(mapStyle = ch.id)) },
+                    onClick = { onDisplayChange(display.copy(mapStyle = ch.id)); open = false },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(Modifier.heightIn(min = 52.dp).padding(horizontal = Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = sel, onClick = null, enabled = enabled, colors = RadioButtonDefaults.colors(selectedColor = c.accent))
                         Column(Modifier.weight(1f).padding(start = Space.xs)) {
                             Text(ch.name, style = MotoType.body, color = if (enabled) c.base.text else c.base.textMuted)

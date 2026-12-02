@@ -138,7 +138,7 @@ fun SettingsScreen(
                             LookSection(display, onDisplayChange, theme, onThemeChange, marker, onMarkerChange)
                         },
                         SettingsSection("map", tr("Χάρτης"), tr("Στυλ χάρτη, δορυφορικός, χωρίς internet, ανάγλυφο, ισοϋψείς"),
-                            tr("Στυλ χάρτη Δορυφορικός MapTiler Streets Outdoor Topo Winter Σημεία ενδιαφέροντος Φαγητό Καφέ Μαγαζιά Φαρμακεία ATM Πάρκινγκ Τουαλέτες Χάρτες χωρίς internet Ονόματα και με λατινικά Εξοικονόμηση ενέργειας Κλίση χάρτη Χωματόδρομοι Μέρη για μηχανόβιους Ανάγλυφο Ισοϋψείς MapTiler Δικά σου σημεία")) {
+                            tr("Στυλ χάρτη Δορυφορικός MapTiler Streets Outdoor Topo Winter Σημεία ενδιαφέροντος Φαγητό Καφέ Μαγαζιά Φαρμακεία ATM Πάρκινγκ Τουαλέτες Χάρτες χωρίς internet Ονόματα και με λατινικά Εξοικονόμηση ενέργειας Κλίση χάρτη Χωματόδρομοι Μέρη για μηχανόβιους Ανάγλυφο Ισοϋψείς MapTiler Δικά σου σημεία Κτίρια")) {
                             MapSection(display, onDisplayChange, onOpenOffline)
                         },
                         SettingsSection("routes", tr("Διαδρομές"), tr("Εναλλακτικές, στροφές, αποφυγές, σχεδίαση"),
@@ -311,6 +311,13 @@ private fun MapSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) ->
                                 listOf(tr("Βλέπεις πιο μακριά μπροστά."), tr("Λιγότερο γερτός, πιο εύκολος στη ματιά."), tr("Επίπεδος, από πάνω."))[tiltSel],
                                 style = MotoType.label, color = c.base.textMuted,
                             )
+                        }
+                        Column(Modifier.padding(horizontal = Space.lg, vertical = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            Text(tr("Κτίρια στον χάρτη"), style = MotoType.body, color = c.base.text)
+                            val bSel = when (display.mapBuildings) { 0 -> 2; 1 -> 1; else -> 0 }
+                            Segmented(listOf("3D", tr("Επίπεδα"), tr("Κρυφά")), bSel) { i ->
+                                onDisplayChange(display.copy(mapBuildings = listOf(2, 1, 0)[i]))
+                            }
                         }
                     }
                     Group {
