@@ -107,6 +107,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.Star as OutlinedStar
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
@@ -395,7 +398,18 @@ fun MapScreen(
     /** Η κάμερα ακολουθεί το βελάκι (κοιτάει προς τα εκεί που πας): μόνο τότε τεντώνεται το βελάκι για την κλίση. */
     var cameraFollows by remember { mutableStateOf(true) }
     var lastCompassPush by remember { mutableStateOf(0L) }
-    val styleUrl = if (c.base.isDark) STYLE_DARK else STYLE_LIGHT
+    // Στυλ χάρτη: ο δικός μας ή MapTiler. Αν ένα δεν φορτώσει (π.χ. χωρίς internet), πάμε στο επόμενο της λίστας.
+    val styleUrls = remember(c.base.isDark, display.mapStyle, display.maptilerKey) {
+        MapStyles.urls(display.mapStyle, c.base.isDark, display.maptilerKey, if (c.base.isDark) STYLE_DARK else STYLE_LIGHT)
+    }
+    var styleIdx by remember(styleUrls) { mutableStateOf(0) }
+    val styleUrl = styleUrls[styleIdx.coerceIn(0, styleUrls.lastIndex)]
+    val ownStyle = styleUrl == STYLE_DARK || styleUrl == STYLE_LIGHT
+    DisposableEffect(mapView, styleUrls) {
+        val l = MapView.OnDidFailLoadingMapListener { if (styleIdx < styleUrls.lastIndex) styleIdx++ }
+        mapView.addOnDidFailLoadingMapListener(l)
+        onDispose { mapView.removeOnDidFailLoadingMapListener(l) }
+    }
 
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val sizes = if (landscape) Landscape else Portrait
@@ -456,6 +470,7 @@ fun MapScreen(
     var fuelRaw by remember { mutableStateOf<List<FuelStation>>(emptyList()) }
     var fuelOnRoute by remember { mutableStateOf<List<FuelOnRouteStop>>(emptyList()) }
     var fuelShown by remember { mutableStateOf(false) }
+    var fuelPlanStops by remember { mutableStateOf<List<app.motonav.fuel.FuelOnRouteStop>>(emptyList()) }
     var stopsOpen by remember { mutableStateOf(false) }
     var fuelLoading by remember { mutableStateOf(false) }
     var tollSummary by remember { mutableStateOf<app.motonav.tolls.Tolls.Summary?>(null) }
@@ -656,7 +671,11 @@ fun MapScreen(
             val m = map ?: return@LaunchedEffect
             style = null
             m.setStyle(Style.Builder().fromUri(styleUrl)) { loaded ->
-                if (c.base.isDark) MapContrast.apply(loaded)
+                if (c.base.isDark && ownStyle) {
+                    MapContrast.apply(loaded)
+                    // 3D κτίρια και στον σκούρο, όπως στο φωτεινό.
+                    runCatching { MapStyles.addDarkBuildings3d(loaded) }
+                }
                 Terrain.apply(loaded, c.base.isDark, display.showRelief && !display.powerSave, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
                 style = loaded
             }
@@ -672,6 +691,11 @@ fun MapScreen(
                 ),
             )
             Terrain.apply(s, c.base.isDark, display.showRelief && !display.powerSave, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
+        }
+        // Σημεία ενδιαφέροντος του χάρτη (φαγητό, καφέ, μαγαζιά…), ανά κατηγορία· κρυμμένα στην πλοήγηση.
+        LaunchedEffect(style, display.mapPoiCats, session.navigating, c.base.isDark) {
+            val s = style ?: return@LaunchedEffect
+            runCatching { MapPois.apply(s, display.mapPoiCats, density, c.base.text.toArgb(), c.base.bg.toArgb(), session.navigating) }
         }
         LaunchedEffect(style, display.mapLatinNames, app.motonav.i18n.Lang.english) {
             style?.let { MapLabels.apply(it, display.mapLatinNames, app.motonav.i18n.Lang.english) }
@@ -1250,17 +1274,18 @@ fun MapScreen(
         LaunchedEffect(session.navigating) { if (!session.navigating) fuelOpen = false }
         // Τα βενζινάδικα στον χάρτη: στην προεπισκόπηση μόνο αν πατήσεις τη γραμμή ⛽ της κάρτας·
         // στην πλοήγηση μόνο το επόμενο (όλα όσα είναι μπροστά αν ανοίξεις τη λίστα).
-        LaunchedEffect(session.destination) { fuelShown = false }
+        LaunchedEffect(session.destination) { fuelShown = false; fuelPlanStops = emptyList() }
         val fuelOnMap = when {
             session.navigating && fuelOpen -> fuelAhead
             session.navigating -> fuelAhead.take(1)
             fuelShown -> fuelOnRoute
-            else -> emptyList()
+            // Σχεδιασμός ανεφοδιασμού: τα βενζινάδικα όπου θα γεμίσεις, στον χάρτη από πριν.
+            else -> fuelPlanStops
         }
-        val fuelNextId = fuelAhead.firstOrNull()?.station?.id
+        val fuelNextId = if (!session.navigating && !fuelShown) fuelPlanStops.firstOrNull()?.station?.id else fuelAhead.firstOrNull()?.station?.id
         LaunchedEffect(style, fuelOnMap.map { it.station.id }, fuelNextId, display.showFuel, c.base.isDark) {
             val s = style ?: return@LaunchedEffect
-            FuelLayer.set(s, if (display.showFuel) fuelOnMap else emptyList(), if (session.navigating) fuelNextId else null, density, c.base.text.toArgb(), c.base.bg.toArgb())
+            FuelLayer.set(s, if (display.showFuel) fuelOnMap else emptyList(), if (session.navigating || (!fuelShown && fuelPlanStops.isNotEmpty())) fuelNextId else null, density, c.base.text.toArgb(), c.base.bg.toArgb())
         }
         // Κίνδυνος μπροστά σου ≤ 500 m: μπάρα + μία φορά φωνή.
         LaunchedEffect(gps.value.location, hazards) {
@@ -1589,7 +1614,7 @@ fun MapScreen(
                         if (!session.navigating && session.destination != null) {
                             // Η κάρτα «Ξεκίνα» μένει όπου ήταν: με κενό για την κάμερα της οθόνης.
                             Box(Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
-                                DestinationCard(session, gps.value.location, onAddStop = { session.addingStop = true; showSearch = true }, onSave = saveDestination, spot = selectedSpot?.takeIf { it.latLon == session.destination }, fuel = if (display.showFuel) fuelOnRoute else null, fuelLoading = fuelLoading, fuelFailed = fuelFailed, elevation = elevation, lists = favLists, fuelShown = fuelShown, onFuelTap = { fuelShown = !fuelShown }, tolls = tollSummary)
+                                DestinationCard(session, gps.value.location, onAddStop = { session.addingStop = true; showSearch = true }, onSave = saveDestination, spot = selectedSpot?.takeIf { it.latLon == session.destination }, fuel = if (display.showFuel) fuelOnRoute else null, fuelLoading = fuelLoading, fuelFailed = fuelFailed, elevation = elevation, lists = favLists, fuelShown = fuelShown, onFuelTap = { fuelShown = !fuelShown }, tolls = tollSummary, tankRangeKm = display.tankRangeKm, fuelReservePct = display.fuelReservePct, onFuelPlan = { fuelPlanStops = it })
                             }
                         }
                     }
@@ -1667,7 +1692,7 @@ fun MapScreen(
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
                         if (!session.navigating && session.destination != null) {
-                            DestinationCard(session, gps.value.location, onAddStop = { session.addingStop = true; showSearch = true }, onSave = saveDestination, spot = selectedSpot?.takeIf { it.latLon == session.destination }, fuel = if (display.showFuel) fuelOnRoute else null, fuelLoading = fuelLoading, fuelFailed = fuelFailed, elevation = elevation, lists = favLists, fuelShown = fuelShown, onFuelTap = { fuelShown = !fuelShown }, tolls = tollSummary)
+                            DestinationCard(session, gps.value.location, onAddStop = { session.addingStop = true; showSearch = true }, onSave = saveDestination, spot = selectedSpot?.takeIf { it.latLon == session.destination }, fuel = if (display.showFuel) fuelOnRoute else null, fuelLoading = fuelLoading, fuelFailed = fuelFailed, elevation = elevation, lists = favLists, fuelShown = fuelShown, onFuelTap = { fuelShown = !fuelShown }, tolls = tollSummary, tankRangeKm = display.tankRangeKm, fuelReservePct = display.fuelReservePct, onFuelPlan = { fuelPlanStops = it })
                         }
                         // Αριστερά: (κάμερα, σίγαση) + χρόνος, και από κάτω ✕.
                         // Δεξιά, σε στήλη από κάτω προς τα πάνω: ταχύτητα · κλισιόμετρο · πυξίδα+υψόμετρο · κέντραρε.
@@ -1762,6 +1787,13 @@ fun MapScreen(
                     }
                     if (!session.navigating) SaveRoutePrompt(session, Modifier.widthIn(max = 420.dp).padding(horizontal = Space.md))
                     if (!session.navigating) UpdatePill()
+                }
+            }
+            // Οι χάρτες MapTiler θέλουν ορατή αναφορά (όρος της δωρεάν χρήσης).
+            if (!ownStyle && !pip) {
+                Box(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 6.dp, bottom = 2.dp), contentAlignment = Alignment.BottomStart) {
+                    Text("© MapTiler © OpenStreetMap", style = TextStyle(fontSize = 9.sp), color = Color.White.copy(alpha = 0.75f),
+                        modifier = Modifier.background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(3.dp)).padding(horizontal = 3.dp))
                 }
             }
             // Στον χάρτη με κατηγορία (π.χ. Φαγητό): slider ακτίνας κάτω στη μέση.
@@ -2280,6 +2312,9 @@ private fun DestinationCard(
     lists: List<Pair<String, Int>> = emptyList(),
     fuelShown: Boolean = false,
     onFuelTap: () -> Unit = {},
+    tankRangeKm: Int = 0,
+    fuelReservePct: Int = 20,
+    onFuelPlan: (List<app.motonav.fuel.FuelOnRouteStop>) -> Unit = {},
     tolls: app.motonav.tolls.Tolls.Summary? = null,
 ) {
     val c = LocalAppColors.current
@@ -2308,6 +2343,8 @@ private fun DestinationCard(
             // Κάθε κομμάτι κρατάει το μεγαλύτερο ύψος που είχε για αυτόν τον προορισμό.
             val dens = LocalDensity.current
             var infoMin by remember(session.destination) { mutableStateOf(0.dp) }
+            var tankLevel by remember(session.destination) { mutableStateOf(1.0) }
+            var planOpen by remember(session.destination) { mutableStateOf(false) }
             var midMin by remember(session.destination) { mutableStateOf(0.dp) }
             // Λαβή: πάτημα = μάζεμα / άνοιγμα της κάρτας.
             Box(
@@ -2548,6 +2585,44 @@ private fun DestinationCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    }
+                }
+            }
+            // Σχεδιασμός ανεφοδιασμού (με την αυτονομία από τις Ρυθμίσεις): πού να γεμίσεις.
+            if (tankRangeKm > 0 && route != null && fuel != null && !session.planning) {
+                val planRes = remember(fuel, route.lengthM, tankRangeKm, fuelReservePct, tankLevel) {
+                    app.motonav.fuel.FuelPlan.plan(fuel, route.lengthM, tankRangeKm, fuelReservePct, tankLevel)
+                }
+                LaunchedEffect(planRes) { onFuelPlan(planRes.stops) }
+                val first = planRes.stops.firstOrNull()
+                val planText = when {
+                    // Βενζινάδικα ακόμα φορτώνουν: όχι ψεύτικη προειδοποίηση.
+                    fuelLoading && (fuel.isEmpty() || planRes.shortfallAtM != null) -> tr("Ανεφοδιασμός: ψάχνω βενζινάδικα στη διαδρομή…")
+                    planRes.shortfallAtM != null && first == null -> trf("Προσοχή: χωρίς βενζίνη πριν τα {0}", fuelKm(planRes.shortfallAtM))
+                    first == null -> tr("Φτάνεις χωρίς ανεφοδιασμό")
+                    else -> trf("Γέμισε: {0} σε {1}", first.station.name, fuelKm(first.alongM)) + (if (planRes.stops.size > 1) trf(" · +{0} ακόμα", planRes.stops.size - 1) else "")
+                }
+                Row(Modifier.fillMaxWidth().clickable { planOpen = !planOpen }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val warn = planRes.shortfallAtM != null && !fuelLoading
+                    Icon(themedRes(R.drawable.ic_fuel), contentDescription = null, tint = if (warn) c.base.warning else c.accent, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(planText, modifier = Modifier.weight(1f), style = MotoType.label.copy(fontWeight = FontWeight.SemiBold), color = if (warn) c.base.warning else c.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(if (planOpen) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = c.base.textMuted, modifier = Modifier.size(18.dp))
+                }
+                if (planOpen) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        Text(tr("Πόση βενζίνη έχεις τώρα;"), style = MotoType.label, color = c.base.textMuted)
+                        val levels = listOf(1.0 to tr("Γεμάτο"), 0.75 to "¾", 0.5 to "½", 0.25 to "¼")
+                        Segmented(levels.map { it.second }, levels.indexOfFirst { it.first == tankLevel }) { tankLevel = levels[it].first }
+                        planRes.stops.forEachIndexed { i, st ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("${i + 1}. ${st.station.name}", style = MotoType.label, color = c.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(fuelKm(st.alongM), style = MotoType.label, color = c.base.textMuted)
+                                TextButton(onClick = { session.addStopNow(st.station.position, st.station.name) }) { Text(tr("Στάση"), style = MotoType.label, color = c.accent) }
+                            }
+                        }
+                        planRes.shortfallAtM?.takeIf { !fuelLoading }?.let { Text(trf("Μετά τα {0} δεν υπάρχει βενζινάδικο μέσα στην αυτονομία σου. Γέμισε πριν ή άλλαξε διαδρομή.", fuelKm(it)), style = MotoType.label, color = c.base.warning) }
+                        Text(trf("Αυτονομία {0} km · περιθώριο {1}%", tankRangeKm, fuelReservePct), style = MotoType.label, color = c.base.textMuted)
                     }
                 }
             }

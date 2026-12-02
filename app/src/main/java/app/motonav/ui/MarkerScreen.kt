@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -76,15 +77,13 @@ private val PALETTE: List<Pair<Int?, String>> = listOf(
     0xFF111111.toInt() to tr("Μαύρο"),
 )
 
-/** Ρυθμίσεις → Βελάκι και γραμμή: σχήμα, μέγεθος, χρώματα, περίγραμμα, με ζωντανή προεπισκόπηση. */
+/** Βέλος: σχήμα (και δική σου εικόνα), μέγεθος, χρώμα, περίγραμμα. Μέσα στις Ρυθμίσεις → Εμφάνιση. */
 @Composable
-fun MarkerScreen(prefs: MarkerPrefs, onChange: (MarkerPrefs) -> Unit, onBack: () -> Unit) {
+internal fun ArrowControls(prefs: MarkerPrefs, onChange: (MarkerPrefs) -> Unit, version: Int, onVersion: () -> Unit) {
     val c = LocalAppColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var customVersion by remember { mutableIntStateOf(0) }
     var pickError by remember { mutableStateOf<String?>(null) }
-
     // Δική σου εικόνα (PNG με διάφανο φόντο, μύτη προς τα πάνω): αντιγράφεται μέσα στην εφαρμογή.
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -93,7 +92,6 @@ fun MarkerScreen(prefs: MarkerPrefs, onChange: (MarkerPrefs) -> Unit, onBack: ()
                 runCatching {
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         val bmp = android.graphics.BitmapFactory.decodeStream(input) ?: return@use false
-                        // έως 512 px, φτάνει για κάθε μέγεθος
                         val s = 512f / maxOf(bmp.width, bmp.height)
                         val scaled = if (s < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt(), (bmp.height * s).toInt(), true) else bmp
                         PuckArt.customFile(context).outputStream().use { scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
@@ -102,7 +100,7 @@ fun MarkerScreen(prefs: MarkerPrefs, onChange: (MarkerPrefs) -> Unit, onBack: ()
                 }.getOrDefault(false)
             }
             if (ok) {
-                customVersion++
+                onVersion()
                 pickError = null
                 onChange(prefs.copy(shape = PuckShape.CUSTOM))
             } else {
@@ -110,94 +108,75 @@ fun MarkerScreen(prefs: MarkerPrefs, onChange: (MarkerPrefs) -> Unit, onBack: ()
             }
         }
     }
-
-    Box(Modifier.fillMaxSize().background(c.base.bg)) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            // Τίτλος και «Πίσω» μένουν πάντα πάνω· κυλάει μόνο το περιεχόμενο.
-            Box(Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.sm)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RideIconButton(Icons.AutoMirrored.Filled.ArrowBack, tr("Πίσω"), onBack, size = Touch.min)
-                Spacer(Modifier.width(Space.md))
-                Text(tr("Βέλος και γραμμή"), style = MotoType.title, color = c.base.text)
-            }
-            }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
-                verticalArrangement = Arrangement.spacedBy(Space.md),
-            ) {
-
-            Preview(prefs, customVersion)
-
-            Text(tr("Σχήμα"), style = MotoType.title, color = c.base.text)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                PuckShape.entries.forEach { shape ->
-                    ShapeChoice(prefs.copy(shape = shape, sizeDp = 48), shape.label, prefs.shape == shape, customVersion) {
-                        if (shape == PuckShape.CUSTOM && !PuckArt.customFile(context).exists()) pickImage.launch("image/*")
-                        else onChange(prefs.copy(shape = shape))
-                    }
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        FieldLabel(tr("Σχήμα"))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            PuckShape.entries.forEach { shape ->
+                ShapeChoice(prefs.copy(shape = shape, sizeDp = 48), shape.label, prefs.shape == shape, version) {
+                    if (shape == PuckShape.CUSTOM) pickImage.launch("image/*")
+                    else onChange(prefs.copy(shape = shape))
                 }
             }
-            TextChoice(tr("Διάλεξε εικόνα από το κινητό…"), selected = false, onClick = { pickImage.launch("image/*") }, modifier = Modifier.fillMaxWidth())
-            Text(tr("PNG με διάφανο φόντο, με τη μύτη προς τα πάνω."), style = MotoType.label, color = c.base.textMuted)
-            pickError?.let { Text(it, style = MotoType.label, color = c.base.warning) }
-
-            Text(trf("Μέγεθος: {0}", prefs.sizeDp), style = MotoType.title, color = c.base.text)
-            Slider(
-                value = prefs.sizeDp.toFloat(),
-                onValueChange = { onChange(prefs.copy(sizeDp = it.toInt())) },
-                valueRange = 40f..130f,
-                colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.base.surface3),
-            )
-
-            val isImage = prefs.shape == PuckShape.RED_IMAGE || prefs.shape == PuckShape.CUSTOM
-            if (!isImage) {
-                Text(tr("Χρώμα βέλους"), style = MotoType.title, color = c.base.text)
-                Swatches(prefs.fill) { onChange(prefs.copy(fill = it)) }
-
-                ToggleLine(tr("Περίγραμμα βέλους"), prefs.outline) { onChange(prefs.copy(outline = it)) }
-                if (prefs.outline) {
-                    Swatches(prefs.outlineColor, allowTheme = false) { onChange(prefs.copy(outlineColor = it ?: AColor.WHITE)) }
-                }
-            }
-
-            Text(tr("Χρώμα γραμμής διαδρομής"), style = MotoType.title, color = c.base.text)
-            Swatches(prefs.lineColor) { onChange(prefs.copy(lineColor = it)) }
-
-            Text(
-                if (prefs.lineOutlineDp <= 0f) tr("Περίγραμμα γραμμής: χωρίς") else trf("Περίγραμμα γραμμής: {0}", "%.1f".format(prefs.lineOutlineDp)),
-                style = MotoType.title,
-                color = c.base.text,
-            )
-            Slider(
-                value = prefs.lineOutlineDp,
-                onValueChange = { onChange(prefs.copy(lineOutlineDp = (it * 2).toInt() / 2f)) },
-                valueRange = 0f..6f,
-                colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.base.surface3),
-            )
-            if (prefs.lineOutlineDp > 0f) {
-                Text(tr("Χρώμα περιγράμματος (Θέμα = το φόντο του χάρτη)"), style = MotoType.label, color = c.base.textMuted)
-                Swatches(prefs.lineOutlineColor) { onChange(prefs.copy(lineOutlineColor = it)) }
-            }
-
-            TextChoice(tr("Επαναφορά στα αρχικά"), selected = false, onClick = { onChange(MarkerPrefs()) }, modifier = Modifier.fillMaxWidth())
         }
+        Text(tr("«Δική μου»: PNG με διάφανο φόντο, με τη μύτη προς τα πάνω."), style = MotoType.label, color = c.base.textMuted)
+        pickError?.let { Text(it, style = MotoType.label, color = c.base.warning) }
+        FieldLabel(trf("Μέγεθος: {0}", prefs.sizeDp))
+        Slider(
+            value = prefs.sizeDp.toFloat(),
+            onValueChange = { onChange(prefs.copy(sizeDp = it.toInt())) },
+            valueRange = 40f..130f,
+            colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.base.surface3),
+        )
+        val isImage = prefs.shape == PuckShape.RED_IMAGE || prefs.shape == PuckShape.CUSTOM
+        if (!isImage) {
+            FieldLabel(tr("Χρώμα"))
+            Swatches(prefs.fill) { onChange(prefs.copy(fill = it)) }
+            SwitchRow(tr("Περίγραμμα"), null, prefs.outline, compact = true) { onChange(prefs.copy(outline = it)) }
+            if (prefs.outline) Swatches(prefs.outlineColor, allowTheme = false) { onChange(prefs.copy(outlineColor = it ?: AColor.WHITE)) }
         }
     }
 }
 
+/** Γραμμή διαδρομής: χρώμα και περίγραμμα. */
+@Composable
+internal fun LineControls(prefs: MarkerPrefs, onChange: (MarkerPrefs) -> Unit) {
+    val c = LocalAppColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        FieldLabel(tr("Χρώμα"))
+        Swatches(prefs.lineColor) { onChange(prefs.copy(lineColor = it)) }
+        FieldLabel(if (prefs.lineOutlineDp <= 0f) tr("Περίγραμμα: χωρίς") else trf("Περίγραμμα: {0}", "%.1f".format(prefs.lineOutlineDp)))
+        Slider(
+            value = prefs.lineOutlineDp,
+            onValueChange = { onChange(prefs.copy(lineOutlineDp = (it * 2).toInt() / 2f)) },
+            valueRange = 0f..6f,
+            colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.base.surface3),
+        )
+        if (prefs.lineOutlineDp > 0f) {
+            Text(tr("Χρώμα περιγράμματος («Θ» = το φόντο του χάρτη)"), style = MotoType.label, color = c.base.textMuted)
+            Swatches(prefs.lineOutlineColor) { onChange(prefs.copy(lineOutlineColor = it)) }
+        }
+        TextButton(onClick = { onChange(MarkerPrefs().copy(shape = prefs.shape, sizeDp = prefs.sizeDp, fill = prefs.fill, outline = prefs.outline, outlineColor = prefs.outlineColor)) }) {
+            Text(tr("Επαναφορά γραμμής"), style = MotoType.label, color = c.accent)
+        }
+    }
+}
+
+/** Μικρός τίτλος πεδίου μέσα σε ενότητα, ίδιος παντού. */
+@Composable
+internal fun FieldLabel(text: String) {
+    Text(text, style = MotoType.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = LocalAppColors.current.base.text)
+}
+
 /** Δείγμα: κομμάτι διαδρομής με το βελάκι πάνω, σε σκούρο χάρτη. */
 @Composable
-private fun Preview(prefs: MarkerPrefs, version: Int) {
+internal fun MarkerPreview(prefs: MarkerPrefs, version: Int, accentButton: Boolean = false) {
     val c = LocalAppColors.current
     val context = LocalContext.current
     val density = LocalDensity.current.density
     val bmp = remember(prefs, c.accent, version) { PuckArt.bitmap(context, prefs, c.accent.toArgb()).asImageBitmap() }
     val line = Color(prefs.lineColor ?: c.accent.toArgb())
     val edge = Color(prefs.lineOutlineColor ?: c.base.bg.toArgb())
-    Surface(shape = RoundedCornerShape(Radius.lg), color = Color(0xFF14161B), border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth().height(220.dp)) {
+    Surface(shape = RoundedCornerShape(Radius.lg), color = if (c.base.isDark) Color(0xFF14161B) else Color(0xFFE9EBEE), border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth().height(170.dp)) {
         Box(contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 // λίγοι δρόμοι για φόντο
@@ -214,6 +193,18 @@ private fun Preview(prefs: MarkerPrefs, version: Int) {
                 drawPath(path, line, style = Stroke(width = w, cap = StrokeCap.Round))
             }
             Image(bmp, contentDescription = tr("Προεπισκόπηση βέλους"), modifier = Modifier.size((bmp.width / density).dp).padding(top = 40.dp))
+            if (accentButton) {
+                // Ταχύτητα και ένα κουμπί στο χρώμα της εφαρμογής: φαίνονται μαζί θέμα, χρώμα, βέλος, γραμμή.
+                Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, modifier = Modifier.align(Alignment.BottomStart).padding(Space.md)) {
+                    Column(Modifier.padding(horizontal = Space.md, vertical = Space.xs), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("68", style = MotoType.title, color = c.base.text)
+                        Text("km/h", style = MotoType.label, color = c.base.textMuted)
+                    }
+                }
+                Surface(shape = RoundedCornerShape(Radius.md), color = c.accent, contentColor = c.onAccent, modifier = Modifier.align(Alignment.BottomEnd).padding(Space.md).size(44.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Check, null) }
+                }
+            }
         }
     }
 }
@@ -241,7 +232,7 @@ private fun ShapeChoice(sample: MarkerPrefs, label: String, selected: Boolean, v
 }
 
 @Composable
-private fun Swatches(selected: Int?, allowTheme: Boolean = true, onPick: (Int?) -> Unit) {
+internal fun Swatches(selected: Int?, allowTheme: Boolean = true, onPick: (Int?) -> Unit) {
     val c = LocalAppColors.current
     var wheel by remember { mutableStateOf(false) }
     // Το χρώμα δεν είναι κανένα από τα έτοιμα: το δείχνει ο κύκλος.
@@ -259,14 +250,5 @@ private fun Swatches(selected: Int?, allowTheme: Boolean = true, onPick: (Int?) 
                 else if (on) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp), tint = if (color == 0xFFFFFFFF.toInt() || color == 0xFFFFD21F.toInt()) Color.Black else Color.White)
             }
         }
-    }
-}
-
-@Composable
-private fun ToggleLine(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val c = LocalAppColors.current
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(label, style = MotoType.title, color = c.base.text, modifier = Modifier.weight(1f))
-        TextChoice(if (checked) tr("Ναι") else tr("Όχι"), selected = checked, onClick = { onChange(!checked) })
     }
 }

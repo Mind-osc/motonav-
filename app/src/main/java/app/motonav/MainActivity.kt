@@ -32,13 +32,13 @@ import app.motonav.data.SettingsRepo
 import app.motonav.ui.SettingsScreen
 import app.motonav.ui.TripLogScreen
 import app.motonav.geo.LatLon
-import app.motonav.ui.AppearanceScreen
 import app.motonav.ui.MapScreen
 import app.motonav.ui.theme.MotoTheme
 import app.motonav.ui.theme.ThemeMode
 import app.motonav.ui.theme.rememberAutoDark
 import app.motonav.ui.theme.ThemeSettings
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import org.maplibre.android.MapLibre
 
 class MainActivity : ComponentActivity() {
@@ -120,6 +120,10 @@ class MainActivity : ComponentActivity() {
         app.motonav.safety.FallPrefs.init(applicationContext)
         app.motonav.ui.theme.IconTheme.init(applicationContext)
         val repo = SettingsRepo(applicationContext)
+        // Μόνο σε debug build (για τα screenshots του README από emulator): ρυθμίσεις από το intent.
+        val shot = if (BuildConfig.DEBUG) intent?.extras?.takeIf { it.containsKey("sw_shot") } else null
+        if (shot != null) app.motonav.ui.Onboarding.markDone(applicationContext)
+        shot?.getString("sw_lang")?.let { app.motonav.i18n.Lang.set(applicationContext, if (it == "en") app.motonav.i18n.Lang.ENGLISH else app.motonav.i18n.Lang.GREEK) }
 
         setContent {
             val settings by repo.theme.collectAsStateWithLifecycle(initialValue = ThemeSettings())
@@ -143,7 +147,29 @@ class MainActivity : ComponentActivity() {
             var plannerEdit by rememberSaveable { mutableStateOf<String?>(null) }
             var settingsPage by rememberSaveable { mutableStateOf("main") }
             val ctxApp = this@MainActivity
-            var showOnboarding by rememberSaveable { mutableStateOf(app.motonav.ui.Onboarding.shouldShow(ctxApp)) }
+            var showOnboarding by rememberSaveable { mutableStateOf(shot == null && app.motonav.ui.Onboarding.shouldShow(ctxApp)) }
+            if (shot != null) androidx.compose.runtime.LaunchedEffect(Unit) {
+                // Δύο φορές: η εφαρμογή γράφει κι αυτή τις ρυθμίσεις στο ξεκίνημα και μπορεί να τις ξαναγράψει.
+                repeat(3) { n ->
+                    if (n > 0) kotlinx.coroutines.delay(4000)
+                    val t = repo.theme.first()
+                    val d = repo.display.first()
+                    repo.save(t.copy(accentPreset = shot.getInt("sw_accent", t.accentPreset), mode = shot.getString("sw_mode")?.let { ThemeMode.valueOf(it) } ?: t.mode))
+                    repo.saveDisplay(d.copy(
+                        tankRangeKm = shot.getInt("sw_range", 0),
+                        mapPoiCats = shot.getString("sw_pois")?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+                        mapStyle = shot.getString("sw_style") ?: "",
+                    ))
+                    if (n == 0) shot.getString("sw_settings")?.let { settingsPage = it; showSettings = true }
+                }
+                shot.getString("sw_dest")?.split(',')?.takeIf { it.size >= 2 }?.let { parts ->
+                    repeat(120) {
+                        val sess = app.motonav.car.CarBridge.phoneSession
+                        if (sess != null) { kotlinx.coroutines.delay(3000); sess.pick(LatLon(parts[0].toDouble(), parts[1].toDouble()), parts.getOrNull(2)); return@LaunchedEffect }
+                        kotlinx.coroutines.delay(500)
+                    }
+                }
+            }
             if (openGroup) { showGroup = true; openGroup = false }
             val marker by repo.marker.collectAsStateWithLifecycle(initialValue = app.motonav.ui.MarkerPrefs())
             var shownTrack by remember { mutableStateOf<List<LatLon>?>(null) }
@@ -226,10 +252,12 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(
                             display = display,
                             onDisplayChange = { d -> scope.launch { repo.saveDisplay(d) } },
-                            onOpenAppearance = { showAppearance = true },
+                            theme = settings,
+                            onThemeChange = { t -> scope.launch { repo.save(t) } },
+                            marker = marker,
+                            onMarkerChange = { m -> scope.launch { repo.saveMarker(m) } },
                             onOpenTrips = { showTrips = true },
                             onOpenOffline = { showOffline = true },
-                            onOpenMarker = { showMarker = true },
                             onOpenGroup = { showGroup = true },
                             onOpenBookmarks = { showBookmarks = true },
                             onOpenPlanner = { plannerEdit = null; showPlanner = true },
@@ -253,9 +281,6 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { showGroup = false },
                         )
-                    }
-                    if (showMarker && !inPip) {
-                        app.motonav.ui.MarkerScreen(marker, onChange = { m -> scope.launch { repo.saveMarker(m) } }, onBack = { showMarker = false })
                     }
                     if (showBookmarks && !inPip) {
                         app.motonav.ui.BookmarksScreen(
@@ -302,13 +327,6 @@ class MainActivity : ComponentActivity() {
                             onBack = { showTrips = false },
                         )
                     }
-                    if (showAppearance && !inPip) {
-                        AppearanceScreen(
-                            settings = settings,
-                            onChange = { s -> scope.launch { repo.save(s) } },
-                            onBack = { showAppearance = false },
-                        )
-                    }
                     // Οδηγός πρώτης χρήσης (νέα εγκατάσταση ή από τις Ρυθμίσεις).
                     if (showOnboarding && !inPip) {
                         BackHandler { showOnboarding = false; app.motonav.ui.Onboarding.markDone(ctxApp) }
@@ -329,13 +347,11 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = showSettings && !showAppearance && !showTrips && !showOffline && !showMarker && !showGroup && !showBookmarks && !showPlanner) {
                     if (settingsPage in setOf("keys", "backup", "about")) settingsPage = "more" else showSettings = false
                 }
-                BackHandler(enabled = showMarker) { showMarker = false }
                 BackHandler(enabled = showGroup) { showGroup = false }
                 BackHandler(enabled = showBookmarks) { showBookmarks = false }
                 BackHandler(enabled = showPlanner && !showOffline) { showPlanner = false }
                 BackHandler(enabled = showOffline) { showOffline = false }
                 BackHandler(enabled = showTrips) { showTrips = false }
-                BackHandler(enabled = showAppearance) { showAppearance = false }
             }
             }
         }

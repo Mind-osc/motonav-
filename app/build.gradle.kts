@@ -49,12 +49,20 @@ android {
             storePassword = props.getProperty("legacyPassword")
             keyAlias = "motonav"
             keyPassword = props.getProperty("legacyPassword")
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
         if (hasKey) create("own") {
             storeFile = file(ksPath!!)
             storePassword = ksPass
             keyAlias = props.getProperty("keyAlias") ?: "motonav"
             keyPassword = props.getProperty("keyPassword") ?: ksPass
+            // Και η παλιά υπογραφή v1: ο εγκαταστάτης της Xiaomi (MIUI/HyperOS) ψάχνει το πιστοποιητικό εκεί
+            // και χωρίς αυτήν λέει «λείπει το πιστοποιητικό», παρότι υπάρχουν v2/v3.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 

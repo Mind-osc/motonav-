@@ -33,6 +33,8 @@ data class DisplayPrefs(
     val reduceMotion: Boolean = false,
     /** Ονόματα δρόμων και με λατινικούς (π.χ. «IONIAS ΙΩΝΙΑΣ»). Κλειστό = μόνο ελληνικά όπου υπάρχουν. */
     val mapLatinNames: Boolean = false,
+    /** Στυλ χάρτη: "" = Streetwolf (OpenFreeMap), αλλιώς χάρτης MapTiler (streets, hybrid…), θέλει κλειδί. */
+    val mapStyle: String = "",
     /** Ετικέτες κάτω από τα εικονίδια τύπου διαδρομής (κλειστό = μόνο εικονίδια). */
     val routeIconLabels: Boolean = true,
     /** Όργανα με μεγαλύτερα γράμματα (ξεκούραστη ματιά). */
@@ -54,6 +56,12 @@ data class DisplayPrefs(
     val showSpots: Boolean = false,
     /** Ποια είδη μερών μηχανόβιων ΔΕΝ θες να φαίνονται (ονόματα του SpotKind). */
     val hiddenSpots: Set<String> = emptySet(),
+    /** Σημεία ενδιαφέροντος των πλακιδίων που φαίνονται στον χάρτη (food, cafe, shop…). Κανένα = όλα κλειστά. */
+    val mapPoiCats: Set<String> = emptySet(),
+    /** Αυτονομία με γεμάτο ρεζερβουάρ, km (0 = δεν έχει οριστεί: χωρίς σχεδιασμό ανεφοδιασμού). */
+    val tankRangeKm: Int = 0,
+    /** Περιθώριο ασφαλείας του σχεδιασμού ανεφοδιασμού, % της αυτονομίας. */
+    val fuelReservePct: Int = 20,
     /** Εναλλακτικές διαδρομές με τη διαφορά χρόνου, στην προεπισκόπηση. */
     val showAlternatives: Boolean = true,
     /** «Στροφές» με ακόμα περισσότερες στροφές (δέχεται μεγαλύτερη παράκαμψη). */
@@ -130,6 +138,7 @@ class SettingsRepo(private val context: Context) {
     private val zoomButtonsKey = booleanPreferencesKey("zoom_buttons")
     private val reduceMotionKey = booleanPreferencesKey("reduce_motion")
     private val mapLatinNamesKey = booleanPreferencesKey("map_latin_names")
+    private val mapStyleKey = stringPreferencesKey("map_style")
     private val routeIconLabelsKey = booleanPreferencesKey("route_icon_labels")
     private val readableGaugesKey = booleanPreferencesKey("readable_gauges")
     private val tomtomKeyKey = stringPreferencesKey("tomtom_key")
@@ -141,6 +150,9 @@ class SettingsRepo(private val context: Context) {
     private val dirtKey = booleanPreferencesKey("show_dirt")
     private val spotsKey = booleanPreferencesKey("show_spots")
     private val hiddenSpotsKey = stringPreferencesKey("hidden_spots")
+    private val mapPoiCatsKey = stringPreferencesKey("map_poi_cats")
+    private val tankRangeKey = androidx.datastore.preferences.core.intPreferencesKey("tank_range_km")
+    private val fuelReserveKey = androidx.datastore.preferences.core.intPreferencesKey("fuel_reserve_pct")
     private val altKey = booleanPreferencesKey("show_alternatives")
     private val curvesKey = booleanPreferencesKey("more_curves")
     private val carKey = booleanPreferencesKey("vehicle_car")
@@ -174,6 +186,7 @@ class SettingsRepo(private val context: Context) {
             zoomButtons = p[zoomButtonsKey] ?: false,
             reduceMotion = p[reduceMotionKey] ?: false,
             mapLatinNames = p[mapLatinNamesKey] ?: false,
+            mapStyle = p[mapStyleKey] ?: "",
             routeIconLabels = p[routeIconLabelsKey] ?: true,
             readableGauges = p[readableGaugesKey] ?: false,
             tomtomKey = p[tomtomKeyKey] ?: "",
@@ -185,6 +198,9 @@ class SettingsRepo(private val context: Context) {
             showDirt = p[dirtKey] ?: true,
             showSpots = p[spotsKey] ?: false, // καινούργια εγκατάσταση: κλειστά (τα ανοίγεις από Ρυθμίσεις ή Γρήγορες ενέργειες)
             hiddenSpots = p[hiddenSpotsKey]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            mapPoiCats = p[mapPoiCatsKey]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            tankRangeKm = p[tankRangeKey] ?: 0,
+            fuelReservePct = p[fuelReserveKey] ?: 20,
             showAlternatives = p[altKey] ?: true,
             moreCurves = p[curvesKey] ?: false,
             car = p[carKey] ?: false,
@@ -258,6 +274,7 @@ class SettingsRepo(private val context: Context) {
             p[zoomButtonsKey] = d.zoomButtons
             p[reduceMotionKey] = d.reduceMotion
             p[mapLatinNamesKey] = d.mapLatinNames
+            p[mapStyleKey] = d.mapStyle
             p[routeIconLabelsKey] = d.routeIconLabels
             p[readableGaugesKey] = d.readableGauges
             p[tomtomKeyKey] = d.tomtomKey.trim()
@@ -269,6 +286,9 @@ class SettingsRepo(private val context: Context) {
             p[dirtKey] = d.showDirt
             p[spotsKey] = d.showSpots
             p[hiddenSpotsKey] = d.hiddenSpots.joinToString(",")
+            p[mapPoiCatsKey] = d.mapPoiCats.joinToString(",")
+            p[tankRangeKey] = d.tankRangeKm
+            p[fuelReserveKey] = d.fuelReservePct
             p[altKey] = d.showAlternatives
             p[curvesKey] = d.moreCurves
             p[carKey] = d.car

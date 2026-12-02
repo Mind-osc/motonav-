@@ -51,208 +51,58 @@ import app.motonav.ui.theme.Tokens
 import app.motonav.ui.theme.Touch
 import app.motonav.i18n.tr
 
-/** S11 Ρυθμίσεις → Εμφάνιση. Οι αλλαγές φαίνονται αμέσως και αποθηκεύονται. */
+/** Θέμα: σκούρο / μαύρο / ανοιχτό / αυτόματο, ως ένα ενιαίο κουμπί τεσσάρων θέσεων. */
 @Composable
-fun AppearanceScreen(
-    settings: ThemeSettings,
-    onChange: (ThemeSettings) -> Unit,
-    onBack: () -> Unit,
-) {
+internal fun ThemeModeControls(settings: ThemeSettings, onChange: (ThemeSettings) -> Unit) {
+    val c = LocalAppColors.current
+    val modes = listOf(ThemeMode.DARK to tr("Σκούρο"), ThemeMode.AMOLED to tr("Μαύρο"), ThemeMode.LIGHT to tr("Ανοιχτό"), ThemeMode.AUTO to tr("Αυτόματο"))
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Segmented(modes.map { it.second }, modes.indexOfFirst { it.first == settings.mode }) { onChange(settings.copy(mode = modes[it].first)) }
+        Text(
+            when (settings.mode) {
+                ThemeMode.AMOLED -> tr("Καθαρό μαύρο: σε οθόνες OLED τρώει λιγότερη μπαταρία.")
+                ThemeMode.AUTO -> tr("Μέρα ανοιχτό, νύχτα και τούνελ σκούρο.")
+                ThemeMode.LIGHT -> tr("Για πολύ ήλιο.")
+                else -> tr("Για κάθε ώρα· ξεκούραστο τη νύχτα.")
+            },
+            style = MotoType.label,
+            color = c.base.textMuted,
+        )
+    }
+}
+
+/** Χρώμα εφαρμογής: 9 έτοιμα + δικό σου από τον κύκλο χρωμάτων. */
+@Composable
+internal fun AccentControls(settings: ThemeSettings, onChange: (ThemeSettings) -> Unit) {
+    val c = LocalAppColors.current
     var wheelOpen by remember { mutableStateOf(false) }
-    // Πτυσσόμενες ενότητες, μία ανοιχτή κάθε φορά.
-    var openSec by remember { mutableStateOf<String?>("color") }
-    fun toggle(id: String) { openSec = if (openSec == id) null else id }
     if (wheelOpen) ColorWheelDialog(
         if (settings.customColor != 0) settings.customColor else null,
         onPick = { onChange(settings.copy(accentPreset = ThemeSettings.CUSTOM, customColor = it)); wheelOpen = false },
         onDismiss = { wheelOpen = false },
     )
-    val c = LocalAppColors.current
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(c.base.bg)
-    ) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            // Τίτλος και «Πίσω» μένουν πάντα πάνω· κυλάει μόνο το περιεχόμενο.
-            Box(Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.sm)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RideIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    description = tr("Πίσω στον χάρτη"),
-                    onClick = onBack,
-                    size = Touch.min,
-                )
-                Spacer(Modifier.width(Space.lg))
-                Text(tr("Εμφάνιση"), style = MotoType.street, color = c.base.text)
-            }
-            }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
-                verticalArrangement = Arrangement.spacedBy(Space.md),
-            ) {
-
-            PreviewCard()
-
-            Section(tr("Φόντο"), openSec == "bg", { toggle("bg") }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    val modes = listOf(
-                        ThemeMode.DARK to tr("Σκούρο"),
-                        ThemeMode.AMOLED to tr("Μαύρο"),
-                        ThemeMode.LIGHT to tr("Ανοιχτό"),
-                    )
-                    modes.forEach { (mode, label) ->
-                        TextChoice(
-                            text = label,
-                            selected = settings.mode == mode,
-                            onClick = { onChange(settings.copy(mode = mode)) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                TextChoice(
-                    text = tr("Αυτόματο: μέρα ανοιχτό, νύχτα και τούνελ σκούρο"),
-                    selected = settings.mode == ThemeMode.AUTO,
-                    onClick = { onChange(settings.copy(mode = ThemeMode.AUTO)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    tr("Το «Μαύρο» είναι καθαρό μαύρο: σε οθόνες OLED τρώει λιγότερη μπαταρία."),
-                    style = MotoType.label,
-                    color = c.base.textMuted,
-                )
-            }
-
-            Section(tr("Χρώμα"), openSec == "color", { toggle("color") }) {
-                val all = Tokens.accents.indices.toList() + ThemeSettings.CUSTOM
-                // Μικρότεροι κύκλοι (40 dp), μαζεμένοι σε 1–2 γραμμές· το «Δικό μου» τελευταίο.
-                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                    verticalArrangement = Arrangement.spacedBy(Space.sm),
-                ) {
-                        all.forEach { index ->
-                            val selected = settings.accentPreset == index
-                            if (index == ThemeSettings.CUSTOM) {
-                                CustomSwatch(selected, Modifier.size(40.dp)) {
-                                    onChange(settings.copy(accentPreset = ThemeSettings.CUSTOM))
-                                    wheelOpen = true
-                                }
-                            } else {
-                                val p = Tokens.accents[index]
-                                val color = if (c.base.isDark) p.dark else p.light
-                                ColorSwatch(
-                                    color = color,
-                                    selected = selected,
-                                    description = p.name,
-                                    onClick = { onChange(settings.copy(accentPreset = index)) },
-                                    modifier = Modifier.size(40.dp),
-                                ) {
-                                    if (selected) Icon(Icons.Filled.Check, null, Modifier.size(20.dp), tint = Contrast.onColor(color))
-                                }
-                            }
-                        }
-                }
-                val name = if (settings.accentPreset == ThemeSettings.CUSTOM) tr("Δικό μου")
-                else Tokens.accents.getOrNull(settings.accentPreset)?.name ?: ""
-                Text(name, style = MotoType.title, color = c.base.text)
-            }
-
-            if (settings.accentPreset == ThemeSettings.CUSTOM) {
-                Section(tr("Δικό μου χρώμα"), openSec == "custom", { toggle("custom") }) {
-                    // Όλο το φάσμα: απόχρωση, ένταση, φωτεινότητα (και άσπρο/μαύρο), όπως στο βελάκι.
-                    Surface(
-                        onClick = { wheelOpen = true },
-                        shape = RoundedCornerShape(Radius.md),
-                        color = c.base.surface2,
-                        modifier = Modifier.fillMaxWidth().height(Touch.min),
-                    ) {
-                        Row(Modifier.padding(horizontal = Space.lg), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(28.dp).background(c.accent, RoundedCornerShape(50)))
-                            Spacer(Modifier.width(Space.md))
-                            Text(tr("Διάλεξε από τον κύκλο χρωμάτων"), style = MotoType.body, color = c.base.text)
-                        }
-                    }
-                    if (c.accentAdjusted) {
-                        Text(
-                            tr("Το χρώμα φωτίστηκε λίγο για να φαίνεται και στον ήλιο."),
-                            style = MotoType.label,
-                            color = c.base.textMuted,
-                        )
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            (Tokens.accents.indices.toList() + ThemeSettings.CUSTOM).forEach { index ->
+                val selected = settings.accentPreset == index
+                if (index == ThemeSettings.CUSTOM) {
+                    CustomSwatch(selected, Modifier.size(40.dp)) { wheelOpen = true }
+                } else {
+                    val p = Tokens.accents[index]
+                    val color = if (c.base.isDark) p.dark else p.light
+                    ColorSwatch(color = color, selected = selected, description = p.name, onClick = { onChange(settings.copy(accentPreset = index)) }, modifier = Modifier.size(40.dp)) {
+                        if (selected) Icon(Icons.Filled.Check, null, Modifier.size(20.dp), tint = Contrast.onColor(color))
                     }
                 }
             }
-
-            Text(
-                tr("Το κόκκινο για υπέρβαση ορίου και κινδύνους μένει πάντα κόκκινο."),
-                style = MotoType.label,
-                color = c.base.textMuted,
-            )
-            Spacer(Modifier.height(Space.xxl))
         }
+        val name = if (settings.accentPreset == ThemeSettings.CUSTOM) tr("Δικό μου") else Tokens.accents.getOrNull(settings.accentPreset)?.name ?: ""
+        Text(name, style = MotoType.label, color = c.base.text)
+        if (settings.accentPreset == ThemeSettings.CUSTOM && c.accentAdjusted) {
+            Text(tr("Το χρώμα φωτίστηκε λίγο για να φαίνεται και στον ήλιο."), style = MotoType.label, color = c.base.textMuted)
         }
-    }
-}
-
-@Composable
-private fun Section(title: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
-    CollapsibleGroup(title, null, open, onToggle) {
-        Column(Modifier.padding(horizontal = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.md)) { content() }
-    }
-}
-
-/** Μικρογραφία: γραμμή διαδρομής, ταχύτητα, κουμπί, στα τρέχοντα χρώματα. */
-@Composable
-private fun PreviewCard() {
-    val c = LocalAppColors.current
-    Surface(
-        shape = RoundedCornerShape(Radius.lg),
-        color = c.base.bg,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(120.dp),
-        border = androidx.compose.foundation.BorderStroke(2.dp, c.base.border),
-    ) {
-        Box {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val path = Path().apply {
-                    moveTo(w * 0.15f, h * 1.05f)
-                    cubicTo(w * 0.2f, h * 0.55f, w * 0.65f, h * 0.75f, w * 0.6f, h * 0.4f)
-                    cubicTo(w * 0.56f, h * 0.1f, w * 0.85f, h * 0.1f, w * 0.95f, -h * 0.05f)
-                }
-                drawLine(c.base.surface3, Offset(0f, h * 0.3f), Offset(w, h * 0.45f), strokeWidth = 18f)
-                drawPath(path, c.base.bg, style = Stroke(width = 40f, cap = StrokeCap.Round))
-                drawPath(path, c.accent, style = Stroke(width = 26f, cap = StrokeCap.Round))
-            }
-            Surface(
-                shape = RoundedCornerShape(Radius.md),
-                color = c.base.surface,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(Space.md),
-            ) {
-                Column(Modifier.padding(horizontal = Space.lg, vertical = Space.sm), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("68", style = MotoType.maneuver, color = c.base.text)
-                    Text("km/h", style = MotoType.label, color = c.base.textMuted)
-                }
-            }
-            Surface(
-                shape = RoundedCornerShape(Radius.md),
-                color = c.accent,
-                contentColor = c.onAccent,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(Space.md)
-                    .size(Touch.min),
-            ) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Check, null) }
-            }
-        }
+        Text(tr("Το κόκκινο για υπέρβαση ορίου και κινδύνους μένει πάντα κόκκινο."), style = MotoType.label, color = c.base.textMuted)
     }
 }
 

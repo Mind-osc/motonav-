@@ -18,26 +18,25 @@ Maps from OpenStreetMap. Big buttons for gloves. The whole app is in English and
   <img src="docs/screenshots/05-orizontia.jpg" width="49%" alt="Landscape screen">
   <img src="docs/screenshots/06-xoma.jpg" width="49%" alt="Dirt roads and contours">
 </p>
-<p align="center"><sub>Landscape, for a handlebar mount · Dirt roads and contours for off-road</sub></p>
+<p align="center"><sub>Landscape · Dirt roads and contours for off-road</sub></p>
 
 ## Installation
 
 ### What you need
 - An **Android 8 or newer** phone with GPS.
-- Nothing else. Routes are calculated inside the app: online by a server, offline from data you download once. The **BRouter app is no longer needed** (if you have it, it is used).
 
 ### Steps
 1. **Streetwolf**: on the phone, open this repo's **Releases** (on the right of the page, or add `/releases/latest` to the address) and tap `moto-nav.apk`.
 2. The first time, Android asks for the «Install unknown apps» permission for the browser. Allow it.
-3. Open Streetwolf and allow **location** (and notifications, for navigation with the screen off).
+3. Open Streetwolf and allow **location** (and notifications, for navigation with the screen off). The first time a **setup guide** walks you through language, screen layout, colours, maps and voice (again from Settings → More → Setup guide).
 4. **Offline**: Settings → Map → Offline maps → «Download routing data for Greece» (~186 MB, once, on Wi‑Fi) and «All of Greece». For trips abroad: «Other countries».
-5. **Language**: Settings → **Ελληνικά | English** (the first time it follows the phone's language).
+5. **Language**: Settings → More → **Ελληνικά | English** (the first time it follows the phone's language).
 6. Later versions install over the old one, without uninstalling. The app tells you itself («New version → Install»), or Settings → «Check for a new version», which downloads it and opens the installer.
 
 ### Optional: free keys (Settings)
 They stay only on your phone and go nowhere else.
 - **TomTom** ([my.tomtom.com/keys](https://my.tomtom.com/keys)): live traffic, arrival time with traffic, lanes, house numbers, more fuel stations.
-- **MapTiler** ([cloud.maptiler.com](https://cloud.maptiler.com)): contour lines.
+- **MapTiler** ([cloud.maptiler.com](https://cloud.maptiler.com)): contour lines and the MapTiler maps (satellite, Streets, Outdoor, Topo and more).
 - **ElevenLabs**: more natural navigation voices.
 
 Everything else works without keys.
@@ -78,22 +77,23 @@ It also opens on Android (Chrome) or a computer, but on Android the real app (AP
 Favourites, routes and the ride log of the web version stay in the browser and don't move to Android (or back). Keep a backup, because if you clear Safari's data they are lost.
 
 ### New phone or reinstall
-Settings → **Backup** → «Save backup». On the new phone: «Restore from backup». Keys, settings, favourites, voice, group, cameras, reports and ride log come back. Offline maps are downloaded again.
+Settings → More → **Backup** → «Save backup». On the new phone: «Restore from backup». Keys, settings, favourites, voice, group, cameras, reports and ride log come back. Offline maps are downloaded again.
 
 ## What it does
 
 ### Route
 - **4 route types**: Fast, **Curvy** (away from motorways, picks the twistiest within +60% time), **Dirt** (our own profile for dirt roads, without closed/private roads and footpaths), **Traffic** (TomTom, with live traffic).
-- **Avoid** motorways and tolls with a switch, and (Settings → Map) **ferries, main roads, very narrow roads, dirt roads**.
+- **Avoid** motorways and tolls with a switch, and (Settings → Routes → Avoid) **ferries, main roads, very narrow roads, dirt roads**.
 - **Up to 4 alternatives** on the map with «+3′ / −2′», only sensible ones (not much slower or longer). Tap one and it becomes the main route. On short routes (< 5 km) with the «⇄ Alternatives» button.
-- **Route planner** (Settings → Route planner): build the route at home by tapping points on the map or searching. Pick an alternative for every leg, with total km, time and climb below. Fast/Curvy/Dirt, no motorways/tolls, loop, reverse, undo. Save it with a name and start it whenever you want: the app follows it **exactly** and never recalculates it.
+- **Route planner** (Settings → Routes → Route planner): build the route at home by tapping points on the map or searching. Pick an alternative for every leg, with total km, time and climb below. Fast/Curvy/Dirt, no motorways/tolls, loop, reverse, undo. Save it with a name and start it whenever you want: the app follows it **exactly** and never recalculates it.
 - **Long-press on the map** = route there (it takes the street/village name, offline from the nearest crossing).
 - **Stops** in between, numbered on the map, that disappear once you pass them.
 - **Recent routes**: the last 10, again with one tap (same destination, stops, type).
 - The **route card folds away** (handle on top), so you see more map.
 - **Round trip**: pick 1–4 hours, it makes a curvy loop back to the start; different every time.
-- **Extra curvy** (Settings → Map): the «Curvy» type looks for even twistier roads.
+- **Extra curvy** (Settings → Routes): the «Curvy» type looks for even twistier roads.
 - **Avoid areas**: ⊘ on a spot → routes don't pass there (300 m / 1 km / 3 km). Red circles on the map, tap = delete. (Not in the «Traffic» type.)
+- **Tolls** on the route card: how many stations and what they cost for a motorbike (2026 prices where known), with a list per station.
 - **Elevation chart** (climb/descent, low–high) and **weather along the route** at the time you'll pass.
 - **GPX, KML, GeoJSON, ITN**: open a file and «Follow» the track exactly (from wherever you are, like saved routes), and **«⇅ Reverse»**; export and share.
 - **Simulation**: long-press «Start» and the route «runs» with the instructions (1×/2×/4×), to see it before you leave.
@@ -106,14 +106,14 @@ Settings → **Backup** → «Save backup». On the new phone: «Restore from ba
 - **Voice instructions in English or Greek**, with street names (in Latin letters in English). Phone voice or ElevenLabs. Plays through the helmet intercom (Bluetooth).
 - **Turn sign** with distance and «Then…» for the one after, coloured by road type (green motorway, blue national/main, orange dirt, burgundy last turn), on every route type.
 - **Lanes, exits, signposts** (with a TomTom route).
-- **Time bar**: arrival, time, kilometres, progress of the whole trip (also after a new route). Green without traffic, orange/red with delay. Traffic refreshes every 5 minutes.
+- **Time bar**: arrival, time, kilometres, progress of the whole trip (also after a new route). Green without traffic, orange/red with delay. Traffic refreshes every 2 minutes while navigating.
 - **Stops while navigating**: «📍 Stop 1 in 12 km»; tap → «Go here», «Skip next», «Straight to the end».
 - **Road closed ahead** (⚠ button): takes you another way. **New route from here** with one tap.
 - **New route by itself** if you leave it: 2″ if you go elsewhere, 4″ if the GPS just jumps beside it (city). In «Traffic» it keeps your road unless another is ≥ 3′ faster.
 - The line **erases behind you**, the arrow **sticks to the road** and moves smoothly at speed.
 - **Auto zoom** with speed and near turns; re-centres by itself after 7″.
 - **Whole route with one tap**: tap the compass/speed while it's following you → overview of the remaining route.
-- **Handlebar controller** (Carpe Iter, WunderLINQ, Parrot, Bluetooth remote): zoom, centre, voice, report, search; choose which button does what in Settings.
+- **Handlebar controller** (Carpe Iter, WunderLINQ, Parrot, Bluetooth remote): zoom, centre, voice, report, search; choose which button does what in Settings → More → Handlebar remote.
 - **In the background and with the screen off** (notification with the next instruction) and in a **small window** (picture-in-picture).
 - **Android Auto**.
 
@@ -123,10 +123,12 @@ Settings → **Backup** → «Save backup». On the new phone: «Restore from ba
 - **Hazard reports** (oil, pothole, animal, works, road closed etc.) in 2 taps; they expire by themselves; alert 500 m before.
 - **Weather**: «Caution, rain in 8 kilometres».
 - **Glow on the screen edges**: red over the limit, orange hazard, yellow camera.
+- **Crash alert** (Settings → Safety and group): if the bike goes down while moving and you then stay still, it counts down 30″ with sound and vibration; unless you tap «I'm OK», it sends an SMS with your location to the numbers you set.
 
 ### Fuel
 - **Fuel stations on the route**: «⛽ in X km», list, «Stop» on the move; offline too.
 - Warning for a long gap without fuel (≥ 150 km).
+- **Refuel planning**: enter your bike's range and a safety margin (Settings → Alerts). The route card tells you where to fill up (e.g. «Fill up: Shell in 180 km»), shows those stations on the map and warns if you can't make it somewhere. Choose how much fuel you have now (full, ¾, ½, ¼) and make any station a stop with one tap.
 
 ### Instruments
 - **Speed** from GPS, **compass**, **elevation**, **road grade** (%).
@@ -141,7 +143,9 @@ Settings → **Backup** → «Save backup». On the new phone: «Restore from ba
 - **End-to-end encryption** (AES-256-GCM): not even the server sees positions and voice messages. Positions are deleted after 30′, voice after 2′.
 
 ### Map
-- **Dark / Black (AMOLED) / Light / Auto** (from the sun and the light sensor). 9 colours + your own.
+- **Dark / Black (AMOLED) / Light / Auto** (from the sun and the light sensor). 9 colours + your own, 10 fonts.
+- **Map style**: ours, or with a MapTiler key satellite (plain or with roads), Streets, Outdoor, Topo, Winter and more; offline it switches back to ours by itself. **3D buildings** when you tilt the map.
+- **Points of interest** on the map per category (food, cafés, shops, pharmacies, ATMs, parking, toilets, lodging, sights), offline too.
 - **Mountain relief**, peaks with elevation, contours, **dirt roads** dashed.
 - **Live traffic** on the route (fading, where there is delay) and, with a switch, **on all roads**.
 - **Places for riders** from OpenStreetMap, with photos.
@@ -151,7 +155,8 @@ Settings → **Backup** → «Save backup». On the new phone: «Restore from ba
 
 ### Search
 - Addresses and places by **voice or text**, smart in Greek too (no accents needed, abbreviations like «Λ.», declensions).
-- **Categories near you**: fuel, food, coffee, garage, sleep, viewpoint, water, washes; **offline too**.
+- **Categories near you**: fuel, food, coffee, garage, sleep, viewpoint, water, motorbikes, washes; **offline too**. Radius circle on the map with a slider (500 m to 20 km).
+- **Word completion**: type «μωραιτ», tap «Μωραϊτίνη» and type just the number.
 - Tapping a result first **takes the map to the place** so you can check it, then «Go». House numbers online, even when the street name is spelled differently.
 - **Offline**: towns, villages, settlements, islands, peaks, passes, **streets** and **postcodes** of all of Greece (without house number; it takes you to the street, nearest part first), and the same for **every country you have downloaded** (e.g. postcodes in Germany).
 - **Opening hours, phone, website** of the place on the card (from OpenStreetMap).
@@ -167,18 +172,17 @@ Settings → **Backup** → «Save backup». On the new phone: «Restore from ba
 ### Ride log and backup
 - Every ride is recorded: kilometres, time, average/top speed, max lean left/right, elevation, climb. Show on the map, share GPX.
 - **Recording without navigation too**, with **pause** (e.g. at the café).
-- **Saved routes**: at the end of every ride «Save?» with a name (the whole track from the start). Ride them again from search → «Saved routes», on exactly the same roads, **from wherever you are**: it takes you to its nearest point (ahead) and brings you back onto it if you leave. Rename/delete: Settings → Bookmarks and routes.
+- **Saved routes**: at the end of every ride «Save?» with a name (the whole track from the start). Ride them again from search → «Saved routes», on exactly the same roads, **from wherever you are**: it takes you to its nearest point (ahead) and brings you back onto it if you leave. Rename/delete: Settings → My stuff → Bookmarks and routes.
 - **Backup** of everything in one file, restore with one tap.
 
 ## Buy me a coffee ☕
 
 The app is and will stay free, with no ads and no subscriptions. If you found it useful and want to support what comes next:
-**[Buy me a coffee via PayPal](https://paypal.me/STAVROSMALAGARDIS)** (also in the app: Settings → «Buy me a coffee»).
+**[Buy me a coffee via PayPal](https://paypal.me/STAVROSMALAGARDIS)** (also in the app: Settings → «Buy me a coffee»). Ideas or problems: the **e-mail** button in the same place.
 
 ## Not there yet
 
 - House numbers offline (offline it takes you to the street, not the number).
-- Refuel planning with the tank's range.
 
 ## Data sources
 
@@ -186,16 +190,19 @@ OpenStreetMap (map, cameras, fuel, places, offline search via Geofabrik) · Open
 
 ## Licence
 
-MIT. See `LICENSE`. Barlow Condensed font: SIL OFL 1.1 (`licenses/`).
+GPLv3, with an exception only for the Google Play services and Firebase libraries. See `LICENSE` (GPLv3 text) and `NOTICE` (copyright and exception).
+
+Fonts (Barlow Condensed, Inter, Manrope, Outfit, DM Sans and others): SIL OFL 1.1 (`licenses/`).
 
 ## Customisation
 
 <p align="center">
-  <img src="docs/screenshots/07-rythmiseis.jpg" width="32%" alt="Settings">
-  <img src="docs/screenshots/08-xromata.jpg" width="32%" alt="Theme and colours">
-  <img src="docs/screenshots/09-velaki.jpg" width="32%" alt="Arrow and line">
+  <img src="docs/screenshots/07-rythmiseis.jpg" width="24%" alt="Settings">
+  <img src="docs/screenshots/08-emfanisi.jpg" width="24%" alt="Display">
+  <img src="docs/screenshots/09-xartis-rythmiseis.jpg" width="24%" alt="Map style">
+  <img src="docs/screenshots/10-anefodiasmos.jpg" width="24%" alt="Alerts and refuel planning">
 </p>
-<p align="center"><sub>Settings · Dark / Black / Light / Auto, 9 colours or your own · Arrow shape, size and colour, or your own image</sub></p>
+<p align="center"><sub>Settings in sections with search · Display: theme, colour, arrow, line, font · Map style · Alerts and refuel planning</sub></p>
 
 ## For developers
 

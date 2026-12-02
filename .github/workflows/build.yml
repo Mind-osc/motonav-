@@ -68,7 +68,10 @@ jobs:
 
       - name: Rename
         if: steps.keys.outputs.signed == 'true'
-        run: cp app/build/outputs/apk/release/app-release.apk moto-nav.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk moto-nav.apk
+          # Ποιες υπογραφές έχει (v1/v2/v3): φαίνεται στο log.
+          "$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner" verify --verbose moto-nav.apk | grep -E "Verified using|Number of signers" || true
 
       # Μία φορά: APK με το παλιό κλειδί (μπαίνει από πάνω στην παλιά εφαρμογή, για το αντίγραφο ασφαλείας).
       - name: Build με το παλιό κλειδί
@@ -85,13 +88,32 @@ jobs:
           MOTONAV_UPDATE_TOKEN= gradle :app:assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk moto-nav-public.apk
 
+      # Ξανά υπογραφή με apksigner ώστε να έχει ΚΑΙ v1 (το Gradle την παραλείπει για Android 8+).
+      # Κάποιοι εγκαταστάτες (π.χ. Xiaomi) ψάχνουν το πιστοποιητικό στη v1. Ίδιο κλειδί, άρα οι ενημερώσεις περνάνε.
+      - name: Υπογραφή v1+v2+v3
+        if: steps.keys.outputs.signed == 'true'
+        run: |
+          SIGNER="$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner"
+          KS="${MOTONAV_KEYSTORE:-app/release.keystore}"
+          for f in moto-nav.apk moto-nav-public.apk; do
+            [ -f "$f" ] || continue
+            "$SIGNER" sign --ks "$KS" --ks-pass env:MOTONAV_KEYSTORE_PASSWORD --ks-key-alias motonav --key-pass env:MOTONAV_KEYSTORE_PASSWORD \
+              --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+              --in "$f" --out "$f.signed" && mv "$f.signed" "$f"
+            "$SIGNER" verify --verbose --min-sdk-version 21 "$f" | grep -E "Verified using v[123] " || true
+          done
+
       - name: Release
         if: steps.keys.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git log -1 --pretty=%B > notes.txt
+          # Σημειώσεις: στα ελληνικά από το docs/release-notes.md (αν υπάρχει), αλλιώς το μήνυμα του commit.
+          # Χωρίς τις γραμμές υπογραφής (Co-Authored-By, Claude-Session).
+          if [ -s docs/release-notes.md ]; then cp docs/release-notes.md notes.txt; else git log -1 --pretty=%B > notes.txt; fi
+          grep -v -i -E '^(Co-Authored-By|Claude-Session):' notes.txt > notes2.txt || true
+          mv notes2.txt notes.txt
           gh release create "build-${{ github.run_number }}" moto-nav.apk $(ls moto-nav-public.apk moto-nav-old-key.apk 2>/dev/null) \
-            --title "Moto Nav 0.1.${{ github.run_number }}" \
+            --title "Streetwolf 0.1.${{ github.run_number }}" \
             --notes-file notes.txt \
             --latest
