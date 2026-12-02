@@ -87,7 +87,8 @@ object MapPois {
                     PropertyFactory.textHaloColor(haloColor),
                     PropertyFactory.textHaloWidth(1.2f),
                 )
-                layer.setFilter(Expression.match(Expression.get("class"), Expression.literal(cat.classes.toTypedArray()), Expression.literal(true), Expression.literal(false)))
+                // Μόνο οι κλάσεις της κατηγορίας (ένα == ανά κλάση· το match με πίνακα έπιανε όλα τα σημεία).
+                layer.setFilter(Expression.any(*cat.classes.map { Expression.eq(Expression.get("class"), Expression.literal(it)) }.toTypedArray()))
                 layer.minZoom = cat.minZoom
                 val below = LocationComponentConstants.SHADOW_LAYER
                 if (style.getLayer(below) != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
