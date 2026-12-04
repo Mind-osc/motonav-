@@ -135,7 +135,15 @@ class RoutingTest {
     @Test
     fun navZoomBySpeedAndTurn() {
         assertEquals(17.0, app.motonav.ui.navZoomFor(20f, null), 0.01)
-        assertEquals(14.8, app.motonav.ui.navZoomFor(130f, 2000.0), 0.01)
+        assertEquals(15.3, app.motonav.ui.navZoomFor(95f, 2000.0), 0.01)
+        // Εθνική (από 100 km/h): πιο ανοιχτά, εκτός κοντά σε έξοδο.
+        assertEquals(14.6, app.motonav.ui.navZoomFor(105f, 2000.0, highway = true), 0.01)
+        assertEquals(14.2, app.motonav.ui.navZoomFor(130f, 2000.0, highway = true), 0.01)
+        assertEquals(15.3, app.motonav.ui.navZoomFor(130f, 400.0, highway = true), 0.01)
+        assertEquals(false, app.motonav.ui.highwayMode(false, 99f))
+        assertEquals(true, app.motonav.ui.highwayMode(false, 100f))
+        assertEquals(true, app.motonav.ui.highwayMode(true, 92f))
+        assertEquals(false, app.motonav.ui.highwayMode(true, 85f))
         assertEquals(16.8, app.motonav.ui.navZoomFor(70f, 150.0), 0.01)
         assertEquals(15.3, app.motonav.ui.navZoomFor(100f, 150.0), 0.01)
     }

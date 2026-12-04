@@ -101,6 +101,8 @@ data class DisplayPrefs(
     val speedVoice: Boolean = true,
     /** Βενζινάδικα πάνω στη διαδρομή (OpenStreetMap). */
     val showFuel: Boolean = true,
+    /** Στην πλοήγηση: ο δρόμος όπου είσαι, κάτω δίπλα στα κουμπιά. */
+    val showStreetName: Boolean = true,
     /** Καρό σημαία στο πάνω μέρος της οθόνης πάνω από 120 km/h. */
     val flagOver120: Boolean = false,
 )
@@ -176,6 +178,7 @@ class SettingsRepo(private val context: Context) {
     private val searchKbKey = booleanPreferencesKey("search_keyboard")
     private val speedVoiceKey = booleanPreferencesKey("speed_voice")
     private val fuelKey = booleanPreferencesKey("show_fuel")
+    private val streetNameKey = booleanPreferencesKey("show_street_name")
     private val flagKey = booleanPreferencesKey("flag_over_120")
 
     val display: Flow<DisplayPrefs> = context.settingsStore.data.map { p ->
@@ -225,6 +228,7 @@ class SettingsRepo(private val context: Context) {
             searchKeyboard = p[searchKbKey] ?: false,
             speedVoice = p[speedVoiceKey] ?: true,
             showFuel = p[fuelKey] ?: true,
+            showStreetName = p[streetNameKey] ?: true,
             flagOver120 = p[flagKey] ?: false,
         )
     }
@@ -314,6 +318,7 @@ class SettingsRepo(private val context: Context) {
             p[searchKbKey] = d.searchKeyboard
             p[speedVoiceKey] = d.speedVoice
             p[fuelKey] = d.showFuel
+            p[streetNameKey] = d.showStreetName
             p[flagKey] = d.flagOver120
         }
     }

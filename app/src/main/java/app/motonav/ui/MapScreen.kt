@@ -332,7 +332,7 @@ fun MapScreen(
         if (prev == true && !session.recording) app.motonav.trips.TripMeter.endRide()
     }
     LaunchedEffect(gps.value.location) { gps.value.location?.let(session::onLocation) }
-    // Προσομοίωση: «ψεύτικο» GPS πάνω στη διαδρομή, με το όριο του δρόμου (30–90 km/h) × 1/2/4.
+    // Προσομοίωση: «ψεύτικο» GPS πάνω στη διαδρομή, με το όριο του δρόμου (30–130 km/h) × 1/2/4.
     LaunchedEffect(app.motonav.nav.Simulator.active) {
         if (!app.motonav.nav.Simulator.active) return@LaunchedEffect
         var current: app.motonav.routing.Route? = null
@@ -345,7 +345,8 @@ fun MapScreen(
                 along = pos?.let { app.motonav.routing.OnRoute.project(r, it)?.alongM } ?: 0.0
                 current = r
             }
-            val kmh = (r.speedLimitAt(along) ?: 50).coerceIn(30, 90).toDouble()
+            // Ως 130: στην εθνική να φαίνεται και ο μακρινός ορίζοντας (από 100 km/h).
+            val kmh = (r.speedLimitAt(along) ?: 50).coerceIn(30, 130).toDouble()
             along = (along + kmh / 3.6 * app.motonav.nav.Simulator.speedUp).coerceAtMost(r.lengthM)
             val p = r.pointAt(along)
             val ahead = r.pointAt((along + 20.0).coerceAtMost(r.lengthM))
@@ -393,6 +394,46 @@ fun MapScreen(
     }
     LaunchedEffect(mapFps) { mapView.setMaximumFps(mapFps) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    // Ονόματα δρόμων κατευθείαν από τα πλακίδια του χάρτη (αμέσως, χωρίς internet): ο δρόμος όπου είσαι
+    // και, αν δεν το ξέρουμε ήδη, ο δρόμος όπου θα μπεις στην επόμενη στροφή.
+    var streetHere by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(map, session.navigating, display.showStreetName) {
+        if (!session.navigating) streetHere = null
+        val m = map ?: return@LaunchedEffect
+        if (!session.navigating) return@LaunchedEffect
+        // Πού βρήκαμε τελευταία φορά όνομα: το κρατάμε ώσπου να βρεθεί άλλο ή να απομακρυνθείς 80 m
+        // (στην αρχή της πλοήγησης ο χάρτης φορτώνει ακόμα τα πλακίδια του κοντινού ζουμ).
+        var foundAt: LatLon? = null
+        while (true) {
+            val loc = gps.value.location
+            val r = session.route
+            val st = session.state
+            if (loc != null) {
+                val en = app.motonav.i18n.Lang.english
+                val roads = runCatching { MapStreets.snapshot(m, en) }.getOrDefault(emptyList())
+                val here = LatLon(loc.latitude, loc.longitude)
+                val heading = if (loc.hasBearing() && (gps.value.speedKmh ?: 0f) > 5f) loc.bearing.toDouble() else null
+                val next = st?.next
+                val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    val cur = if (display.showStreetName) MapStreets.nearest(roads, here, heading) else null
+                    val nextName = if (r != null && next != null && next.street == null && next.turn != app.motonav.routing.Turn.ARRIVE) {
+                        val a = r.pointAt(next.atMeters + 30.0)
+                        val b = r.pointAt(next.atMeters + 50.0)
+                        MapStreets.nearest(roads, a, if (Geo.distance(a, b) > 3.0) Geo.bearing(a, b) else null)
+                    } else null
+                    cur to nextName
+                }
+                if (result.first != null) {
+                    streetHere = result.first
+                    foundAt = here
+                } else if (foundAt == null || Geo.distance(foundAt!!, here) > 80.0) {
+                    streetHere = null
+                }
+                if (next != null && next.street == null) result.second?.let { next.street = it }
+            }
+            kotlinx.coroutines.delay(1_000)
+        }
+    }
     var style by remember { mutableStateOf<Style?>(null) }
     var centered by remember { mutableStateOf(false) }
     var trackingListenerAdded by remember { mutableStateOf(false) }
@@ -494,6 +535,8 @@ fun MapScreen(
     // Ύψη πάνω/κάτω στη δεξιά πλευρά: ανάμεσά τους μπαίνει η λωρίδα επιτάχυνσης.
     var rightTopPx by remember { mutableStateOf(0) }
     var rightBottomPx by remember { mutableStateOf(0) }
+    /** Ύψος της πυξίδας/ταχύτητας κάτω δεξιά στο όρθιο (το g μπαίνει ακριβώς από πάνω της, δίπλα στα κουμπιά). */
+    var gaugesPx by remember { mutableStateOf(0) }
     // Αποτελέσματα κατηγορίας της αναζήτησης (π.χ. Καφές): αριθμημένοι κύκλοι στον χάρτη
     var categoryPins by remember { mutableStateOf<List<app.motonav.search.Place>>(emptyList()) }
     // Μετά από πάτημα στον χάρτη: η κατηγορία μένει στον χάρτη χωρίς το φύλλο (πάτημα σε σημείο = προορισμός)
@@ -694,6 +737,11 @@ fun MapScreen(
         LaunchedEffect(style, display.mapPoiCats, session.navigating, c.base.isDark) {
             val s = style ?: return@LaunchedEffect
             runCatching { MapPois.apply(s, display.mapPoiCats, density, c.base.textMuted.toArgb(), c.base.bg.toArgb(), session.navigating) }
+        }
+        // Στην πλοήγηση: τα ονόματα των χωριών/πόλεων μεγάλα και έντονα πάνω στην περιοχή που περνάς.
+        LaunchedEffect(style, session.navigating, c.base.isDark, app.motonav.i18n.Lang.english) {
+            val s = style ?: return@LaunchedEffect
+            runCatching { NavPlaces.apply(s, session.navigating, c.base.isDark, app.motonav.i18n.Lang.english) }
         }
         LaunchedEffect(style, display.mapLatinNames, app.motonav.i18n.Lang.english) {
             style?.let { MapLabels.apply(it, display.mapLatinNames, app.motonav.i18n.Lang.english) }
@@ -1065,16 +1113,19 @@ fun MapScreen(
         var lastAutoZoomAt by remember { mutableStateOf(0L) }
         val speedBucket = ((gps.value.speedKmh ?: 0f) / 10f).toInt()
         val nearTurn = (session.state?.distToNextM ?: 1e9) < 250.0
-        LaunchedEffect(speedBucket, nearTurn, session.navigating) {
+        var highway by remember { mutableStateOf(false) }
+        highway = session.navigating && highwayMode(highway, gps.value.speedKmh ?: 0f)
+        val exitClose = highway && (session.state?.distToNextM ?: 1e9) < 600.0
+        LaunchedEffect(speedBucket, nearTurn, highway, exitClose, session.navigating) {
             val m = map ?: return@LaunchedEffect
             if (!session.navigating || style == null) return@LaunchedEffect
             val lc = m.locationComponent
             if (!lc.isLocationComponentActivated || (lc.cameraMode != CameraMode.TRACKING_GPS && lc.cameraMode != CameraMode.TRACKING)) return@LaunchedEffect
             val now = SystemClock.elapsedRealtime()
-            if (now - lastAutoZoomAt < 3_000) return@LaunchedEffect
-            val target = navZoomFor(gps.value.speedKmh ?: 0f, session.state?.distToNextM)
+            if (now - lastAutoZoomAt < 3_000) kotlinx.coroutines.delay(3_000 - (now - lastAutoZoomAt))
+            val target = navZoomFor(gps.value.speedKmh ?: 0f, session.state?.distToNextM, highway)
             if (kotlin.math.abs(m.cameraPosition.zoom - target) < 0.3) return@LaunchedEffect
-            lastAutoZoomAt = now
+            lastAutoZoomAt = SystemClock.elapsedRealtime()
             runCatching { lc.zoomWhileTracking(target, 2_000L) }
         }
         // «Τέλος» από την ειδοποίηση.
@@ -1631,6 +1682,9 @@ fun MapScreen(
                                 size = sizes.smallButton,
                                 modifier = Modifier.movable("mute", tr("Φωνή (σίγαση)")),
                             )
+                            // Ο δρόμος όπου είσαι, πάνω από την μπάρα άφιξης.
+                            val hereLand = if (display.showStreetName) streetHere ?: st?.let { session.route?.streetAt(it.progressM) } else null
+                            if (hereLand != null) CurrentStreetPill(hereLand, Modifier.widthIn(max = 330.dp).movable("streetName", tr("Δρόμος όπου είσαι")))
                             if (st != null) TripBar(st, Modifier.movable("trip", tr("Άφιξη, χρόνος, απόσταση")).width(330.dp).height(sizes.button), compact = true, delayS = tripDelayS, doneBeforeM = session.tripDoneM)
                         }
                     }
@@ -1641,12 +1695,18 @@ fun MapScreen(
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                            Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            // Οριζόντια από προεπιλογή· «Περιστροφή» στην αλλαγή διάταξης για κάθετα.
+                            val landButtons: @Composable () -> Unit = {
                                 if (groupActive) TalkButton(sizes.smallButton, { recording = it })
                                 RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton, themeName = "dangerWarning")
                                 quickButton(sizes.smallButton)
                                 appsButton(sizes.smallButton)
                                 if (!session.navigating) browseButtons()
+                            }
+                            if (LayoutPrefs.vertical("buttons", true, default = false)) {
+                                Column(Modifier.movable("buttons", tr("Κουμπιά")), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.sm)) { landButtons() }
+                            } else {
+                                Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm)) { landButtons() }
                             }
                             // Πλάγιο: το ✕ πάνω δεξιά, δίπλα στις συντομεύσεις, ΞΕΧΩΡΙΣΤΟ στοιχείο:
                             // κρύβεται/κουνιέται μόνο του (αν κρύψεις τα «Κουμπιά», το ✕ μένει).
@@ -1699,16 +1759,32 @@ fun MapScreen(
                             verticalAlignment = Alignment.Bottom,
                             horizontalArrangement = Arrangement.spacedBy(Space.sm),
                         ) {
+                            // Τα κουμπιά (⚠ ⚡ ▦ …): κάθετα δεξιά από προεπιλογή, και στην πλοήγηση. «Περιστροφή» στην αλλαγή
+                            // διάταξης: οριζόντια (στην πλοήγηση κάτω αριστερά, δίπλα στο όνομα του δρόμου).
+                            val btnVertical = LayoutPrefs.vertical("buttons", false, default = true)
+                            val groupButtons: @Composable () -> Unit = {
+                                if (groupActive && !session.navigating) TalkButton(sizes.smallButton, { recording = it })
+                                RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton, themeName = "dangerWarning")
+                                quickButton(sizes.smallButton)
+                                appsButton(sizes.smallButton)
+                                if (!session.navigating) {
+                                    RideIconButton(Icons.Filled.Search, tr("Αναζήτηση"), { showSearch = true }, size = sizes.smallButton, themeName = "search")
+                                    RideIconButton(Icons.Filled.Settings, tr("Ρυθμίσεις"), onOpenSettings, size = sizes.smallButton, themeName = "settings")
+                                }
+                            }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                                 if (session.navigating) {
                                     // Πυξίδα, από κάτω υψόμετρο, από κάτω η κάμερα.
                                     if (groupActive) TalkButton(sizes.smallButton, { recording = it })
                                     // Επόμενα στη διαδρομή (⛽ ☕ …): πάνω από τα κουμπιά.
                                     NextPoisBar(nextPois, progressNow, { p -> session.addStopNow(p.place.latLon, p.place.name) }, modifier = Modifier.movable("pois", tr("Επόμενα στη διαδρομή")))
-                                    Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
-                                        RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton, themeName = "dangerWarning")
-                                        quickButton(sizes.smallButton)
-                                        appsButton(sizes.smallButton)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                                        if (!btnVertical) Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                                            groupButtons()
+                                        }
+                                        // Ο δρόμος όπου είσαι τώρα (δίπλα στα κουμπιά, στο κενό ως την ταχύτητα).
+                                        val here = if (display.showStreetName) streetHere ?: st?.let { session.route?.streetAt(it.progressM) } else null
+                                        if (here != null) CurrentStreetPill(here, Modifier.weight(1f, fill = false).movable("streetName", tr("Δρόμος όπου είσαι")))
                                     }
                                     // Τέρμα κάτω αριστερά: ηχείο, και δίπλα του άφιξη/χρόνος/απόσταση (το ✕ είναι πάνω από την ταχύτητα).
                                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -1725,16 +1801,13 @@ fun MapScreen(
                                 }
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                                if (!session.navigating) Column(Modifier.movable("buttons", tr("Κουμπιά")), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                                    if (groupActive) TalkButton(sizes.smallButton, { recording = it })
-                                    RideIconButton(Icons.Filled.Warning, tr("Αναφορά κινδύνου ή κάμερας"), { reportOpen = true }, size = sizes.smallButton, themeName = "dangerWarning")
-                                    quickButton(sizes.smallButton)
-                                    appsButton(sizes.smallButton)
-                                    RideIconButton(Icons.Filled.Search, tr("Αναζήτηση"), { showSearch = true }, size = sizes.smallButton, themeName = "search")
-                                    RideIconButton(Icons.Filled.Settings, tr("Ρυθμίσεις"), onOpenSettings, size = sizes.smallButton, themeName = "settings")
+                                if (btnVertical) Column(Modifier.movable("buttons", tr("Κουμπιά")), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                                    groupButtons()
+                                } else if (!session.navigating) Row(Modifier.movable("buttons", tr("Κουμπιά")), horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                                    groupButtons()
                                 }
                                 if (session.navigating) RideIconButton(Icons.Filled.Close, tr("Τέλος πλοήγησης"), session::stop, Modifier.movable("close", tr("Τέλος πλοήγησης")), kind = ButtonKind.STOP, size = sizes.smallButton, themeName = "close")
-                                Box(Modifier.movable("speed", tr("Ταχύτητα και πυξίδα"))) { gauges() }
+                                Box(Modifier.onSizeChanged { gaugesPx = it.height }.movable("speed", tr("Ταχύτητα και πυξίδα"))) { gauges() }
                             }
                         }
                     }
@@ -1823,18 +1896,32 @@ fun MapScreen(
             // Λωρίδα επιτάχυνσης στη δεξιά άκρη, ανάμεσα στα κουμπιά πάνω και στην ταχύτητα κάτω.
             if (display.showGMeter && !(!session.navigating && session.destination != null)) {
                 val dens = LocalDensity.current
-                Box(
+                // Σταθερή «άγκυρα» πάνω δεξιά. Μέχρι να τη μετακινήσεις, μπαίνει μόνη της στη μέση του κενού ανάμεσα
+                // στα κουμπιά πάνω και κάτω. Μόλις τη σύρεις, η θέση κλειδώνει (ίδια απόσταση από πάνω σε κάθε άνοιγμα).
+                androidx.compose.foundation.layout.BoxWithConstraints(
                     Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.navigationBars))
-                        .padding(Space.xs)
-                        .padding(
-                            top = with(dens) { rightTopPx.toDp() } + Space.md,
-                            bottom = with(dens) { rightBottomPx.toDp() } + Space.md,
-                        ),
-                    contentAlignment = Alignment.CenterEnd,
+                        .padding(Space.xs),
+                    contentAlignment = Alignment.TopEnd,
                 ) {
-                    GBar(instruments, resetG, if (landscape) sizes.speedBox * 1.15f else sizes.smallButton, Modifier.movable("g", tr("Επιτάχυνση g"), parts = gBarParts(!landscape, LocalDensity.current.density)).heightIn(min = 160.dp), portrait = !landscape)
+                    val gPlace = LayoutPrefs.get("g", landscape)
+                    val topPad = with(dens) { rightTopPx.toDp() } + Space.md
+                    val bottomPad = with(dens) { rightBottomPx.toDp() } + Space.md
+                    val gap = (maxHeight - topPad - bottomPad).coerceAtLeast(0.dp)
+                    // Όρθιο: από προεπιλογή δίπλα στα κουμπιά, με το κάτω άκρο ακριβώς πάνω από την πυξίδα.
+                    val besideButtons = !landscape && gaugesPx > 0
+                    val gH = if (gPlace.pinned || besideButtons) minOf(200.dp, maxHeight) else gap.coerceIn(minOf(160.dp, maxHeight), minOf(200.dp, maxHeight))
+                    val autoDy = if (besideButtons) (maxHeight - with(dens) { gaugesPx.toDp() } - Space.sm - gH).value.coerceAtLeast(0f)
+                    else (topPad + (gap - gH) / 2).value.coerceAtLeast(0f)
+                    val yMax = (maxHeight - gH).value.coerceAtLeast(0f)
+                    GBar(
+                        instruments, resetG, if (landscape) sizes.speedBox * 1.15f else sizes.smallButton,
+                        Modifier
+                            .movable("g", tr("Επιτάχυνση g"), yRange = 0f..yMax, parts = gBarParts(!landscape, LocalDensity.current.density), autoDy = autoDy)
+                            .height(gH),
+                        portrait = !landscape,
+                    )
                 }
             }
             // Κουμπιά zoom ＋ / − (για γάντια / off-road): δεξιά στη μέση, αριστερά από τη λωρίδα g.
@@ -2161,15 +2248,26 @@ private fun ManeuverPanel(s: NavState, rerouting: Boolean, signColor: Color? = n
                 ManeuverIcon(m.turn, c.accent, Modifier.size(iconSize))
                 Spacer(Modifier.width(Space.md))
                 Column(Modifier.onSizeChanged { textH = it.height }) {
-                    Text(formatShortDistance(s.distToNextM), style = bigText.copy(fontWeight = FontWeight.Bold), color = c.base.text, maxLines = 1, softWrap = false)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatShortDistance(s.distToNextM), style = bigText.copy(fontWeight = FontWeight.Bold), color = c.base.text, maxLines = 1, softWrap = false)
+                        m.control?.let { ctl ->
+                            Spacer(Modifier.width(Space.sm))
+                            TrafficControlBadge(ctl, Modifier.size(34.dp * grow))
+                        }
+                    }
                     Text(
                         Phrases.capitalized(Phrases.action(m)),
                         style = MotoType.body.copy(fontSize = MotoType.body.fontSize * grow, lineHeight = MotoType.body.lineHeight * grow),
                         color = c.base.text,
                     )
                     // Όνομα δρόμου ή έξοδος, όταν το ξέρουμε.
+                    // Ο δρόμος όπου θα μπεις (ή η έξοδος): έντονα, για να φαίνεται με μια ματιά.
                     Phrases.road(m)?.let {
-                        Text(it, style = MotoType.label, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
+                        Text(
+                            it,
+                            style = MotoType.title.copy(fontSize = 19.sp * grow, lineHeight = 23.sp * grow, fontWeight = FontWeight.Bold),
+                            color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 300.dp),
+                        )
                     }
                 }
             }
@@ -3292,19 +3390,31 @@ class PuckFilter {
 
 /**
  * Ζουμ στην πλοήγηση: πιο μακριά όσο πιο γρήγορα πας, πιο κοντά λίγο πριν τη στροφή.
- * Λίγο πιο ανοιχτό από πριν (όπως το Google Maps), για να βλέπεις περισσότερο δρόμο μπροστά.
+ * Από 100 km/h και πάνω ([highway]) ανοίγει κι άλλο, για να βλέπεις πιο μακριά στην εθνική,
+ * εκτός από τα τελευταία 600 m πριν από έξοδο/στροφή.
  */
-internal fun navZoomFor(speedKmh: Float, distToTurnM: Double?): Double {
+internal fun navZoomFor(speedKmh: Float, distToTurnM: Double?, highway: Boolean = false): Double {
+    if (highway) {
+        val exitClose = distToTurnM != null && distToTurnM < 600.0
+        return when {
+            exitClose -> 15.3
+            speedKmh >= 120f -> 14.2
+            else -> 14.6
+        }
+    }
     val bySpeed = when {
         speedKmh < 35f -> 17.0
         speedKmh < 60f -> 16.5
         speedKmh < 85f -> 15.9
-        speedKmh < 110f -> 15.3
-        else -> 14.8
+        else -> 15.3
     }
     val nearTurn = distToTurnM != null && distToTurnM < 250.0 && speedKmh < 90f
     return if (nearTurn) maxOf(bySpeed, 16.8) else bySpeed
 }
+
+/** «Εθνική» από 100 km/h· βγαίνει κάτω από 90, για να μην αλλάζει πέρα-δώθε γύρω στα 100. */
+internal fun highwayMode(wasHighway: Boolean, speedKmh: Float): Boolean =
+    if (wasHighway) speedKmh >= 90f else speedKmh >= 100f
 
 /**
  * Πού θέλουμε το βέλος στην πλοήγηση: χαμηλά, στο 80% του ύψους, για περισσότερο ορίζοντα μπροστά.
@@ -3734,4 +3844,20 @@ internal fun themedRes(res: Int): ImageVector {
         else -> null
     }
     return if (name != null) app.motonav.ui.theme.themedIcon(name, res) else ImageVector.vectorResource(res)
+}
+
+/** Κάτω: ο δρόμος όπου βρίσκεσαι τώρα («Ελευθερίου Βενιζέλου», «Α1»). */
+@Composable
+private fun CurrentStreetPill(name: String, modifier: Modifier = Modifier) {
+    val c = LocalAppColors.current
+    Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = modifier) {
+        Text(
+            name,
+            style = MotoType.title.copy(fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
+            color = c.base.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = Space.md, vertical = Space.sm),
+        )
+    }
 }

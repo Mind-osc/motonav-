@@ -71,12 +71,18 @@ object StreetNames {
     /** Συμπληρώνει τα ονόματα πάνω στις κινήσεις της διαδρομής. Επιστρέφει πόσα βρήκε. */
     suspend fun fill(route: Route): Int = withContext(Dispatchers.IO) {
         var found = 0
-        for (chunk in probes(route).chunked(CHUNK)) {
+        // Και ο δρόμος από όπου ξεκινάς (για το «είσαι στην …» κάτω).
+        val start = Maneuver(0, Turn.STRAIGHT, 0, 0, 0.0)
+        val startProbe = if (route.startStreet == null && route.lengthM > 60.0) Probe(start, route.pointAt(20.0), route.pointAt(50.0)) else null
+        for ((n, chunk0) in probes(route).chunked(CHUNK).ifEmpty { listOf(emptyList()) }.withIndex()) {
+            val chunk = if (n == 0 && startProbe != null) listOf(startProbe) + chunk0 else chunk0
+            if (chunk.isEmpty()) continue
             val ways = parse(app.motonav.net.Overpass.query(query(chunk), 30_000))
             for (p in chunk) {
                 match(p, ways)?.let { p.maneuver.street = it; found++ }
             }
         }
+        start.street?.let { route.startStreet = it }
         found
     }
 

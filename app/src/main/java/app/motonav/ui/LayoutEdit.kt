@@ -60,7 +60,18 @@ import kotlin.math.roundToInt
  * Κάθε στοιχείο κρατάει μόνο τη μετατόπιση από τη θέση που έχει από προεπιλογή (dp), το μέγεθος (κλίμακα) και
  * αν είναι κρυμμένο — έτσι «Επαναφορά» = τα πάντα στη θέση τους.
  */
-data class Placement(val dx: Float = 0f, val dy: Float = 0f, val scale: Float = 1f, val hidden: Boolean = false)
+data class Placement(
+    val dx: Float = 0f,
+    val dy: Float = 0f,
+    val scale: Float = 1f,
+    val hidden: Boolean = false,
+    /** Για στοιχεία με «αυτόματη» θέση (π.χ. g): μετακινήθηκε με το χέρι, άρα το dy είναι σταθερό από πάνω. */
+    val pinned: Boolean = false,
+    /** Κλειδωμένο: δεν μετακινείται στην αλλαγή διάταξης (μόνο μέγεθος/απόκρυψη). */
+    val locked: Boolean = false,
+    /** Ομάδα κουμπιών: κάθετα (true) ή οριζόντια (false). null = όπως είναι από προεπιλογή. */
+    val vertical: Boolean? = null,
+)
 
 object LayoutPrefs {
     private const val FILE = "layout"
@@ -75,6 +86,15 @@ object LayoutPrefs {
     var selected by mutableStateOf<String?>(null)
     var selectedLabel by mutableStateOf("")
 
+    /** Στοιχεία που γυρίζουν κάθετα/οριζόντια: id → πώς είναι τώρα από προεπιλογή (το δίνει η οθόνη). */
+    val rotatable = mutableStateMapOf<String, Boolean>()
+
+    /** Κάθετα ή οριζόντια, για ομάδα κουμπιών με προεπιλογή [default]. */
+    fun vertical(id: String, landscape: Boolean, default: Boolean): Boolean {
+        if (rotatable[id] != default) rotatable[id] = default
+        return get(id, landscape).vertical ?: default
+    }
+
     fun init(c: Context) {
         if (loaded) return
         loaded = true
@@ -86,6 +106,8 @@ object LayoutPrefs {
                 placements[k] = Placement(
                     p.optDouble("dx", 0.0).toFloat(), p.optDouble("dy", 0.0).toFloat(),
                     p.optDouble("s", 1.0).toFloat(), p.optBoolean("h", false),
+                    p.optBoolean("pin", false), p.optBoolean("lock", false),
+                    if (p.has("v")) p.optBoolean("v") else null,
                 )
             }
         }
@@ -94,7 +116,7 @@ object LayoutPrefs {
     fun save() {
         val o = JSONObject()
         placements.forEach { (k, p) ->
-            if (p != Placement()) o.put(k, JSONObject().put("dx", p.dx).put("dy", p.dy).put("s", p.scale).put("h", p.hidden))
+            if (p != Placement()) o.put(k, JSONObject().put("dx", p.dx).put("dy", p.dy).put("s", p.scale).put("h", p.hidden).put("pin", p.pinned).put("lock", p.locked).apply { p.vertical?.let { v -> put("v", v) } })
         }
         prefs?.edit()?.putString("all", o.toString())?.apply()
     }
@@ -130,6 +152,11 @@ fun Modifier.movable(
     xRange: ClosedFloatingPointRange<Float>? = null,
     /** Το ορατό σχήμα σε τοπικά px, αν δεν είναι όλο το κουτί (π.χ. g: κουτάκι + λεπτή λωρίδα). */
     parts: ((androidx.compose.ui.unit.IntSize) -> List<androidx.compose.ui.geometry.Rect>)? = null,
+    /**
+     * Αυτόματη κάθετη θέση (dp) όσο δεν το έχεις μετακινήσει. Μόλις το σύρεις, η θέση «κλειδώνει» (σταθερή
+     * απόσταση από πάνω) και δεν αλλάζει πια με το τι άλλο έχει η οθόνη.
+     */
+    autoDy: Float? = null,
 ): Modifier = composed {
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val p = LayoutPrefs.get(id, landscape)
@@ -143,6 +170,8 @@ fun Modifier.movable(
     val safeT = safe.getTop(density).toFloat()
     val safeR = safe.getRight(density, layoutDir).toFloat()
     val safeB = safe.getBottom(density).toFloat()
+    val auto by androidx.compose.runtime.rememberUpdatedState(autoDy)
+    fun effDy(pl: Placement) = auto?.takeIf { !pl.pinned } ?: pl.dy
     var m: Modifier = this
     androidx.compose.runtime.DisposableEffect(id) { onDispose { LayoutPrefs.shapes.remove(id); LayoutPrefs.hiddenIds.remove(id) } }
     if (p.hidden && !editing) {
@@ -152,7 +181,7 @@ fun Modifier.movable(
     }
     m = m
         // yRange/xRange (dp): όριο μετακίνησης, π.χ. τα zoom να μένουν μέσα στην οθόνη.
-        .offset { IntOffset(((xRange?.let { p.dx.coerceIn(it) } ?: p.dx) * density.density).roundToInt(), ((yRange?.let { p.dy.coerceIn(it) } ?: p.dy) * density.density).roundToInt()) }
+        .offset { IntOffset(((xRange?.let { p.dx.coerceIn(it) } ?: p.dx) * density.density).roundToInt(), ((yRange?.let { effDy(p).coerceIn(it) } ?: effDy(p)) * density.density).roundToInt()) }
         .graphicsLayer {
             scaleX = p.scale
             scaleY = p.scale
@@ -203,7 +232,7 @@ fun Modifier.movable(
                         if (!ch.pressed) { ch.consume(); break }
                         val d = ch.positionChange()
                         ch.consume()
-                        if (d != Offset.Zero) {
+                        if (d != Offset.Zero && !LayoutPrefs.get(id, landscape).locked) {
                             moved += d
                             // Σε px οθόνης (η κλίμακα του στοιχείου επηρεάζει τις συντεταγμένες του αγγίγματος).
                             val want = Offset(d.x * p.scale, d.y * p.scale)
@@ -211,8 +240,10 @@ fun Modifier.movable(
                             val sx = slide(start, shift, Offset(want.x, 0f), obstacles, LayoutPrefs.screen)
                             val sy = slide(start, shift + Offset(sx, 0f), Offset(0f, want.y), obstacles, LayoutPrefs.screen)
                             val k = 1f / density.density
-                            val before = LayoutPrefs.get(id, landscape)
-                            LayoutPrefs.update(id, landscape) {
+                            val before = LayoutPrefs.get(id, landscape).let { it.copy(dy = effDy(it)) }
+                            LayoutPrefs.update(id, landscape) { old ->
+                                // Πρώτο σύρσιμο στοιχείου με αυτόματη θέση: ξεκινάμε από εκεί που φαίνεται τώρα.
+                                val it = if (auto != null && !old.pinned) old.copy(dy = auto!!, pinned = true) else old
                                 val ny = it.dy + sy * k
                                 val nx = it.dx + sx * k
                                 it.copy(dx = xRange?.let { r -> nx.coerceIn(r) } ?: nx, dy = yRange?.let { r -> ny.coerceIn(r) } ?: ny)
@@ -299,7 +330,14 @@ fun LayoutEditBar(modifier: Modifier = Modifier) {
                     Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { Text("${(p.scale * 100).roundToInt()}%", style = MotoType.label, color = c.base.text) }
                     EditChip("＋") { LayoutPrefs.update(sel, landscape) { it.copy(scale = (it.scale + 0.1f).coerceAtMost(1.8f)) }; LayoutPrefs.save() }
                     EditChip(if (p.hidden) tr("Δείξε") else tr("Κρύψε")) { LayoutPrefs.update(sel, landscape) { it.copy(hidden = !it.hidden) }; LayoutPrefs.save() }
-                    EditChip(tr("Αρχική θέση")) { LayoutPrefs.update(sel, landscape) { Placement(hidden = it.hidden) }; LayoutPrefs.save() }
+                    EditChip(if (p.locked) tr("Ξεκλείδωσε") else tr("Κλείδωσε")) { LayoutPrefs.update(sel, landscape) { it.copy(locked = !it.locked) }; LayoutPrefs.save() }
+                    LayoutPrefs.rotatable[sel]?.let { def ->
+                        EditChip("⟳ " + tr("Περιστροφή")) {
+                            LayoutPrefs.update(sel, landscape) { it.copy(vertical = !(it.vertical ?: def), dx = 0f, dy = 0f) }
+                            LayoutPrefs.save()
+                        }
+                    }
+                    EditChip(tr("Αρχική θέση")) { LayoutPrefs.update(sel, landscape) { if (it.locked) it else Placement(hidden = it.hidden) }; LayoutPrefs.save() }
                 } else {
                     EditChip(if (confirmReset) tr("Όλα στην αρχή; Πάτα ξανά") else tr("Επαναφορά όλων")) {
                         if (confirmReset) { LayoutPrefs.resetAll(landscape); LayoutPrefs.selected = null; confirmReset = false } else confirmReset = true

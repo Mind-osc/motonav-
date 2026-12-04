@@ -248,10 +248,16 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
     /** Ονόματα δρόμων στις στροφές (μόνο για BRouter· το TomTom τα έχει ήδη). Αν δεν έχει internet, τίποτα. */
     private fun fetchStreetNames(r: Route) {
         namesJob?.cancel()
-        if (r.source != "BRouter") return
         namesJob = scope.launch {
-            try {
+            if (r.source == "BRouter") try {
                 app.motonav.routing.StreetNames.fill(r)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+            // Φανάρια / ΣΤΟΠ στις στροφές («Στο φανάρι, στρίψε δεξιά»), για κάθε διαδρομή.
+            try {
+                app.motonav.routing.TrafficControls.fill(r)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

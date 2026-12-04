@@ -101,17 +101,20 @@ Settings → More → **Backup** → «Save backup». On the new phone: «Restor
 - **Routing inside the app**, without the BRouter app. Offline for Greece and 19 countries with the data you download. Online from a server that is retried automatically when busy.
 
 ### Navigation
-- **Change screen layout** (Quick actions → «✥ Change layout»): drag turn instructions, speed, buttons, g meter, weather, music etc. anywhere with your finger, resize or hide them, separately for portrait and landscape.
+- **Change screen layout** (Quick actions → «✥ Change layout»): drag turn instructions, speed, buttons, g meter, weather, music etc. anywhere with your finger, resize or hide them, separately for portrait and landscape. **«⟳ Rotate»**: buttons vertical or horizontal; **«Lock»**: keep it from moving.
 - **2D / 3D** map while navigating and **zoom ＋/− buttons** (for gloves and off-road).
 - **Voice instructions in English or Greek**, with street names (in Latin letters in English). Phone voice or ElevenLabs. Plays through the helmet intercom (Bluetooth).
 - **Turn sign** with distance and «Then…» for the one after, coloured by road type (green motorway, blue national/main, orange dirt, burgundy last turn), on every route type.
 - **Lanes, exits, signposts** (with a TomTom route).
+- **Traffic lights and STOP signs in instructions**: «At the traffic lights, turn right», with an icon on the sign (from OpenStreetMap, needs internet).
+- **Street names**: at the top, in bold, the street you turn into; at the bottom, the street you are on, read straight from the map (instantly, offline). Switch in settings.
+- **Village and town names** large and bold over the area you ride through.
 - **Time bar**: arrival, time, kilometres, progress of the whole trip (also after a new route). Green without traffic, orange/red with delay. Traffic refreshes every 2 minutes while navigating.
 - **Stops while navigating**: «📍 Stop 1 in 12 km»; tap → «Go here», «Skip next», «Straight to the end».
 - **Road closed ahead** (⚠ button): takes you another way. **New route from here** with one tap.
 - **New route by itself** if you leave it: 2″ if you go elsewhere, 4″ if the GPS just jumps beside it (city). In «Traffic» it keeps your road unless another is ≥ 3′ faster.
 - The line **erases behind you**, the arrow **sticks to the road** and moves smoothly at speed.
-- **Auto zoom** with speed and near turns; re-centres by itself after 7″.
+- **Auto zoom** with speed and near turns; from **100 km/h** it opens further so you see further ahead on the highway; re-centres by itself after 7″. The route line gets thinner as you zoom out.
 - **Whole route with one tap**: tap the compass/speed while it's following you → overview of the remaining route.
 - **Handlebar controller** (Carpe Iter, WunderLINQ, Parrot, Bluetooth remote): zoom, centre, voice, report, search; choose which button does what in Settings → More → Handlebar remote.
 - **In the background and with the screen off** (notification with the next instruction) and in a **small window** (picture-in-picture).

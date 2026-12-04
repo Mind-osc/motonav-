@@ -179,7 +179,20 @@ object Phrases {
     /** Ονόματα δρόμων/πόλεων: στα αγγλικά με λατινικούς χαρακτήρες, για να τα διαβάζει η αγγλική φωνή. */
     fun name(s: String): String = if (VoiceLang.english) Greeklish.of(s) else s
 
-    fun action(m: Maneuver): String = if (VoiceLang.english) actionEn(m) else actionGr(m)
+    fun action(m: Maneuver): String {
+        val base = if (VoiceLang.english) actionEn(m) else actionGr(m)
+        val at = when (m.control?.takeIf { m.turn in CONTROL_TURNS }) {
+            app.motonav.routing.TrafficControl.SIGNALS -> L("στο φανάρι, ", "at the traffic lights, ")
+            app.motonav.routing.TrafficControl.STOP -> L("στο ΣΤΟΠ, ", "at the stop sign, ")
+            null -> ""
+        }
+        return at + base
+    }
+
+    /** Σε ποιες κινήσεις λέμε «στο φανάρι» (όχι σε κόμβους, εξόδους, «κράτα»). */
+    private val CONTROL_TURNS = setOf(
+        Turn.LEFT, Turn.SLIGHT_LEFT, Turn.SHARP_LEFT, Turn.RIGHT, Turn.SLIGHT_RIGHT, Turn.SHARP_RIGHT, Turn.UTURN,
+    )
 
     private fun actionEn(m: Maneuver): String = when (m.turn) {
         Turn.STRAIGHT -> "continue straight"

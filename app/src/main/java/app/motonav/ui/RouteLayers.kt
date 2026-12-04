@@ -44,7 +44,7 @@ object RouteLayers {
                 LineLayer(L_CASING, SRC_ROUTE).withProperties(
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                    PropertyFactory.lineWidth(26f),
+                    PropertyFactory.lineWidth(zoomWidth(26f)),
                 ),
             )
         }
@@ -54,7 +54,7 @@ object RouteLayers {
                 LineLayer(L_LINE, SRC_ROUTE).withProperties(
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                    PropertyFactory.lineWidth(18f),
+                    PropertyFactory.lineWidth(zoomWidth(18f)),
                 ),
             )
         }
@@ -77,7 +77,7 @@ object RouteLayers {
                 val layer = LineLayer(id, src).withProperties(
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                    PropertyFactory.lineWidth(18f),
+                    PropertyFactory.lineWidth(zoomWidth(18f)),
                     PropertyFactory.lineGradient(fade(color)),
                 ).withFilter(
                     // Από μακριά, τα μικρά κομμάτια βγαίνουν «μπαλώματα»: δείχνουμε μόνο όσα φαίνονται σαν γραμμή.
@@ -120,6 +120,19 @@ object RouteLayers {
         installAlternatives(style, c)
         recolor(style, c)
     }
+
+    /**
+     * Πάχος γραμμής ανάλογα με το ζουμ: κοντά ([full] στο 16+), από μακριά λεπταίνει
+     * για να μη «σκεπάζει» τους δρόμους γύρω.
+     */
+    fun zoomWidth(full: Float): Expression = Expression.interpolate(
+        Expression.exponential(1.5f), Expression.zoom(),
+        Expression.stop(8, full * 0.22f),
+        Expression.stop(11, full * 0.35f),
+        Expression.stop(13, full * 0.55f),
+        Expression.stop(15, full * 0.8f),
+        Expression.stop(16.5, full),
+    )
 
     private const val L_ARROWS = "moto-route-arrows"
     private const val L_STOP_NUM = "moto-stop-num"
@@ -195,7 +208,7 @@ object RouteLayers {
         val edge = marker.lineOutlineColor ?: c.base.bg.toArgb()
         (style.getLayer(L_CASING) as? LineLayer)?.setProperties(
             PropertyFactory.lineColor(edge),
-            PropertyFactory.lineWidth(18f + 2 * marker.lineOutlineDp),
+            PropertyFactory.lineWidth(zoomWidth(18f + 2 * marker.lineOutlineDp)),
             PropertyFactory.lineOpacity(if (marker.lineOutlineDp <= 0f) 0f else 1f),
         )
         (style.getLayer(L_LINE) as? LineLayer)?.setProperties(PropertyFactory.lineColor(line))
@@ -280,7 +293,7 @@ object RouteLayers {
             val layer = LineLayer(L_ALT, SRC_ALT).withProperties(
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                PropertyFactory.lineWidth(12f),
+                PropertyFactory.lineWidth(zoomWidth(12f)),
             )
             if (style.getLayer(L_CASING) != null) style.addLayerBelow(layer, L_CASING) else addBelowPuck(style, layer)
         }

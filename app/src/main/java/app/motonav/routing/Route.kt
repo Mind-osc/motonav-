@@ -23,7 +23,12 @@ data class Maneuver(
     /** Αριθμός εξόδου αυτοκινητόδρομου και τι γράφει η πινακίδα (μόνο TomTom). */
     val exitNumber: String? = null,
     val signpost: String? = null,
+    /** Τι έχει η διασταύρωση: φανάρι ή ΣΤΟΠ (από το OpenStreetMap, θέλει internet). */
+    var control: TrafficControl? = null,
 )
+
+/** Φανάρι ή πινακίδα ΣΤΟΠ στη διασταύρωση της στροφής. */
+enum class TrafficControl { SIGNALS, STOP }
 
 /** Τι δρόμος είναι (για το χρώμα της ταμπέλας). */
 enum class RoadKind { MOTORWAY, MAIN, DIRT, OTHER }
@@ -53,6 +58,15 @@ class Route(
     val trafficJams: List<app.motonav.traffic.RouteJam> = emptyList(),
 ) {
     fun roadKindAt(m: Double): RoadKind = roadKinds.firstOrNull { it.first >= m }?.second ?: RoadKind.OTHER
+
+    /** Ο δρόμος στην αρχή της διαδρομής (πριν την πρώτη στροφή), από το OpenStreetMap. */
+    @Volatile var startStreet: String? = null
+
+    /** Ο δρόμος όπου βρίσκεσαι στο σημείο m: αυτός όπου μπήκες στην τελευταία στροφή. null αν δεν τον ξέρουμε. */
+    fun streetAt(m: Double): String? {
+        val passed = maneuvers.lastOrNull { it.atMeters <= m && it.turn != Turn.ARRIVE }
+        return if (passed == null) startStreet else passed.street
+    }
 
     /** Οι λωρίδες στο σημείο m, μόνο αν ξέρουμε ποια είναι η σωστή. */
     fun lanesAt(m: Double): List<Lane>? =

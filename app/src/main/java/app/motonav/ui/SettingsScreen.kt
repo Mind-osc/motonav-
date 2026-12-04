@@ -502,6 +502,9 @@ private fun AlertsSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs)
                 SwitchRow(tr("Καρό σημαία πάνω από 120 km/h"), tr("Άσπρα-μαύρα τετραγωνάκια στο πάνω μέρος της οθόνης"), display.flagOver120) {
                     onDisplayChange(display.copy(flagOver120 = it))
                 }
+                SwitchRow(tr("Όνομα δρόμου όπου είσαι"), tr("Στην πλοήγηση, κάτω στην οθόνη"), display.showStreetName) {
+                    onDisplayChange(display.copy(showStreetName = it))
+                }
                 SwitchRow(tr("Βενζινάδικα στη διαδρομή"), tr("Επόμενο βενζινάδικο στην πλοήγηση και μεγαλύτερο κενό χωρίς βενζίνη"), display.showFuel) {
                     onDisplayChange(display.copy(showFuel = it))
                 }
