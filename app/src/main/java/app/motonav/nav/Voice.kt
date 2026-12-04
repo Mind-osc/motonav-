@@ -76,7 +76,11 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
     private var holdUntil = 0L
 
     /** Λέει τη φράση και δεν την αφήνει να κοπεί για holdMs· ό,τι έρθει στο μεταξύ περιμένει τη σειρά του. */
-    internal fun speakable(t: String): String = t.replace(Regex("([Σσ]τρίψε) (?!,)"), "$1, ")
+    /**
+     * Μόνο για τη φωνή: κάποιες φωνές (π.χ. Xiaomi) «τρώνε» το τελικό ε («στριψ δεξιά») και αγνοούν το κόμμα.
+     * Το «αι» προφέρεται ίδιο αλλά δεν κόβεται· κρατάμε και το κόμμα για όσες φωνές το σέβονται.
+     */
+    internal fun speakable(t: String): String = speakableText(t)
 
     fun sayProtected(text: String, holdMs: Long = 5_000) {
         say(text, interrupt = true)
@@ -165,6 +169,12 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
 }
 
 /** Γλώσσα των φωνητικών οδηγιών (Ρυθμίσεις → Φωνή πλοήγησης): Ελληνικά ή English. */
+/** Βλ. [VoiceGuide.speakable]: «στρίψε» → «στρίψαι, » μόνο για τη φωνή. */
+internal fun speakableText(t: String): String = t
+    .replace(Regex("([Σσ])τρίψε(?!\\p{L})"), "$1τρίψαι")
+    .replace(Regex("([Σσ])τρίψτε(?!\\p{L})"), "$1τρίψται")
+    .replace(Regex("([Σσ]τρίψ(?:αι|ται)) (?!,)"), "$1, ")
+
 object VoiceLang {
     @Volatile var english = false
 }
