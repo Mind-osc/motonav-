@@ -85,7 +85,7 @@ Settings → More → **Backup** → «Save backup». On the new phone: «Restor
 - **4 route types**: Fast, **Curvy** (away from motorways, picks the twistiest within +60% time), **Dirt** (our own profile for dirt roads, without closed/private roads and footpaths), **Traffic** (TomTom, with live traffic).
 - **Avoid** motorways and tolls with a switch, and (Settings → Routes → Avoid) **ferries, main roads, very narrow roads, dirt roads**.
 - **Up to 4 alternatives** on the map with «+3′ / −2′», only sensible ones (not much slower or longer). Tap one and it becomes the main route. On short routes (< 5 km) with the «⇄ Alternatives» button.
-- **Route planner** (Settings → Routes → Route planner): build the route at home by tapping points on the map or searching. Pick an alternative for every leg, with total km, time and climb below. Fast/Curvy/Dirt, no motorways/tolls, loop, reverse, undo. Save it with a name and start it whenever you want: the app follows it **exactly** and never recalculates it.
+- **Route planner** (Settings → Routes → Route planner): build the route at home by tapping points on the map or searching. Pick an alternative for every leg, with total km, time and climb below. Fast/Curvy/Dirt, no motorways/tolls, loop, reverse, undo. It also shows the **tolls** of the whole route. Save it with a name and start it whenever you want: the app follows it **exactly** and never recalculates it.
 - **Long-press on the map** = route there (it takes the street/village name, offline from the nearest crossing).
 - **Stops** in between, numbered on the map, that disappear once you pass them.
 - **Recent routes**: the last 10, again with one tap (same destination, stops, type).
@@ -93,6 +93,8 @@ Settings → More → **Backup** → «Save backup». On the new phone: «Restor
 - **Round trip**: pick 1–4 hours, it makes a curvy loop back to the start; different every time.
 - **Extra curvy** (Settings → Routes): the «Curvy» type looks for even twistier roads.
 - **Avoid areas**: ⊘ on a spot → routes don't pass there (300 m / 1 km / 3 km). Red circles on the map, tap = delete. (Not in the «Traffic» type.)
+- **Up to the point you tapped**: if it is on a dirt road, «Fast» still goes there; if no open road reaches it (e.g. private), a dashed line from the end of the road to the dot.
+- The route line is **thinner on dirt roads** and stays visible when zoomed far out.
 - **Tolls** on the route card: how many stations and what they cost for a motorbike (2026 prices where known), with a list per station.
 - **Elevation chart** (climb/descent, low–high) and **weather along the route** at the time you'll pass.
 - **GPX, KML, GeoJSON, ITN**: open a file and «Follow» the track exactly (from wherever you are, like saved routes), and **«⇅ Reverse»**; export and share.
@@ -122,7 +124,7 @@ Settings → More → **Backup** → «Save backup». On the new phone: «Restor
 
 ### Alerts
 - **Speed limit** next to the speed, red when you exceed it, voice «Speed limit 50».
-- **Cameras**: from OpenStreetMap + Attica cameras (red-light, AI) + your own marks. Yellow bar and voice 300 m before. Can be turned off in Settings.
+- **Cameras**: from OpenStreetMap + Attica cameras (red-light, AI) + your own marks. Yellow bar (below the turn sign) and voice 300 m before. Red-light cameras only if you pass through the junction, not on a bridge or motorway above it. Can be turned off in Settings.
 - **Hazard reports** (oil, pothole, animal, works, road closed etc.) in 2 taps; they expire by themselves; alert 500 m before.
 - **Weather**: «Caution, rain in 8 kilometres».
 - **Glow on the screen edges**: red over the limit, orange hazard, yellow camera.
