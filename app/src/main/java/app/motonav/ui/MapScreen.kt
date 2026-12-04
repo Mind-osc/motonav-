@@ -404,11 +404,18 @@ fun MapScreen(
         // Πού βρήκαμε τελευταία φορά όνομα: το κρατάμε ώσπου να βρεθεί άλλο ή να απομακρυνθείς 80 m
         // (στην αρχή της πλοήγησης ο χάρτης φορτώνει ακόμα τα πλακίδια του κοντινού ζουμ).
         var foundAt: LatLon? = null
+        // Δεν διαβάζουμε τον χάρτη κάθε δευτερόλεπτο: μόνο αν κινήθηκες ≥ 25 m ή πέρασαν 5″ (λιγότερη δουλειά, λιγότερη μπαταρία).
+        var lastAt: LatLon? = null
+        var lastT = 0L
         while (true) {
             val loc = gps.value.location
             val r = session.route
             val st = session.state
-            if (loc != null) {
+            val nowT = SystemClock.elapsedRealtime()
+            val due = loc != null && (lastAt == null || nowT - lastT >= 5_000 || Geo.distance(lastAt!!, LatLon(loc.latitude, loc.longitude)) >= 25.0)
+            if (loc != null && due) {
+                lastAt = LatLon(loc.latitude, loc.longitude)
+                lastT = nowT
                 val en = app.motonav.i18n.Lang.english
                 val roads = runCatching { MapStreets.snapshot(m, en) }.getOrDefault(emptyList())
                 val here = LatLon(loc.latitude, loc.longitude)
@@ -1233,6 +1240,13 @@ fun MapScreen(
         LaunchedEffect(style, session.destination, session.stops) {
             val s = style ?: return@LaunchedEffect
             RouteLayers.setDestination(s, session.destination, session.stops.map { it.position })
+        }
+        // Η διαδρομή σταματάει πριν από τον προορισμό (π.χ. κλειστός/ιδιωτικός δρόμος): διακεκομμένη ως την κουκκίδα.
+        LaunchedEffect(style, session.route, session.destination) {
+            val s = style ?: return@LaunchedEffect
+            val end = session.route?.points?.lastOrNull()
+            val dest = session.destination
+            RouteLayers.setGap(s, if (end != null && dest != null) listOf(end to dest) else emptyList())
         }
         LaunchedEffect(session.navigating) {
             val m = map ?: return@LaunchedEffect
@@ -2088,19 +2102,22 @@ private fun TopContent(
         StatusPill(tr("Διαδρομή από αρχείο (γαλάζια). Πάτα εδώ για να κλείσει."), onClick = onClearTrack)
         if (!session.navigating) StatusPill(tr("Ακολούθησε αυτή τη διαδρομή"), onClick = onFollowTrack)
     }
-    if (session.navigating && st != null) {
-        ManeuverPanel(st, session.rerouting, if (roadColors) signColorFor(session.route, st) else null)
-        if (!session.rerouting) session.route?.lanesAt(st.progressM)?.let { LaneBar(it) }
-    }
-    if (cameraAlert != null) {
-        // Τέρμα αριστερά, στη στοίχιση των άλλων καρτών.
-        Box(Modifier.fillMaxWidth().padding(vertical = Space.xs), contentAlignment = Alignment.CenterStart) {
-            val cam = cameraAlert.first
-            CameraBar(
-                cameraAlert.second, cam.maxspeed, gps.speedKmh,
-                if (cam.source == "mine") tr("Δική σου κάμερα") else cam.title,
-                onClick = if (cam.source == "mine") ({ onAskDelete(cam.id) }) else null,
-            )
+    // Οδηγία, λωρίδες και κάμερα σε στήλη: η κίτρινη ταμπέλα της κάμερας κάτω από την οδηγία, όχι πάνω της.
+    if ((session.navigating && st != null) || cameraAlert != null) Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        if (session.navigating && st != null) {
+            ManeuverPanel(st, session.rerouting, if (roadColors) signColorFor(session.route, st) else null)
+            if (!session.rerouting) session.route?.lanesAt(st.progressM)?.let { LaneBar(it) }
+        }
+        if (cameraAlert != null) {
+            // Τέρμα αριστερά, στη στοίχιση των άλλων καρτών.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                val cam = cameraAlert.first
+                CameraBar(
+                    cameraAlert.second, cam.maxspeed, gps.speedKmh,
+                    if (cam.source == "mine") tr("Δική σου κάμερα") else cam.title,
+                    onClick = if (cam.source == "mine") ({ onAskDelete(cam.id) }) else null,
+                )
+            }
         }
     }
     if (confirmDelete) StatusPill(tr("Δική σου κάμερα. Πάτα εδώ για να σβηστεί."), onClick = onDeleteCamera)
@@ -2853,7 +2870,7 @@ private fun DestinationCard(
 
 /** Φυσαλίδα διοδίων «+€7,90»· πάτημα: παραθυράκι από πάνω με κάθε σταθμό και την τιμή του. */
 @Composable
-private fun TollBubble(tolls: app.motonav.tolls.Tolls.Summary, open: Boolean, onOpen: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+internal fun TollBubble(tolls: app.motonav.tolls.Tolls.Summary, open: Boolean, onOpen: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val c = LocalAppColors.current
     val el = java.util.Locale("el")
     val money = String.format(el, "+%.2f €", tolls.known).replace(",00 ", " ")
@@ -3750,6 +3767,12 @@ private fun rememberMapViewWithLifecycle(): MapView {
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+    // Όσο είναι ανοιχτή η σχεδίαση διαδρομής (δικός της χάρτης από πάνω), αυτός εδώ σταματάει.
+    val plannerOpen = app.motonav.map.MapBus.plannerOpen
+    LaunchedEffect(plannerOpen) {
+        if (plannerOpen) mapView.onPause()
+        else if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
     }
     return mapView
 }

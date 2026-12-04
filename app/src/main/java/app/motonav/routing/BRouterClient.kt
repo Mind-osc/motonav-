@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Bundle
 import android.os.IBinder
+import app.motonav.geo.Geo
 import app.motonav.geo.LatLon
 import btools.routingapp.IBRouterService
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +54,13 @@ class BRouterClient(context: Context) {
                 val extra = if (Vehicle.car) mutableListOf<String>() else mutableListOf("vmax=110")
                 if (avoidMotorways) extra += "avoid_motorways=1"
                 if (avoidTolls) extra += "avoid_toll=1"
-                call(service, waypoints, headingDeg, extra, alternative = 0)
+                val r = call(service, waypoints, headingDeg, extra, alternative = 0)
+                // Σημείο πάνω σε χωματόδρομο: η «Γρήγορη» δεν περνάει από χώμα και σταματάει στην άσφαλτο.
+                // Τότε ξαναϋπολογίζουμε με χωματόδρομους επιτρεπτούς (πολύ αργοί, άρα μόνο όπου χρειάζεται).
+                if (endsShort(r, waypoints)) {
+                    runCatching { call(service, waypoints, headingDeg, extra + "use_offroad=1", alternative = 0) }
+                        .getOrNull()?.takeIf { gap(it, waypoints) < gap(r, waypoints) } ?: r
+                } else r
             }
             RouteType.TWISTY -> twisty(service, waypoints, headingDeg, avoidTolls)
             RouteType.TRAFFIC -> error(tr("Η διαδρομή με κίνηση γίνεται από το TomTom, όχι από το BRouter"))
@@ -120,6 +127,13 @@ class BRouterClient(context: Context) {
         return TwistyPicker.pick(candidates, if (moreCurves) TwistyPicker.MAX_SLOWDOWN_MORE else TwistyPicker.MAX_SLOWDOWN)
             .also { chosen -> lastTwisty = candidates.filter { it !== chosen } }
     }
+
+    /** Πόσο μακριά από την αρχή/το τέλος που ζήτησες έμεινε η διαδρομή (m). */
+    private fun gap(r: Route, wps: List<LatLon>): Double =
+        if (r.points.isEmpty()) Double.MAX_VALUE
+        else maxOf(Geo.distance(r.points.first(), wps.first()), Geo.distance(r.points.last(), wps.last()))
+
+    private fun endsShort(r: Route, wps: List<LatLon>): Boolean = gap(r, wps) > 60.0
 
     /** Χωματόδρομοι: το προφίλ moto-dirt.brf (από το car-vario) στέλνεται ολόκληρο στο BRouter. */
     /** Οι υπόλοιπες υποψήφιες της τελευταίας διαδρομής με στροφές (τις έχουμε ήδη, δεν ξαναϋπολογίζονται). */

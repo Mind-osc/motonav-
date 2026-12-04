@@ -82,8 +82,9 @@ object SlopeLayer {
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 3f), Expression.stop(16, 8f))),
         ).also { l ->
-            val below = LocationComponentConstants.SHADOW_LAYER
-            if (style.getLayer(below) != null) style.addLayerBelow(l, below) else style.addLayer(l)
+            // Κάτω από την κουκκίδα του προορισμού (αλλιώς η κίτρινη γραμμή περνάει από πάνω της).
+            val below = listOf("moto-dest-point", LocationComponentConstants.SHADOW_LAYER).firstOrNull { style.getLayer(it) != null }
+            if (below != null) style.addLayerBelow(l, below) else style.addLayer(l)
         }
         layer.setProperties(PropertyFactory.lineGradient(gradient), PropertyFactory.visibility(Property.VISIBLE))
         (style.getSource(SRC) as? GeoJsonSource)?.setGeoJson(

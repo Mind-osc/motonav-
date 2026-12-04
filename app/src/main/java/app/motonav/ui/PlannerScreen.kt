@@ -119,6 +119,8 @@ private const val SRC_LINE = "plan-line"
 private const val SRC_OPT = "plan-opt"
 private const val SRC_OPT_LABEL = "plan-opt-label"
 private const val SRC_PTS = "plan-pts"
+private const val SRC_GAP = "plan-gap"
+private const val L_GAP = "plan-gap-line"
 private const val L_LINE_CASING = "plan-line-casing"
 private const val L_LINE = "plan-line-main"
 private const val L_OPT = "plan-opt-line"
@@ -153,6 +155,8 @@ fun PlannerScreen(
     var type by remember { mutableStateOf(RouteType.FASTEST) }
     var avoidMotorways by remember { mutableStateOf(false) }
     var avoidTolls by remember { mutableStateOf(false) }
+    var planTolls by remember { mutableStateOf<app.motonav.tolls.Tolls.Summary?>(null) }
+    var tollsOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -270,13 +274,43 @@ fun PlannerScreen(
         recompute(points.indices.toList().dropLast(1))
     }
 
+    // Διόδια στη διαδρομή (μοτοσικλέτα): όλα τα κομμάτια μαζί, μόλις τελειώσει ο υπολογισμός.
+    LaunchedEffect(legs, avoidTolls, busy) {
+        planTolls = null
+        tollsOpen = false
+        if (busy || legs.isEmpty() || avoidTolls || app.motonav.routing.Vehicle.car) return@LaunchedEffect
+        kotlinx.coroutines.delay(800)
+        val pts = ArrayList<LatLon>()
+        legs.filter { it.options.isNotEmpty() }.forEach { l -> val p = l.route.points; pts.addAll(if (pts.isEmpty()) p else p.drop(1)) }
+        if (pts.size < 2) return@LaunchedEffect
+        val cum = DoubleArray(pts.size)
+        for (i in 1 until pts.size) cum[i] = cum[i - 1] + Geo.distance(pts[i - 1], pts[i])
+        val whole = app.motonav.routing.Route(pts, pts.map { null }, cum, emptyList(), 0.0)
+        planTolls = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                app.motonav.tolls.Tolls.along(whole, app.motonav.tolls.Tolls.parse(app.motonav.net.Overpass.query(app.motonav.tolls.Tolls.query(whole), 60_000)))
+            }.getOrNull()
+        }
+    }
+
     LaunchedEffect(Unit) {
         SavedRoutes.load(context)
         if (editId != null) loadSaved(editId)
     }
 
     // ---------------------------------------------------------------- χάρτης
-    val mapView = remember { MapView(context).apply { onCreate(null) } }
+    // TextureView: ζωγραφίζεται μέσα στην οθόνη και δεν «παγώνει» πάνω από τον κύριο χάρτη (που σταματάει όσο είμαστε εδώ).
+    val mapView = remember {
+        MapView(context, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(context).textureMode(true)).apply {
+            onCreate(null)
+            // Ίδιο όριο με τον κύριο χάρτη: χωρίς αυτό ζωγραφίζει στα 120 και «κολλάει» 2–3″ στο σύρσιμο.
+            setMaximumFps(30)
+        }
+    }
+    DisposableEffect(Unit) {
+        app.motonav.map.MapBus.plannerOpen = true
+        onDispose { app.motonav.map.MapBus.plannerOpen = false }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e ->
@@ -486,6 +520,11 @@ fun PlannerScreen(
                             Spacer(Modifier.width(Space.md))
                             Text("↑ ${ascent.roundToInt()} m", style = MotoType.label, color = c.base.textMuted)
                         }
+                    }
+                    // Διόδια όλης της διαδρομής, όπως στην κάρτα προορισμού (πάτημα: κάθε σταθμός με την τιμή του).
+                    planTolls?.takeIf { it.tolls.isNotEmpty() && !busy }?.let { t ->
+                        Spacer(Modifier.width(Space.md))
+                        TollBubble(t, tollsOpen, { tollsOpen = it })
                     }
                     Spacer(Modifier.weight(1f))
                     when {
@@ -723,6 +762,15 @@ private fun installPlanLayers(s: Style, accent: Int, surface: Int, text: Int, al
     if (s.getSource(SRC_OPT) == null) s.addSource(GeoJsonSource(SRC_OPT))
     if (s.getSource(SRC_OPT_LABEL) == null) s.addSource(GeoJsonSource(SRC_OPT_LABEL))
     if (s.getSource(SRC_PTS) == null) s.addSource(GeoJsonSource(SRC_PTS))
+    if (s.getSource(SRC_GAP) == null) s.addSource(GeoJsonSource(SRC_GAP))
+    // Όπου δεν υπάρχει δρόμος ως το σημείο: διακεκομμένη.
+    s.addLayer(
+        LineLayer(L_GAP, SRC_GAP).withProperties(
+            PropertyFactory.lineColor(accent),
+            PropertyFactory.lineWidth(4f),
+            PropertyFactory.lineDasharray(arrayOf(1.2f, 1.2f)),
+        ),
+    )
     s.addLayer(
         LineLayer(L_OPT, SRC_OPT).withProperties(
             PropertyFactory.lineColor(alt),
@@ -786,6 +834,15 @@ private fun line(r: Route): LineString = LineString.fromLngLats(r.points.map { P
 private fun drawPlan(s: Style, pts: List<LatLon>, legs: List<PlanLeg>, active: Int?, selected: Int?) {
     (s.getSource(SRC_LINE) as? GeoJsonSource)?.setGeoJson(
         FeatureCollection.fromFeatures(legs.filter { it.options.isNotEmpty() }.map { Feature.fromGeometry(line(it.route)) }),
+    )
+    // Κενά ανάμεσα στο σημείο που πάτησες και στο πού ξεκινάει/τελειώνει ο δρόμος (> 30 m).
+    (s.getSource(SRC_GAP) as? GeoJsonSource)?.setGeoJson(
+        FeatureCollection.fromFeatures(legs.withIndex().filter { it.value.options.isNotEmpty() }.flatMap { (i, l) ->
+            val r = l.route
+            listOfNotNull(pts.getOrNull(i)?.let { it to r.points.first() }, pts.getOrNull(i + 1)?.let { r.points.last() to it })
+                .filter { (a, b) -> Geo.distance(a, b) > 30.0 }
+                .map { (a, b) -> Feature.fromGeometry(LineString.fromLngLats(listOf(Point.fromLngLat(a.lon, a.lat), Point.fromLngLat(b.lon, b.lat)))) }
+        }),
     )
     val leg = active?.let { legs.getOrNull(it) }
     val others = leg?.options?.withIndex()?.filter { it.index != leg.chosen }.orEmpty()

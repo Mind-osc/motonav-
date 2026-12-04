@@ -22,6 +22,9 @@ import app.motonav.i18n.trf
 /** Ό,τι βλέπει τώρα ο χάρτης: νότος, δύση, βορράς, ανατολή. Το γράφει η οθόνη του χάρτη. */
 object MapBus {
     @Volatile var visible: DoubleArray? = null
+
+    /** Ανοιχτή η σχεδίαση διαδρομής: ο κύριος χάρτης σταματάει να ζωγραφίζει (δύο χάρτες μαζί «παγώνουν»). */
+    var plannerOpen by androidx.compose.runtime.mutableStateOf(false)
 }
 
 /**

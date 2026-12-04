@@ -229,7 +229,12 @@ object CameraAlerts {
                     }
                     i++
                 }
-                if (bestD <= 35.0 && bestAlong in 0.0..range) {
+                // Κάμερα φαναριού: μόνο αν περνάς από τη διασταύρωση (≤ 20 m), όχι σε αυτοκινητόδρομο
+                // (π.χ. γέφυρα της Κηφισού πάνω από διασταύρωση με φανάρια). Ταχύτητας: ≤ 35 m.
+                val red = cam.kind == "red"
+                val maxD = if (red) 20.0 else 35.0
+                val onMotorway = red && route.roadKindAt(progressM + bestAlong) == app.motonav.routing.RoadKind.MOTORWAY
+                if (bestD <= maxD && !onMotorway && bestAlong in 0.0..range) {
                     val segBearing = Geo.bearing(pts[bestSeg], pts[minOf(bestSeg + 1, pts.lastIndex)])
                     val dirOk = cam.directionDeg?.let { angleDiff(it, segBearing) <= 70 } ?: true
                     if (dirOk && (best == null || bestAlong < best.second)) best = cam to bestAlong

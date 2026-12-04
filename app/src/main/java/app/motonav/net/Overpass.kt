@@ -24,10 +24,13 @@ object Overpass {
     /** Δεν φταίει το internet σου, φταίει ο server: τότε αξίζει να δοκιμάσουμε άλλον. */
     fun retryable(code: Int) = code == 429 || code in 500..599
 
-    fun query(q: String, readTimeoutMs: Int = 25_000): String {
+    /** [deadlineMs]: μετά από τόσο συνολικά, δεν δοκιμάζουμε άλλον server. */
+    fun query(q: String, readTimeoutMs: Int = 25_000, deadlineMs: Long = Long.MAX_VALUE): String {
         var last: Exception? = null
         val order = SERVERS.indices.map { (it + preferred) % SERVERS.size }
+        val until = if (deadlineMs == Long.MAX_VALUE) Long.MAX_VALUE else System.currentTimeMillis() + deadlineMs
         for (i in order) {
+            if (System.currentTimeMillis() > until) break
             val c = URL(SERVERS[i]).openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 7_000

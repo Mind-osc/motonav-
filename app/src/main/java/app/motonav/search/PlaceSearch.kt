@@ -214,12 +214,9 @@ class PlaceSearch(private val tomtomKey: String = "") {
             "[out:json][timeout:15];nwr(around:%d,%.5f,%.5f)%s;out center 60;",
             radiusM, near.lat, near.lon, cat.filter,
         )
-        // Η κλήση τρέχει χωριστά: αν αργήσει, σταματάμε να περιμένουμε (η σύνδεση κλείνει μόνη της στο timeout της).
+        // Το πολύ ~35″ συνολικά (μετά δεν δοκιμάζει άλλον server), χωρίς να τρέχει τίποτα μόνο του αν κλείσεις την αναζήτηση.
         try {
-            @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
-            val call = kotlinx.coroutines.GlobalScope.async(Dispatchers.IO) { app.motonav.net.Overpass.query(query, 15_000) }
-            val json = kotlinx.coroutines.withTimeoutOrNull(40_000) { call.await() }
-                ?: throw java.net.SocketTimeoutException("Overpass")
+            val json = app.motonav.net.Overpass.query(query, 15_000, deadlineMs = 25_000)
             PlaceParsers.overpass(json, near, cat.fallbackName).ifEmpty { offline }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

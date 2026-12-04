@@ -249,15 +249,9 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
     private fun fetchStreetNames(r: Route) {
         namesJob?.cancel()
         namesJob = scope.launch {
-            if (r.source == "BRouter") try {
-                app.motonav.routing.StreetNames.fill(r)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-            }
-            // Φανάρια / ΣΤΟΠ στις στροφές («Στο φανάρι, στρίψε δεξιά»), για κάθε διαδρομή.
+            // Ονόματα δρόμων (μόνο BRouter) και φανάρια/ΣΤΟΠ, σε μία ερώτηση· ό,τι ξέρουμε ήδη δεν ξαναρωτιέται.
             try {
-                app.motonav.routing.TrafficControls.fill(r)
+                app.motonav.routing.RouteOsmInfo.fill(r, names = r.source == "BRouter")
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

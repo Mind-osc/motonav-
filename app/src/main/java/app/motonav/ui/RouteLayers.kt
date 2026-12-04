@@ -44,7 +44,7 @@ object RouteLayers {
                 LineLayer(L_CASING, SRC_ROUTE).withProperties(
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                    PropertyFactory.lineWidth(zoomWidth(26f)),
+                    PropertyFactory.lineWidth(zoomWidth(26f, dirtAware = true)),
                 ),
             )
         }
@@ -54,7 +54,7 @@ object RouteLayers {
                 LineLayer(L_LINE, SRC_ROUTE).withProperties(
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                    PropertyFactory.lineWidth(zoomWidth(18f)),
+                    PropertyFactory.lineWidth(zoomWidth(18f, dirtAware = true)),
                 ),
             )
         }
@@ -125,14 +125,54 @@ object RouteLayers {
      * Πάχος γραμμής ανάλογα με το ζουμ: κοντά ([full] στο 16+), από μακριά λεπταίνει
      * για να μη «σκεπάζει» τους δρόμους γύρω.
      */
-    fun zoomWidth(full: Float): Expression = Expression.interpolate(
-        Expression.exponential(1.5f), Expression.zoom(),
-        Expression.stop(8, full * 0.22f),
-        Expression.stop(11, full * 0.35f),
-        Expression.stop(13, full * 0.55f),
-        Expression.stop(15, full * 0.8f),
-        Expression.stop(16.5, full),
-    )
+    fun zoomWidth(full: Float, dirtAware: Boolean = false): Expression {
+        // Στους χωματόδρομους (κομμάτια με dirt=true) η γραμμή είναι 25% πιο λεπτή.
+        fun w(v: Float): Expression = if (!dirtAware) Expression.literal(v) else Expression.product(
+            Expression.literal(v),
+            // Όχι match: δεν δέχεται true/false ως τιμή, και τότε όλη η γραμμή έπεφτε στο 1 px.
+            Expression.switchCase(Expression.bool(Expression.get("dirt"), Expression.literal(false)), Expression.literal(0.75f), Expression.literal(1f)),
+        )
+        return Expression.interpolate(
+            Expression.exponential(1.5f), Expression.zoom(),
+            // Από μακριά ~30% πιο χοντρή από πριν (να φαίνεται στην προεπισκόπηση), κοντά ίδια.
+            // Από πολύ μακριά (όλη η Ελλάδα, προεπισκόπηση) δεν λεπταίνει άλλο: ~7 px, να φαίνεται.
+            Expression.stop(9, w(full * 0.4f)),
+            Expression.stop(11, w(full * 0.48f)),
+            Expression.stop(13, w(full * 0.62f)),
+            Expression.stop(15, w(full * 0.8f)),
+            Expression.stop(16.5, w(full)),
+        )
+    }
+
+    /**
+     * Η γραμμή της διαδρομής σε κομμάτια: χωματόδρομος (dirt=true) ή όχι, για να λεπταίνει μόνο εκεί.
+     * [pts] με τα μέτρα τους από την αρχή ([alongOf]). Χωρίς χωματόδρομο: μία γραμμή, όπως πριν.
+     */
+    private fun routeGeo(route: Route, pts: List<LatLon>, alongOf: (Int) -> Double): FeatureCollection {
+        fun line(p: List<LatLon>) = LineString.fromLngLats(p.map { Point.fromLngLat(it.lon, it.lat) })
+        val kinds = route.roadKinds
+        if (kinds.none { it.second == app.motonav.routing.RoadKind.DIRT }) return FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(line(pts))))
+        val out = ArrayList<Feature>()
+        var k = 0
+        fun dirtAt(m: Double): Boolean {
+            while (k < kinds.size - 1 && kinds[k].first < m) k++
+            return kinds[k].second == app.motonav.routing.RoadKind.DIRT
+        }
+        var run = arrayListOf(pts[0])
+        var runDirt = dirtAt(alongOf(0) + 0.5)
+        for (i in 1 until pts.size) {
+            // Το κομμάτι i-1 → i ανήκει στο είδος του μέσου του.
+            val d = dirtAt((alongOf(i - 1) + alongOf(i)) / 2)
+            if (d != runDirt && run.size >= 2) {
+                out += Feature.fromGeometry(line(run)).apply { addBooleanProperty("dirt", runDirt) }
+                run = arrayListOf(pts[i - 1])
+            }
+            runDirt = d
+            run.add(pts[i])
+        }
+        if (run.size >= 2) out += Feature.fromGeometry(line(run)).apply { addBooleanProperty("dirt", runDirt) }
+        return FeatureCollection.fromFeatures(out)
+    }
 
     private const val L_ARROWS = "moto-route-arrows"
     private const val L_STOP_NUM = "moto-stop-num"
@@ -208,7 +248,7 @@ object RouteLayers {
         val edge = marker.lineOutlineColor ?: c.base.bg.toArgb()
         (style.getLayer(L_CASING) as? LineLayer)?.setProperties(
             PropertyFactory.lineColor(edge),
-            PropertyFactory.lineWidth(zoomWidth(18f + 2 * marker.lineOutlineDp)),
+            PropertyFactory.lineWidth(zoomWidth(18f + 2 * marker.lineOutlineDp, dirtAware = true)),
             PropertyFactory.lineOpacity(if (marker.lineOutlineDp <= 0f) 0f else 1f),
         )
         (style.getLayer(L_LINE) as? LineLayer)?.setProperties(PropertyFactory.lineColor(line))
@@ -230,8 +270,7 @@ object RouteLayers {
         if (route == null) {
             src.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
         } else {
-            val line = LineString.fromLngLats(route.points.map { Point.fromLngLat(it.lon, it.lat) })
-            src.setGeoJson(Feature.fromGeometry(line))
+            if (route.points.size >= 2) src.setGeoJson(routeGeo(route, route.points) { route.cumulative[it] })
         }
     }
 
@@ -247,7 +286,9 @@ object RouteLayers {
             src.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
             return
         }
-        src.setGeoJson(Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) })))
+        val off = pts.size - (route.points.size - from)
+        val startM = route.cumulative[from.coerceAtMost(route.points.size - 1)]
+        src.setGeoJson(routeGeo(route, pts) { i -> if (i < off) startM - 1.0 else route.cumulative[from + i - off] })
     }
 
     /**
@@ -275,7 +316,7 @@ object RouteLayers {
             src.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
             return
         }
-        src.setGeoJson(Feature.fromGeometry(LineString.fromLngLats(pts.map { Point.fromLngLat(it.lon, it.lat) })))
+        src.setGeoJson(routeGeo(route, pts) { i -> if (i == 0) a else route.cumulative[lo + i - 1] })
     }
 
     private const val SRC_ALT = "moto-alt"
@@ -369,6 +410,27 @@ object RouteLayers {
             Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply { if (numbered) addStringProperty("n", "${i + 1}") }
         } + listOfNotNull(dest).map { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
         src.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    private const val SRC_GAP = "moto-route-gap"
+    private const val L_GAP = "moto-route-gap-line"
+
+    /** Διακεκομμένη γραμμή εκεί που δεν υπάρχει δρόμος ως το σημείο (μόνο για κενά > 30 m). */
+    fun setGap(style: Style, pairs: List<Pair<LatLon, LatLon>>) {
+        if (style.getSource(SRC_GAP) == null) style.addSource(GeoJsonSource(SRC_GAP))
+        if (style.getLayer(L_GAP) == null) {
+            val layer = LineLayer(L_GAP, SRC_GAP).withProperties(
+                PropertyFactory.lineColor(marker.lineColor ?: android.graphics.Color.parseColor("#4F8CFF")),
+                PropertyFactory.lineWidth(zoomWidth(7f)),
+                PropertyFactory.lineDasharray(arrayOf(1.2f, 1.2f)),
+                PropertyFactory.lineCap(Property.LINE_CAP_BUTT),
+            )
+            if (style.getLayer(L_DEST) != null) style.addLayerBelow(layer, L_DEST) else addBelowPuck(style, layer)
+        }
+        val features = pairs.filter { (a, b) -> app.motonav.geo.Geo.distance(a, b) > 30.0 }.map { (a, b) ->
+            Feature.fromGeometry(LineString.fromLngLats(listOf(Point.fromLngLat(a.lon, a.lat), Point.fromLngLat(b.lon, b.lat))))
+        }
+        (style.getSource(SRC_GAP) as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     private fun addBelowPuck(style: Style, layer: Layer) {

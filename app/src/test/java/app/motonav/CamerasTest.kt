@@ -83,4 +83,23 @@ class CamerasTest {
         assertNull(CameraParser.maxspeed("none"))
         assertTrue(CameraAlerts.angleDiff(350.0, 10.0) in 19.9..20.1)
     }
+
+    @Test
+    fun redLightCamerasOnlyWhenYouPassTheJunction() {
+        // Διαδρομή 1 km προς βορρά.
+        val pts = (0..10).map { north(it * 100.0) }
+        val cum = DoubleArray(pts.size) { it * 100.0 }
+        fun route(kind: app.motonav.routing.RoadKind) = Route(pts, pts.map { null }, cum, emptyList(), 60.0, roadKinds = listOf(1000.0 to kind))
+        fun east(p: LatLon, m: Double) = LatLon(p.lat, p.lon + m / (111_320.0 * Math.cos(Math.toRadians(p.lat))))
+        val red15 = SpeedCamera("r15", east(north(200.0), 15.0).lat, east(north(200.0), 15.0).lon, kind = "red")
+        val red28 = SpeedCamera("r28", east(north(200.0), 28.0).lat, east(north(200.0), 28.0).lon, kind = "red")
+        val speed28 = SpeedCamera("s28", east(north(250.0), 28.0).lat, east(north(250.0), 28.0).lon)
+        val city = route(app.motonav.routing.RoadKind.MAIN)
+        assertEquals("r15", CameraAlerts.ahead(here, 0.0, listOf(red15), city, 0.0)!!.first.id)
+        // 28 m από τη γραμμή: φαναριού όχι, ταχύτητας ναι.
+        assertNull(CameraAlerts.ahead(here, 0.0, listOf(red28), city, 0.0))
+        assertEquals("s28", CameraAlerts.ahead(here, 0.0, listOf(speed28), city, 0.0)!!.first.id)
+        // Σε αυτοκινητόδρομο (γέφυρα πάνω από διασταύρωση): καμία κάμερα φαναριού.
+        assertNull(CameraAlerts.ahead(here, 0.0, listOf(red15), route(app.motonav.routing.RoadKind.MOTORWAY), 0.0))
+    }
 }
