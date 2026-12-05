@@ -28,7 +28,7 @@ Maps from OpenStreetMap. Big buttons for gloves. The whole app is in English and
 ### Steps
 1. **Streetwolf**: on the phone, open this repo's **Releases** (on the right of the page, or add `/releases/latest` to the address) and tap `moto-nav.apk`.
 2. The first time, Android asks for the «Install unknown apps» permission for the browser. Allow it.
-3. Open Streetwolf and allow **location** (and notifications, for navigation with the screen off). The first time a **setup guide** walks you through language, screen layout, colours, maps and voice (again from Settings → More → Setup guide).
+3. Open Streetwolf and allow **location** (and notifications, for navigation with the screen off). The first time a **setup guide** walks you through language, screen layout, colours, maps and voice (again from Settings → More → Setup guide). From the maps screen you continue with «Next». The map starts clean: «next on route» and places for riders are off until you turn them on. What changed in every version: Settings → «What's new».
 4. **Offline**: Settings → Map → Offline maps → «Download routing data for Greece» (~186 MB, once, on Wi‑Fi) and «All of Greece». For trips abroad: «Other countries».
 5. **Language**: Settings → More → **Ελληνικά | English** (the first time it follows the phone's language).
 6. Later versions install over the old one, without uninstalling. The app tells you itself («New version → Install»), or Settings → «Check for a new version», which downloads it and opens the installer.
@@ -153,7 +153,7 @@ Settings → More → **Backup** → «Save backup». On the new phone: «Restor
 - **Points of interest** on the map per category (food, cafés, shops, pharmacies, ATMs, parking, toilets, lodging, sights), offline too.
 - **Mountain relief**, peaks with elevation, contours, **dirt roads** dashed.
 - **Live traffic** on the route (fading, where there is delay) and, with a switch, **on all roads**.
-- **Places for riders** from OpenStreetMap, with photos.
+- **Places for riders** from OpenStreetMap, with photos (off at first; turn them on in Settings or Quick actions).
 - **Offline maps**: Greece (main roads), the area you're looking at in full detail, and **19 countries** for travel (Balkans, Turkey, Cyprus, Italy, Austria, Switzerland, Germany, Czechia, Slovakia, Hungary, Slovenia and more). Each country comes with **map, routing and search**. They update themselves every month on Wi‑Fi.
 - **Bookmarks** as coloured dots; tap = route there.
 - ⚑ **Mistake on the map?** Note to OpenStreetMap from the destination card.

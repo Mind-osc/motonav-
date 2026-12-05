@@ -58,6 +58,19 @@ object WhatsNew {
 
     val entries = listOf(
         Entry(
+            19, tr("Καθαρή πρώτη εγκατάσταση"),
+            added = listOf(
+                tr("Τα «επόμενα στη διαδρομή» (⛽ ☕ 🍴 …) σε σειρά που σέρνεται: δεν στριμώχνονται πια"),
+                tr("Οδηγός πρώτης χρήσης: «Επόμενο» και μέσα στους χάρτες, για να τον ολοκληρώσεις"),
+                tr("Μικρότερο βελάκι, και 90% μέγεθος σε μικρές οθόνες"),
+                tr("Ρυθμίσεις → «Τι νέο υπάρχει»: όλες οι εκδόσεις, όποτε θες"),
+            ),
+            fixed = listOf(
+                tr("Νέα εγκατάσταση: το επιταχυνσιόμετρο μπαίνει δίπλα στα κουμπιά, όχι πάνω τους"),
+                tr("Νέα εγκατάσταση: «επόμενα στη διαδρομή» και μέρη για μηχανόβιους κλειστά (τα ανοίγεις από τις ρυθμίσεις)"),
+            ),
+        ),
+        Entry(
             18, tr("Σχεδίαση, χωματόδρομοι και κάμερες"),
             added = listOf(
                 tr("Διόδια και στη σχεδίαση διαδρομής: πάτα τη φυσαλίδα «+€…» για κάθε σταθμό"),
@@ -254,18 +267,37 @@ object WhatsNew {
     }
 }
 
-@OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
+/** Μετά από ενημέρωση: μόνο όσα δεν έχεις δει, μία φορά. */
 @Composable
 fun WhatsNewOverlay() {
     val context = LocalContext.current
     val items = remember { WhatsNew.pending(context) }
     if (items.isEmpty()) return
+    var closed by remember { mutableStateOf(false) }
+    if (closed) return
+    // Μόλις κλείσει (τέλος του «μαζέματος»), δεν ξαναβγαίνει.
+    WhatsNewPanel(items, delayMillis = 600) { WhatsNew.markSeen(context); closed = true }
+}
+
+/** Από τις Ρυθμίσεις: όλο το ιστορικό, νεότερο πάνω, με scroll. */
+@Composable
+fun WhatsNewHistoryDialog(onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        WhatsNewPanel(WhatsNew.entries, delayMillis = 0, onDone = onDismiss)
+    }
+}
+
+@OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
+@Composable
+private fun WhatsNewPanel(items: List<WhatsNew.Entry>, delayMillis: Long, onDone: () -> Unit) {
     val shown = remember { MutableTransitionState(false) }
     var opened by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(600); opened = true; shown.targetState = true }
+    LaunchedEffect(Unit) { if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis); opened = true; shown.targetState = true }
     val done = opened && !shown.targetState && !shown.currentState && shown.isIdle
-    // Μόλις κλείσει (τέλος του «μαζέματος»), δεν ξαναβγαίνει.
-    LaunchedEffect(done) { if (done) WhatsNew.markSeen(context) }
+    LaunchedEffect(done) { if (done) onDone() }
     if (done) return
     val c = LocalAppColors.current
     val close = { shown.targetState = false }

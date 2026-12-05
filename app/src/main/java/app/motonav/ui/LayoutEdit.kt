@@ -157,6 +157,8 @@ fun Modifier.movable(
      * απόσταση από πάνω) και δεν αλλάζει πια με το τι άλλο έχει η οθόνη.
      */
     autoDy: Float? = null,
+    /** Όπως το [autoDy], για την οριζόντια θέση (dp, αρνητικό = προς τα αριστερά). */
+    autoDx: Float? = null,
 ): Modifier = composed {
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val p = LayoutPrefs.get(id, landscape)
@@ -172,6 +174,8 @@ fun Modifier.movable(
     val safeB = safe.getBottom(density).toFloat()
     val auto by androidx.compose.runtime.rememberUpdatedState(autoDy)
     fun effDy(pl: Placement) = auto?.takeIf { !pl.pinned } ?: pl.dy
+    val autoX by androidx.compose.runtime.rememberUpdatedState(autoDx)
+    fun effDx(pl: Placement) = autoX?.takeIf { !pl.pinned } ?: pl.dx
     var m: Modifier = this
     androidx.compose.runtime.DisposableEffect(id) { onDispose { LayoutPrefs.shapes.remove(id); LayoutPrefs.hiddenIds.remove(id) } }
     if (p.hidden && !editing) {
@@ -181,7 +185,7 @@ fun Modifier.movable(
     }
     m = m
         // yRange/xRange (dp): όριο μετακίνησης, π.χ. τα zoom να μένουν μέσα στην οθόνη.
-        .offset { IntOffset(((xRange?.let { p.dx.coerceIn(it) } ?: p.dx) * density.density).roundToInt(), ((yRange?.let { effDy(p).coerceIn(it) } ?: effDy(p)) * density.density).roundToInt()) }
+        .offset { IntOffset(((xRange?.let { effDx(p).coerceIn(it) } ?: effDx(p)) * density.density).roundToInt(), ((yRange?.let { effDy(p).coerceIn(it) } ?: effDy(p)) * density.density).roundToInt()) }
         .graphicsLayer {
             scaleX = p.scale
             scaleY = p.scale
@@ -240,10 +244,10 @@ fun Modifier.movable(
                             val sx = slide(start, shift, Offset(want.x, 0f), obstacles, LayoutPrefs.screen)
                             val sy = slide(start, shift + Offset(sx, 0f), Offset(0f, want.y), obstacles, LayoutPrefs.screen)
                             val k = 1f / density.density
-                            val before = LayoutPrefs.get(id, landscape).let { it.copy(dy = effDy(it)) }
+                            val before = LayoutPrefs.get(id, landscape).let { it.copy(dx = effDx(it), dy = effDy(it)) }
                             LayoutPrefs.update(id, landscape) { old ->
                                 // Πρώτο σύρσιμο στοιχείου με αυτόματη θέση: ξεκινάμε από εκεί που φαίνεται τώρα.
-                                val it = if (auto != null && !old.pinned) old.copy(dy = auto!!, pinned = true) else old
+                                val it = if ((auto != null || autoX != null) && !old.pinned) old.copy(dx = autoX ?: old.dx, dy = auto ?: old.dy, pinned = true) else old
                                 val ny = it.dy + sy * k
                                 val nx = it.dx + sx * k
                                 it.copy(dx = xRange?.let { r -> nx.coerceIn(r) } ?: nx, dy = yRange?.let { r -> ny.coerceIn(r) } ?: ny)

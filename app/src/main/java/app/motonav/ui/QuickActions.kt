@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -345,7 +346,8 @@ fun NextPoisBar(next: List<RoutePoi>, progressM: Double, onPick: (RoutePoi) -> U
         }
         return
     }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+    // Όσα δεν χωράνε τα βλέπεις σέρνοντας τη σειρά (πριν, το τελευταίο «στριμωχνόταν» και παραμορφωνόταν).
+    Row(modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
         next.forEach { p ->
             Surface(
                 shape = RoundedCornerShape(Radius.md),
@@ -356,7 +358,7 @@ fun NextPoisBar(next: List<RoutePoi>, progressM: Double, onPick: (RoutePoi) -> U
                 Row(Modifier.heightIn(min = 40.dp).padding(horizontal = Space.sm), verticalAlignment = Alignment.CenterVertically) {
                     Text(p.kind.emoji, fontSize = 16.sp)
                     Spacer(Modifier.width(4.dp))
-                    Text(km(p.alongM - progressM), style = MotoType.label.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = c.base.text)
+                    Text(km(p.alongM - progressM), style = MotoType.label.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = c.base.text, maxLines = 1, softWrap = false)
                 }
             }
         }

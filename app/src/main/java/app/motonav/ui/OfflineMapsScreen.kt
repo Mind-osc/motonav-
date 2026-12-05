@@ -44,7 +44,7 @@ import app.motonav.i18n.trf
 
 /** Ρυθμίσεις → Χάρτες χωρίς internet. */
 @Composable
-fun OfflineMapsScreen(onBack: () -> Unit) {
+fun OfflineMapsScreen(onBack: () -> Unit, onContinue: (() -> Unit)? = null) {
     val c = LocalAppColors.current
     val context = LocalContext.current
     LaunchedEffect(Unit) { OfflineMaps.refresh(context, resume = true) }
@@ -203,6 +203,13 @@ fun OfflineMapsScreen(onBack: () -> Unit) {
                         )
                     }
                 }
+            }
+            // Από τον οδηγό πρώτης χρήσης: «Επόμενο» για να συνεχίσεις τον οδηγό (η λήψη συνεχίζει από πίσω).
+            if (onContinue != null) {
+                TextChoice(
+                    tr("Επόμενο"), selected = true, onClick = onContinue,
+                    modifier = Modifier.fillMaxWidth().padding(start = Space.lg, end = Space.lg, bottom = Space.lg),
+                )
             }
         }
         }

@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
             var plannerEdit by rememberSaveable { mutableStateOf<String?>(null) }
             var settingsPage by rememberSaveable { mutableStateOf("main") }
             val ctxApp = this@MainActivity
+            var offlineNext by remember { mutableStateOf<(() -> Unit)?>(null) }
             var showOnboarding by rememberSaveable { mutableStateOf(shot == null && app.motonav.ui.Onboarding.shouldShow(ctxApp)) }
             if (shot != null) androidx.compose.runtime.LaunchedEffect(Unit) {
                 // Δύο φορές: η εφαρμογή γράφει κι αυτή τις ρυθμίσεις στο ξεκίνημα και μπορεί να τις ξαναγράψει.
@@ -336,8 +337,16 @@ class MainActivity : ComponentActivity() {
                             theme = settings,
                             onDisplay = { d -> scope.launch { repo.saveDisplay(d) } },
                             onTheme = { t -> scope.launch { repo.save(t) } },
-                            onOpenOffline = { showOnboarding = false; showOffline = true },
+                            onOpenOffline = { next -> offlineNext = next },
                             onDone = { showOnboarding = false; app.motonav.ui.Onboarding.markDone(ctxApp) },
+                        )
+                    }
+                    // Χάρτες ανοιγμένοι από τον οδηγό: από πάνω του, με «Επόμενο» που συνεχίζει τον οδηγό.
+                    offlineNext?.let { next ->
+                        BackHandler { offlineNext = null }
+                        if (!inPip) app.motonav.ui.OfflineMapsScreen(
+                            onBack = { offlineNext = null },
+                            onContinue = { offlineNext = null; next() },
                         )
                     }
                     // «Τι νέο υπάρχει» μία φορά μετά από ενημέρωση.

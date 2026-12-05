@@ -77,7 +77,8 @@ data class DisplayPrefs(
     /** Χρώμα της γραμμής ανάλογα με την κλίση του δρόμου. */
     val slopeColors: Boolean = false,
     /** «Επόμενα σημεία στη διαδρομή»: ποια είδη (ονόματα του RoutePoiKind). Κενό = κλειστό. */
-    val nextPois: Set<String> = setOf("FUEL", "CAFE", "FOOD", "WATER"),
+    /** Καινούργια εγκατάσταση: κανένα (τα ανοίγεις από τις ρυθμίσεις). */
+    val nextPois: Set<String> = emptySet(),
     /** Αποφυγές: πλοία, κύριοι δρόμοι, πολύ στενοί δρόμοι, χωματόδρομοι. */
     val avoidFerries: Boolean = false,
     val avoidMain: Boolean = false,
@@ -214,14 +215,15 @@ class SettingsRepo(private val context: Context) {
             powerSave = p[powerKey] ?: false,
             navTilt = p[tiltKey] ?: 56,
             slopeColors = p[slopeKey] ?: false,
-            nextPois = p[nextPoisKey]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: setOf("FUEL", "CAFE", "FOOD", "WATER"),
+            nextPois = p[nextPoisKey]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             avoidFerries = p[avFerryKey] ?: false,
             avoidMain = p[avMainKey] ?: false,
             avoidNarrow = p[avNarrowKey] ?: false,
             avoidUnpaved = p[avUnpavedKey] ?: false,
             keyMap = p[keyMapKey] ?: "",
             customStatus = p[statusKey] ?: true,
-            uiScale = p[scaleKey] ?: 1f,
+            // Μικρή οθόνη (< 400 dp πλάτος): ξεκινάμε στο 90%, αλλιώς όλα φαίνονται «ζουμαρισμένα».
+            uiScale = p[scaleKey] ?: if (context.resources.configuration.smallestScreenWidthDp in 1 until 400) 0.9f else 1f,
             roadColors = p[roadColorsKey] ?: true,
             edgeWarnings = p[edgeKey] ?: true,
             overspeedGlow = p[overGlowKey] ?: true,

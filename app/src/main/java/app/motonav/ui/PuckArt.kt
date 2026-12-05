@@ -30,7 +30,7 @@ enum class PuckShape(val label: String) {
 /** Τι διαλέγεις για το βελάκι και τη γραμμή. Χρώμα null = το χρώμα του θέματος. */
 data class MarkerPrefs(
     val shape: PuckShape = PuckShape.CLASSIC,
-    val sizeDp: Int = 84,
+    val sizeDp: Int = 63, // 25% μικρότερο από το παλιό 84
     val fill: Int? = null,
     val outline: Boolean = true,
     val outlineColor: Int = Color.WHITE,

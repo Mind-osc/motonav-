@@ -77,12 +77,13 @@ object Onboarding {
 enum class LayoutPreset(val title: String, val desc: String) {
     MINIMAL(tr("Μίνιμαλ"), tr("Μόνο τα απαραίτητα: οδηγία, ταχύτητα, άφιξη. Καθαρός χάρτης.")),
     CLASSIC(tr("Κλασική"), tr("Οδηγία, ταχύτητα με πυξίδα, υψόμετρο, κάμερες, βενζίνη.")),
-    PRO(tr("Pro"), tr("Όλα: κλίση, επιτάχυνση g, 0–100, κουμπιά zoom, μέρη για μηχανόβιους."));
+    PRO(tr("Pro"), tr("Όλα: κλίση, επιτάχυνση g, 0–100, κουμπιά zoom."));
 
     fun apply(d: DisplayPrefs): DisplayPrefs = when (this) {
         MINIMAL -> d.copy(showLean = false, showCompass = true, showAltitude = false, showGMeter = false, showSpots = false, zoomButtons = false)
         CLASSIC -> d.copy(showLean = false, showCompass = true, showAltitude = true, showGMeter = false, showSpots = false, zoomButtons = false)
-        PRO -> d.copy(showLean = true, showCompass = true, showAltitude = true, showGMeter = true, showSpots = true, zoomButtons = true)
+        // Τα «μέρη για μηχανόβιους» (εικονίδια στον χάρτη) τα ανοίγεις μόνος σου: καθαρός χάρτης στην πρώτη εγκατάσταση.
+        PRO -> d.copy(showLean = true, showCompass = true, showAltitude = true, showGMeter = true, showSpots = false, zoomButtons = true)
     }
 }
 
@@ -92,7 +93,8 @@ fun OnboardingScreen(
     theme: ThemeSettings,
     onDisplay: (DisplayPrefs) -> Unit,
     onTheme: (ThemeSettings) -> Unit,
-    onOpenOffline: () -> Unit,
+    /** Ανοίγει τους χάρτες πάνω από τον οδηγό· το όρισμα πάει στο επόμενο βήμα («Επόμενο» στους χάρτες). */
+    onOpenOffline: (next: () -> Unit) -> Unit,
     onDone: () -> Unit,
 ) {
     val c = LocalAppColors.current
@@ -174,7 +176,7 @@ fun OnboardingScreen(
                             tr("Κατέβασε τη χώρα σου με Wi‑Fi: χάρτης, διαδρομές και αναζήτηση δουλεύουν και χωρίς σήμα. Χωρίς internet βρίσκει δρόμους, πόλεις και ΤΚ· οι αριθμοί σπιτιών θέλουν internet."),
                             style = MotoType.body, color = c.base.textMuted,
                         )
-                        TextChoice(tr("Κατέβασε χώρα"), selected = true, onClick = { Onboarding.markDone(context); onOpenOffline() }, modifier = Modifier.fillMaxWidth())
+                        TextChoice(tr("Κατέβασε χώρα"), selected = true, onClick = { onOpenOffline { step++ } }, modifier = Modifier.fillMaxWidth())
                         Text(tr("Ή αργότερα: Ρυθμίσεις → Χάρτης → Χάρτες χωρίς internet."), style = MotoType.label, color = c.base.textMuted)
                     }
                     else -> {

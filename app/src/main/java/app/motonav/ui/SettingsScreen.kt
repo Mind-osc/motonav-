@@ -197,6 +197,9 @@ fun SettingsScreen(
                 Spacer(Modifier.heightIn(min = Space.sm))
                 EmailButton()
                 DonateButton()
+                var history by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                TextChoice(tr("Τι νέο υπάρχει"), selected = false, onClick = { history = true }, modifier = Modifier.fillMaxWidth())
+                if (history) WhatsNewHistoryDialog { history = false }
                 val updScope = androidx.compose.runtime.rememberCoroutineScope()
                 var checking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
                 val avail = app.motonav.update.Updater.available

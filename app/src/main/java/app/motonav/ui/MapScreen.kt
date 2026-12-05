@@ -1932,7 +1932,11 @@ fun MapScreen(
                     GBar(
                         instruments, resetG, if (landscape) sizes.speedBox * 1.15f else sizes.smallButton,
                         Modifier
-                            .movable("g", tr("Επιτάχυνση g"), yRange = 0f..yMax, parts = gBarParts(!landscape, LocalDensity.current.density), autoDy = autoDy)
+                            .movable(
+                                "g", tr("Επιτάχυνση g"), yRange = 0f..yMax, parts = gBarParts(!landscape, LocalDensity.current.density), autoDy = autoDy,
+                                // Όρθιο: αριστερά από τη στήλη των κουμπιών (κουμπί + κενό), όχι πάνω της.
+                                autoDx = if (besideButtons) -(sizes.smallButton + Space.sm).value else null,
+                            )
                             .height(gH),
                         portrait = !landscape,
                     )
