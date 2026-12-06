@@ -153,6 +153,7 @@
     setTimeout(drawPuck, 0);
     map.on("click", "alts", (e) => { const i = e.features[0].properties.i; if (S.alts[i]) pickAlt(i); });
     map.on("click", "nogo-fill", (e) => {
+      if (S.planner) return;
       const i = e.features[0].properties.i;
       if (i == null || !confirm("Διαγραφή της περιοχής αποφυγής;")) return;
       S.nogos.splice(i, 1); store.set("nogos", S.nogos); drawNogos(); if (S.dest) plan();
@@ -489,6 +490,10 @@
     loop.textContent = "🔁 Κυκλική βόλτα";
     loop.onclick = loopDialog;
     box.appendChild(loop);
+    const pl = document.createElement("button");
+    pl.textContent = "✏️ Σχεδίαση διαδρομής";
+    pl.onclick = () => { $("search").classList.add("hidden"); App.planner.open(); };
+    box.appendChild(pl);
   }
   function renderSearchHome() {
     const box = $("searchHome");
@@ -644,7 +649,7 @@
   let pressPin = null;
   function closePop() { $("pop").classList.add("hidden"); if (pressPin) { pressPin.remove(); pressPin = null; } }
   async function openPop(p, name) {
-    if (S.nav) return;
+    if (S.nav || S.planner) return;
     pressAt = p;
     if (name) p.name = name;
     $("popTitle").textContent = name || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
@@ -1607,12 +1612,12 @@
 
   // ---------- Για τις ρυθμίσεις (settings.js) ----------
   window.App = {
-    P, S, DEF, store, setPref, toast, esc, map, plan, setDest, say, startGps, enableSensors, shareUrl, drawFavs, Phrases, fixHooks,
+    P, S, DEF, store, setPref, toast, esc, map, plan, setDest, say, startGps, enableSensors, shareUrl, drawFavs, Phrases, fixHooks, firstLabel, accentNow: () => accentNow(), opts,
     zoomBy(d) { if (S.nav) { S.zoomBias = Math.max(-4, Math.min(3, (S.zoomBias || 0) + d)); zNow = (zNow || map.getZoom()) + d; } else map.easeTo({ zoom: map.getZoom() + d, duration: 250 }); },
     resetLean() { leanZero = leanZero + leanNow; leanNow = 0; store.set("leanZero", leanZero); leanMax = { l: 0, r: 0 }; },
     lists() { return store.get("lists", [{ name: "Αγαπημένα", color: "#F59E0B", items: [] }]); },
     saveLists(l) { store.set("lists", l); drawFavs(); },
-    drawPuck, darker, accentNow: () => accentNow(),
+    drawPuck, darker,
     addFavorite(p) { window.Settings.addFavorite(p); },
     followTrack(points, name) {
       if (points.length < 2) return;

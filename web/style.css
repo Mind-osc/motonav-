@@ -328,3 +328,22 @@ body.layout-edit .dragging { opacity: .8; cursor: grabbing; }
 .cat-pin span { transform: rotate(45deg); line-height: 1; }
 .rad { padding: 4px 2px 10px; } .rad-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .cat-pill { cursor: pointer; }
+/* Σχεδίαση διαδρομής */
+body.planner-on #rightCol, body.planner-on #gauge, body.planner-on #card, body.planner-on #navLeft, body.planner-on .gbar, body.planner-on #pop,
+body.planner-on #catPill, body.planner-on #install, body.planner-on .pills { display: none !important; }
+.planner .pl-top { position: fixed; z-index: 8; top: 0; left: 0; right: 0; display: flex; gap: 10px; align-items: center;
+  padding: calc(var(--st) + 8px) calc(var(--sr) + 10px) 8px calc(var(--sl) + 10px); background: linear-gradient(var(--bg), transparent); }
+.planner .pl-top input { flex: 1; min-width: 0; height: 48px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0 14px; font-size: 16px; }
+.planner .pl-res { position: fixed; z-index: 9; top: calc(var(--st) + 64px); left: calc(var(--sl) + 10px); right: calc(var(--sr) + 10px); max-height: 50vh; overflow: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 4px; }
+.planner .pl-panel { position: fixed; z-index: 8; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border); border-radius: 20px 20px 0 0;
+  padding: 12px calc(var(--sr) + 12px) calc(var(--sb) + 12px) calc(var(--sl) + 12px); zoom: var(--ui); }
+.pl-hint { font-size: 14px; color: var(--muted); margin-bottom: 6px; min-height: 18px; }
+.pl-sum { display: flex; gap: 12px; align-items: baseline; font-size: 18px; margin-bottom: 8px; min-height: 22px; }
+.pl-types, .pl-tools { display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap; margin-bottom: 8px; scrollbar-width: none; }
+.pl-types button, .pl-tools button { flex: none; white-space: nowrap; }
+.pl-types button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.pl-tools button:disabled { opacity: .4; }
+.pl-sep { width: 1px; background: var(--border); flex: none; margin: 4px 2px; }
+.pl-actions { display: flex; gap: 10px; } .pl-actions .btn { flex: 1; }
+@media (orientation: landscape) and (min-width: 700px) { .planner .pl-panel { right: auto; width: 460px; border-radius: 0 20px 0 0; } }

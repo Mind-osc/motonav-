@@ -77,6 +77,7 @@
       link(g, "Κάμερες και ειδοποιήσεις", "Κάμερες, φωτισμός ορίου, φωνή ορίου, βενζίνη, καιρός", () => open("cameras"));
       link(g, "Φωνή πλοήγησης", "Ελληνικά ή English · φωνή του κινητού ή ElevenLabs", () => open("voice"));
       g = group(body);
+      link(g, "Σχεδίαση διαδρομής", "Πατάς σημεία στον χάρτη, διαλέγεις εναλλακτικές, την αποθηκεύεις", () => { $("settings").classList.add("hidden"); A.planner.open(); });
       link(g, "Ημερολόγιο διαδρομών", "Καταγραφή με παύση, χιλιόμετρα, κλίσεις, GPX", () => open("trips"));
       link(g, "Σελιδοδείκτες και διαδρομές", "Λίστες μερών με χρώματα, αποθηκευμένες διαδρομές, GPX/KML/GeoJSON", () => open("bookmarks"));
       g = group(body);
@@ -398,14 +399,16 @@
       const saved = store.get("saved", []);
       const list = document.createElement("div");
       list.className = "list";
-      if (!saved.length) list.innerHTML = '<div class="foot">Καμία ακόμα. Πάτα 💾 στην κάρτα μιας διαδρομής.</div>';
+      if (!saved.length) list.innerHTML = '<div class="foot">Καμία ακόμα. Πάτα 💾 στην κάρτα μιας διαδρομής, ή φτιάξε μία: Ρυθμίσεις → Σχεδίαση διαδρομής.</div>';
       saved.forEach((it) => {
         const el = document.createElement("div");
         el.className = "item";
         const type = { fast: "Γρήγορη", twisty: "Στροφές", dirt: "Χώμα", traffic: "Κίνηση" }[it.type] || "";
         el.innerHTML = `<span class="t">${esc(it.name)}<small>${type}${it.km ? ` · ${String(it.km).replace(".", ",")} km` : ""}${it.stops && it.stops.length ? ` · ${it.stops.length} στάσεις` : ""}</small></span>
-          <button class="act">Ακολούθησε</button><button class="act" aria-label="Διαγραφή">🗑</button>`;
-        const [go, del] = el.querySelectorAll("button");
+          ${it.plan ? '<button class="act" aria-label="Επεξεργασία">✏️</button>' : ""}<button class="act">Ακολούθησε</button><button class="act" aria-label="Διαγραφή">🗑</button>`;
+        const bs = Array.from(el.querySelectorAll("button"));
+        if (it.plan) bs.shift().onclick = () => { $("settings").classList.add("hidden"); A.planner.open(it); };
+        const [go, del] = bs;
         go.onclick = () => { $("settings").classList.add("hidden"); if (it.track) A.followTrack(it.track, it.name); else A.openRoute(it); };
         del.onclick = () => { if (confirm(`Διαγραφή «${it.name}»;`)) { store.set("saved", store.get("saved", []).filter((x) => x.id !== it.id)); open("bookmarks"); } };
         list.appendChild(el);
@@ -514,6 +517,11 @@
 
   // ---------- «Τι νέο υπάρχει» (μία φορά μετά από αλλαγή) ----------
   const NEWS = [
+    { id: 9, title: "Σχεδίαση διαδρομής", added: [
+      "Νέο: Σχεδίαση διαδρομής (Ρυθμίσεις, ή «✏️» στην αναζήτηση). Πατάς σημεία στον χάρτη ή τα ψάχνεις, κάθε κομμάτι βγάζει εναλλακτικές",
+      "Γρήγορη / Στροφές / Χώμα, χωρίς εθνικές ή διόδια, κυκλική, ανάποδα, αναίρεση, σβήσιμο σημείου (πάτα το)",
+      "Σύνολο χιλιομέτρων, χρόνου και διοδίων· αποθήκευση με όνομα και επεξεργασία αργότερα (✏️ στις αποθηκευμένες)",
+    ] },
     { id: 8, title: "Καλύτερη αναζήτηση", added: [
       "Κατηγορίες με ακτίνα (slider) και κύκλο στον χάρτη· «🗺 Στον χάρτη» δείχνει τα σημεία, πάτημα σε σημείο = διαδρομή",
       "Διευθύνσεις: «Λ.» = Λεωφόρος, χωρίς τόνους («συγγρου»), αριθμοί σπιτιών· αν λείπει ο αριθμός, το λέει",
