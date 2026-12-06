@@ -213,6 +213,110 @@
     } catch (e) { return null; }
   }
 
+  // ---------- Διόδια μοτοσικλέτας (κατηγορία 1), ίδιος πίνακας 2026 με την Android ----------
+  const tnorm = (s) => s.toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/ς/g, "σ").trim();
+  const TS = (road, name, stems, main, price, status, last) => ({ road, name, stems: stems.split(",").map(tnorm), main, price, status: status || "OK", last: last || null });
+  const OL = "Ολυμπία Οδός", MO = "Μορέας", NO = "Νέα Οδός", IO = "Ιόνια Οδός", KO = "Κεντρική Οδός", AE = "Αυτοκινητόδρομος Αιγαίου", EG = "Εγνατία Οδός";
+  const TOLLS = [
+    TS("Γέφυρα Ρίου–Αντιρρίου", "Γέφυρα Ρίου–Αντιρρίου", "αντιρρι,χαριλαος,gefyra", null, 2.50),
+    TS(OL, "Ελευσίνας", "ελευσιν", true, 1.70), TS(OL, "Ισθμού", "ισθμ", true, 1.50), TS(OL, "Κιάτου", "κιατ", true, 1.90),
+    TS(OL, "Ελαιώνα", "ελαιων", true, 2.70), TS(OL, "Ρίου", "ριου", true, 1.90), TS(OL, "Πατρών", "πατρ", true, 2.50),
+    TS(OL, "Πύργου", "πυργ", true, 1.50), TS(OL, "Νέας Περάμου", "περαμ", false, 1.10), TS(OL, "Πάχης", "παχη", false, 0.70),
+    TS(OL, "Αγίων Θεοδώρων", "θεοδωρ", false, 0.40), TS(OL, "Ζευγολατιού", "ζευγολατ", false, 0.60), TS(OL, "Κιάτου (πλευρικός)", "κιατ", false, 0.70),
+    TS(OL, "Δερβενίου", "δερβεν", false, 1.10), TS(OL, "Ακράτας", "ακρατ", false, 1.40), TS(OL, "Καλαβρύτων", "καλαβρυτ", false, 2.00),
+    TS(OL, "Δρεπάνου", "δρεπαν", false, 1.40), TS(OL, "Κάτω Αχαΐας", "αχαι", false, 1.50), TS(OL, "Αμαλιάδας", "αμαλιαδ", false, 0.90),
+    TS(MO, "Σπαθοβουνίου", "σπαθοβουν", true, 2.00), TS(MO, "Νεστάνης", "νεσταν", true, 1.90), TS(MO, "Γέφυρας Μάναρη", "μαναρ", true, 1.60),
+    TS(MO, "Βελιγοστής", "βελιγοστ", true, 1.00), TS(MO, "Καλαμάτας", "καλαματ", true, 1.50), TS(MO, "Πετρίνας", "πετριν", true, 2.40),
+    TS(MO, "Παραδεισίων", "παραδεισ", false, 0.60), TS(MO, "Αρφαρών", "αρφαρ", false, 0.60), TS(MO, "Θουρίας", "θουρι", false, 0.40),
+    TS("Αττική Οδός", "Αττική Οδός (είσοδος)", "αττικ", null, 1.25),
+    TS(NO, "Αφίδνες", "αφιδν", true, 2.70, "OP"), TS(NO, "Καπανδρίτι", "καπανδριτ", false, 1.65, "OP"),
+    TS(NO, "Μαλακάσα", "μαλακασα", false, 1.15, "OP"), TS(NO, "Οινόφυτα", "οινοφυτ", false, 0.55, "OP"),
+    TS(NO, "Θήβα", "θηβ", true, 3.20, "OP"), TS(NO, "Θήβα (πλευρικός)", "θηβ", false, 1.25, "OP"),
+    TS(NO, "Τραγάνα", "τραγαν", true, 3.15, "OP"), TS(NO, "Τραγάνα (πλευρικός)", "τραγαν", false, 2.55, "OP"),
+    TS(IO, "Κλόκοβα", "κλοκοβ", true, 2.50), TS(IO, "Γαβρολίμνη", "γαβρολιμν", false, 1.75), TS(IO, "Μεσολόγγι", "μεσολογγ", false, 1.05),
+    TS(IO, "Αγγελόκαστρο", "αγγελοκαστρ", true, 2.90), TS(IO, "Κουβαράς", "κουβαρα", false, 1.35), TS(IO, "Μενίδι", "μενιδ", true, 2.50),
+    TS(IO, "Άρτα", "αρτα", false, 0.60), TS(IO, "Γοργόμυλος", "γοργομυλ", false, 0.85), TS(IO, "Τέροβο", "τεροβ", true, 2.55),
+    TS(KO, "Αγία Τριάδα", "αγια τριαδα", true, 1.45, "OP"), TS(KO, "Μώλος", "μωλο", false, 0.25, "OP"),
+    TS(KO, "Μπράλος (Θερμοπύλες)", "μπραλ,θερμοπυλ", false, 0.50, "OP"), TS(KO, "Μαυρομαντήλα", "μαυρομαντηλ", true, 1.55, "OP"),
+    TS(KO, "Αγία Μαρίνα", "αγια μαρινα", false, 1.00, "OP"), TS(KO, "Στυλίδα", "στυλιδ", false, 0.50, "OP"),
+    TS(KO, "Λιανοκλάδι", "λιανοκλαδ", true, 1.40, "OP"), TS(KO, "Ανάβρα", "αναβρ", false, 1.50, "OP"),
+    TS(KO, "Σοφάδες", "σοφαδ", true, 2.60, "OP"), TS(KO, "Προάστιο", "προαστι", false, 0.85, "OP"),
+    TS(KO, "Τρίκαλα", "τρικαλ", true, 2.25, "OP"), TS(KO, "Τρίκαλα (πλευρικός)", "τρικαλ", false, 0.60, "OP"),
+    TS(KO, "Καλαμπάκα", "καλαμπακ", false, 0.65, "OP"), TS(KO, "Οξύνεια", "οξυνει", true, 3.15, "OP"),
+    TS(KO, "Αγιόφυλλο", "αγιοφυλλ", false, 1.10, "OP"),
+    TS(AE, "Πελασγία", "πελασγ", true, null, "OLD", "2,60 (2024)"), TS(AE, "Μοσχοχώρι", "μοσχοχωρ", true, null, "OLD", "3,00 (2024)"),
+    TS(AE, "Μακρυχώρι", "μακρυχωρ", true, null, "OLD", "1,90 (2024)"), TS(AE, "Λεπτοκαρυά", "λεπτοκαρυ", true, null, "OLD", "2,40 (2024)"),
+    TS(AE, "Κλειδί", "κλειδ,αιγινι", true, null, "OLD", "1,70 (2024)"), TS(AE, "Γλύφα", "γλυφ", false, null, "OLD", "1,90 (2024)"),
+    TS(AE, "Βελεστίνο", "βελεστιν", false, null, "OLD", "0,90 (2024)"), TS(AE, "Μ. Μοναστήρι", "μοναστηρ", false, null, "OLD", "1,40 (2024)"),
+    TS(AE, "Κιλελέρ", "κιλελερ", false, null, "OLD", "1,80 (2024)"), TS(AE, "Γυρτώνη", "γυρτων", false, null, "OLD", "0,50 (2024)"),
+    TS(AE, "Ευαγγελισμός", "ευαγγελισμ", false, null, "OLD", "0,90 (2024)"), TS(AE, "Πυργετός", "πυργετ", false, null, "OLD", "1,30 (2024)"),
+    TS(AE, "Πλαταμώνας", "πλαταμων", false, null, "OLD", "0,50 (2024)"),
+    ...["Τύρια:τυρι", "Παμβώτιδα:παμβωτιδ", "Μαλακάσι:μαλακασι", "Σιάτιστα:σιατιστ", "Πολύμυλος:πολυμυλ", "Μάλγαρα:μαλγαρ", "Ανάληψη:αναληψ",
+      "Ασπροβάλτα:ασπροβαλτ", "Μουσθένη:μουσθεν", "Καβάλα:καβαλ", "Ίασμος:ιασμ", "Μέστη:μεστη", "Αρδάνιο:αρδανι", "Ιεροπηγή:ιεροπηγ",
+      "Εύζωνοι:ευζων", "Στρυμονικό:στρυμονικ", "Προμαχώνας:προμαχων"].map((x) => { const [n, st] = x.split(":"); return TS(EG, n, st, true, null, "MISSING"); }),
+    TS("Ζεύξη Ακτίου–Πρέβεζας", "Σήραγγα Ακτίου", "ακτι,πρεβεζ", null, null, "OLD", "0,70 (2021)"),
+  ];
+  function tollMatch(osmName, main) {
+    const n = " " + tnorm(osmName) + " ";
+    const hits = TOLLS.filter((t) => t.stems.some((s) => s && n.includes(s)));
+    if (!hits.length) return null;
+    if (hits.length === 1 || main == null) return hits[0];
+    return hits.find((t) => t.main === main) || hits[0];
+  }
+  /** Κουτιά κατά μήκος της διαδρομής (~25 km το καθένα), για ερωτήσεις μόνο κοντά στη γραμμή. */
+  function routeBoxes(route, pad) {
+    const out = [];
+    let box = null, startAt = 0;
+    route.points.forEach((p, i) => {
+      if (!box) { box = [p.lat, p.lon, p.lat, p.lon]; startAt = route.cum[i]; }
+      box = [Math.min(box[0], p.lat), Math.min(box[1], p.lon), Math.max(box[2], p.lat), Math.max(box[3], p.lon)];
+      if (route.cum[i] - startAt > 25000) { out.push(box); box = null; }
+    });
+    if (box) out.push(box);
+    return out.map((b) => [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad].map((v) => v.toFixed(4)).join(","));
+  }
+  /** Σταθμοί διοδίων που περνάει η διαδρομή, με τιμή μοτοσικλέτας (ή «άγνωστη»). */
+  async function tollsOnRoute(route) {
+    const q = `[out:json][timeout:50];(${routeBoxes(route, 0.003).map((b) => `node["barrier"="toll_booth"](${b});`).join("")})->.t;.t out body;way(bn.t)["highway"];out body;`;
+    const els = await overpass(q);
+    const nodeMain = {};
+    els.filter((e) => e.type === "way").forEach((w) => {
+      const hw = (w.tags && w.tags.highway) || "";
+      const main = /_link$/.test(hw) ? false : /^(motorway|trunk|primary)$/.test(hw) ? true : null;
+      if (main == null) return;
+      (w.nodes || []).forEach((id) => { nodeMain[id] = (nodeMain[id] == null ? true : nodeMain[id]) && main; });
+    });
+    const on = els.filter((e) => e.type === "node").map((e) => {
+      const t = e.tags || {};
+      const name = [t["name:el"], t.name, t.operator].filter(Boolean).join(" ");
+      const near = root.MotoNav.nearestOnRoute(route, { lat: e.lat, lon: e.lon });
+      return near.d <= 35 ? { along: near.along, name, st: tollMatch(name, nodeMain[e.id]) } : null;
+    }).filter(Boolean).sort((a, b) => a.along - b.along);
+    const out = [];
+    on.forEach((t) => { if (!out.length || t.along - out[out.length - 1].along >= 250) out.push(t); });
+    const known = out.reduce((s, t) => s + (t.st && t.st.price != null ? t.st.price : 0), 0);
+    return { list: out, known, unknown: out.filter((t) => !t.st || t.st.price == null).length };
+  }
+
+  // ---------- «Επόμενα στη διαδρομή» (βενζίνη, καφέ, φαγητό, νερό) ----------
+  const NEXT_Q = { FUEL: 'nwr["amenity"="fuel"]', CAFE: 'nwr["amenity"="cafe"]', FOOD: 'nwr["amenity"~"^(restaurant|fast_food)$"]', WATER: 'node["amenity"="drinking_water"]' };
+  async function nextOnRoute(route, kinds) {
+    if (!kinds.length) return [];
+    const boxes = routeBoxes(route, 0.002);
+    const q = `[out:json][timeout:50];(${kinds.map((k) => boxes.map((b) => `${NEXT_Q[k]}(${b});`).join("")).join("")});out center tags 2000;`;
+    const els = await overpass(q);
+    const out = [];
+    els.forEach((el) => {
+      const p = centerOf(el); if (!p) return;
+      const t = el.tags || {};
+      const k = t.amenity === "fuel" ? "FUEL" : t.amenity === "cafe" ? "CAFE" : t.amenity === "drinking_water" ? "WATER" : "FOOD";
+      if (!kinds.includes(k)) return;
+      const near = root.MotoNav.nearestOnRoute(route, p);
+      if (near.d <= 150) out.push({ k, along: near.along, name: t.name || "" });
+    });
+    return out.sort((a, b) => a.along - b.along);
+  }
+
   // ---------- Overpass ----------
   async function overpass(query) {
     let last;
@@ -353,6 +457,6 @@
     return URL.createObjectURL(await r.blob());
   }
 
-  root.MotoServices = { osmInfo, route, alternatives, search, reverse, category, CATEGORIES, fuelOnRoute, SPOT_KINDS, spotsCell,
+  root.MotoServices = { osmInfo, tollsOnRoute, nextOnRoute, route, alternatives, search, reverse, category, CATEGORIES, fuelOnRoute, SPOT_KINDS, spotsCell,
     weatherNow, weatherOnRoute, weatherBad, elevenVoices, elevenSpeak };
 })(typeof window !== "undefined" ? window : globalThis);

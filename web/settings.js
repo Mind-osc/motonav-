@@ -82,6 +82,8 @@
       g = group(body);
       link(g, "Πηγές και άδειες", "Από πού έρχονται χάρτες, διαδρομές, κίνηση", () => open("about"));
       g = group(body);
+      const mail = link(g, "✉ Στείλε μου e-mail", "Ιδέες, λάθη, ερωτήσεις: απαντάω", () => { location.href = "mailto:eftouxi@gmail.com?subject=" + encodeURIComponent("Streetwolf web " + VERSION); });
+      mail.querySelector(".chev").textContent = "↗";
       const coffee = link(g, "☕ Κέρασέ με έναν καφέ", "Η εφαρμογή είναι και θα μείνει δωρεάν", () => window.open("https://paypal.me/STAVROSMALAGARDIS", "_blank"));
       coffee.querySelector(".chev").textContent = "↗";
       link(g, "Τι νέο υπάρχει", "Οι αλλαγές της web έκδοσης", () => whatsNew(true));
@@ -258,6 +260,20 @@
       sw(g, "Φωνή για το όριο", "Λέει το νέο όριο όταν αλλάζει", "limitVoice");
       sw(g, "Βενζίνη στη διαδρομή", "Το επόμενο βενζινάδικο κάτω από την οδηγία", "fuelAlert");
       sw(g, "Καιρός στη διαδρομή", "Βροχή, χιόνι, αέρας ή παγωνιά την ώρα που θα περνάς", "weatherAlert");
+      // «Επόμενα στη διαδρομή»: κλειστά στην αρχή, ο καθένας ανοίγει ό,τι θέλει.
+      const g2 = group(body);
+      pad(g2, '<div>Επόμενα στη διαδρομή</div><div class="muted small">Στην πλοήγηση, κάτω αριστερά: πόσο μακριά είναι το επόμενο</div>');
+      [["FUEL", "⛽ Βενζίνη"], ["CAFE", "☕ Καφές"], ["FOOD", "🍴 Φαγητό"], ["WATER", "💧 Νερό"]].forEach(([k, t]) => {
+        const l = document.createElement("label");
+        l.className = "row";
+        l.innerHTML = `<span class="t">${esc(t)}</span><input type="checkbox"${(P.nextPois || []).includes(k) ? " checked" : ""}>`;
+        l.querySelector("input").onchange = (e) => {
+          const set = new Set(P.nextPois || []);
+          if (e.target.checked) set.add(k); else set.delete(k);
+          setPref("nextPois", Array.from(set));
+        };
+        g2.appendChild(l);
+      });
     },
 
     voice(body) {
@@ -478,6 +494,22 @@
 
   // ---------- «Τι νέο υπάρχει» (μία φορά μετά από αλλαγή) ----------
   const NEWS = [
+    { id: 5, title: "Ονόματα δρόμων, φανάρια, διόδια", added: [
+      "Οδηγίες με φανάρια και ΣΤΟΠ: «Στο φανάρι, στρίψε δεξιά»",
+      "Πάνω, έντονα, ο δρόμος όπου θα μπεις· κάτω ο δρόμος όπου είσαι (Ρυθμίσεις → Εμφάνιση)",
+      "Ονόματα χωριών μεγάλα πάνω στην περιοχή που περνάς",
+      "Από 100 km/h ο χάρτης ανοίγει για να βλέπεις πιο μακριά",
+      "Διόδια μοτοσικλέτας στην κάρτα: σύνολο, και με πάτημα κάθε σταθμός με την τιμή του",
+      "«📌 Κράτα»: αν βγεις από τη διαδρομή σε γυρνάει σε αυτήν, χωρίς νέα διαδρομή",
+      "«Επόμενα στη διαδρομή» (⛽ ☕ 🍴 💧): ανοίγουν από Ρυθμίσεις → Κάμερες και ειδοποιήσεις",
+      "Η «Γρήγορη» φτάνει και σε σημείο πάνω σε χωματόδρομο· διακεκομμένη όπου δεν φτάνει δρόμος",
+      "Κουμπί «Στείλε μου e-mail» στις Ρυθμίσεις",
+    ], fixed: [
+      "Πιο λεπτή γραμμή στους χωματόδρομους και από μακριά",
+      "Κάμερες φαναριού μόνο αν περνάς από τη διασταύρωση",
+      "Η φωνή λέει ολόκληρο το «στρίψε»",
+      "Καθαρή πρώτη χρήση: μέρη για μηχανόβιους κλειστά, μικρότερο βελάκι",
+    ] },
     { id: 4, title: "Πιο μαζεμένη οθόνη", added: [
       "Μικρότερη ταμπέλα οδηγιών, όπως στην εφαρμογή",
       "Καταγραφή: κόκκινη τελεία δίπλα στην ώρα · πάτα την για παύση ή τέλος",
@@ -506,11 +538,12 @@
     const seen = store.get("newsSeen", 0);
     const latest = NEWS[0].id;
     if (!force && (seen >= latest || (seen === 0 && !existingUser))) { store.set("newsSeen", latest); return; }
-    const items = force ? NEWS.slice(0, 1) : NEWS.filter((n) => n.id > seen);
+    // Από τις Ρυθμίσεις: όλο το ιστορικό (κυλάει). Μετά από ενημέρωση: ό,τι δεν είδες.
+    const items = force ? NEWS : NEWS.filter((n) => n.id > seen);
     const ov = $("whatsNew");
     ov.innerHTML = `<div class="box"><div style="font-size:24px;font-weight:700;margin-bottom:10px">Τι νέο υπάρχει</div>${items.map((n) => `
       <div style="color:var(--accent);font-weight:700;margin:10px 0 4px">${esc(n.title)}</div>
-      <div class="muted small">Νέα</div>${n.added.map((a) => `<div style="margin:4px 0">•  ${esc(a)}</div>`).join("")}`).join("")}
+      <div class="muted small">Νέα</div>${n.added.map((a) => `<div style="margin:4px 0">•  ${esc(a)}</div>`).join("")}${n.fixed && n.fixed.length ? `<div class="muted small" style="margin-top:6px">Διορθώθηκαν</div>${n.fixed.map((a) => `<div style="margin:4px 0">•  ${esc(a)}</div>`).join("")}` : ""}`).join("")}
       <button class="btn pri" style="width:100%;margin-top:16px">Κλείσιμο</button></div>`;
     ov.classList.remove("hidden", "closing");
     const close = () => { ov.classList.add("closing"); setTimeout(() => ov.classList.add("hidden"), 360); store.set("newsSeen", latest); };

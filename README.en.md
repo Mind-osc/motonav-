@@ -63,6 +63,7 @@ It also opens on Android (Chrome) or a computer, but on Android the real app (AP
 | Navigation with the screen off or another app in front | ✅ | ❌ the screen must stay on |
 | Cameras, speed limit, fuel and weather on the route | ✅ | ✅ |
 | Traffic lights/STOP in instructions, street names (top and bottom), village names, wider view from 100 km/h | ✅ | ✅ |
+| Motorcycle tolls on the route, «Keep this route», «next on route» | ✅ | ✅ |
 | Road closed / new route, skip stop, simulation | ✅ | ✅ |
 | Places for riders, favourites in lists, saved routes | ✅ | ✅ |
 | GPX / KML / GeoJSON (open and export) | ✅ | ✅ (not ITN) |

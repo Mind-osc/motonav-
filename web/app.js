@@ -18,7 +18,7 @@
     theme: "dark", accent: "#A78BFA", type: "fast", avMoto: false, avToll: false, avFerry: false, avMain: false, avNarrow: false, avUnpaved: false,
     moreCurves: false, showSpots: false, hiddenSpots: [], alternatives: true, cameras: true, limitVoice: true, overGlow: true, fuelAlert: true,
     weatherAlert: true, voice: true, english: false, voiceEngine: "phone", elevenKey: "", elevenVoice: "", ttKey: "", lean: false, compass: true,
-    autoRecord: true, startPhrase: "Πάμε.", showFavs: true, showStreetName: true,
+    autoRecord: true, startPhrase: "Πάμε.", showFavs: true, showStreetName: true, nextPois: [],
     uiScale: 0.9, roadColors: true, customStatus: true,
     marker: { shape: "CLASSIC", size: 63, fill: null, outline: true, outlineColor: "#FFFFFF", lineColor: null, lineOutlineColor: null, lineOutline: 2, image: null },
   };
@@ -582,7 +582,7 @@
   // ---------- Προορισμός και διαδρομή ----------
   function setDest(p) {
     S.dest = { lat: p.lat, lon: p.lon, name: p.name || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` };
-    S.stops = []; S.via = []; S.track = null;
+    S.stops = []; S.via = []; S.track = null; S.keep = false;
     const hist = store.get("history", []).filter((h) => Geo.distance(h, S.dest) > 30);
     hist.unshift(S.dest);
     store.set("history", hist.slice(0, 30));
@@ -631,6 +631,9 @@
     const r = S.route;
     // Ονόματα δρόμων και φανάρια/ΣΤΟΠ στις στροφές (OpenStreetMap).
     SV.osmInfo(r).then(() => { if (S.route === r) render(S.state); }).catch(() => {});
+    // Διόδια μοτοσικλέτας (εκτός αν διάλεξες «Χωρίς διόδια»).
+    S.tolls = undefined; S.tollsOpen = false;
+    if (!P.avToll) SV.tollsOnRoute(r).then((t) => { if (S.route === r) { S.tolls = t; renderCard(); } }).catch(() => {});
     SV.fuelOnRoute(r).then((f) => { if (seq === S.planning && S.route === r) { S.fuel = f; renderCard(); } }).catch(() => { S.fuel = null; renderCard(); });
     SV.weatherOnRoute(r).then((w) => { if (seq === S.planning && S.route === r) { S.weather = w; renderCard(); } }).catch(() => {});
   }
@@ -779,6 +782,7 @@
     document.querySelectorAll(".type[data-type]").forEach((b) => b.classList.toggle("on", b.dataset.type === P.type));
     $("avMotoBtn").classList.toggle("on", P.avMoto);
     $("avTollBtn").classList.toggle("on", P.avToll);
+    $("keepBtn").classList.toggle("on", !!S.keep);
     drawElevation(r);
     const info = $("cardInfo");
     info.innerHTML = "";
@@ -799,6 +803,16 @@
       else if (S.weather.length) {
         const t = S.weather.map((w) => w.temp);
         info.insertAdjacentHTML("beforeend", `<div class="muted">☀ Καλός καιρός στη διαδρομή · ${Math.round(Math.min(...t))}–${Math.round(Math.max(...t))}°</div>`);
+      }
+      if (S.tolls && S.tolls.list.length) {
+        const t = S.tolls, el = document.createElement("div");
+        el.className = "tolls";
+        const sum = t.known.toFixed(2).replace(".", ",");
+        el.innerHTML = `<div><b style="color:var(--green,#43A047)">€ +${sum}</b> διόδια · ${t.list.length} ${t.list.length === 1 ? "σταθμός" : "σταθμοί"}${t.unknown ? ` (${t.unknown} άγνωστη τιμή)` : ""} ${S.tollsOpen ? "▴" : "▾"}</div>` +
+          (S.tollsOpen ? t.list.map((x) => `<div class="tl"><span>${esc(x.st ? x.st.name : x.name || "Σταθμός")} · ${Phrases.short(x.along)}</span><b>${x.st && x.st.price != null ? x.st.price.toFixed(2).replace(".", ",") + " €" : (x.st && x.st.last ? "≈ " + x.st.last : "άγνωστη")}</b></div>`).join("") +
+            '<div class="muted small">Τιμές μοτοσικλέτας 2026. «Άγνωστη»: χωρίς επίσημη τιμή.</div>' : "");
+        el.onclick = () => { S.tollsOpen = !S.tollsOpen; renderCard(); };
+        info.appendChild(el);
       }
       if (r.source === "tomtom" && r.noTraffic) {
         const d = Math.round((r.duration - r.noTraffic) / 60);
@@ -965,6 +979,7 @@
   }
 
   // ---------- Πλοήγηση ----------
+  $("keepBtn").onclick = () => { S.keep = !S.keep; toast(S.keep ? "Κράτα τη διαδρομή: αν βγεις, σε γυρνάω σε αυτήν (όχι νέα διαδρομή)." : "Αν βγεις, νέα διαδρομή."); renderCard(); };
   $("startBtn").onclick = () => startNav(false);
   // Παρατεταμένο πάτημα στο «Ξεκίνα»: προσομοίωση.
   let startPress = 0;
@@ -1010,6 +1025,8 @@
     $("simPill").classList.toggle("hidden", !S.sim);
     if (map.getLayer("nav-places")) map.setLayoutProperty("nav-places", "visibility", "visible");
     S.streetAt = null; S.streetT = 0; S.streetFound = null;
+    S.keepOrig = S.keep ? S.route : null;
+    loadNext(S.route);
     unlockAudio();
     const start = P.startPhrase && P.startPhrase !== DEF.startPhrase ? P.startPhrase : Phrases.L("Πάμε.", "Let's go.");
     say(start.replace("{προορισμός}", Phrases.name(S.dest.name)), true);
@@ -1033,7 +1050,8 @@
     S.tempNogos = []; drawNogos();
     if (S.wake) { try { S.wake.release(); } catch (e) { /* */ } S.wake = null; }
     speechSynthesis.cancel();
-    ["instr", "navLeft", "navPills", "simPill", "report", "stopBtn", "streetHere"].forEach((id) => $(id).classList.add("hidden"));
+    S.keepOrig = null;
+    ["instr", "navLeft", "navPills", "simPill", "report", "stopBtn", "streetHere", "nextRow"].forEach((id) => $(id).classList.add("hidden"));
     if (map.getLayer("nav-places")) map.setLayoutProperty("nav-places", "visibility", "none");
     ["recBtn", "searchBtn", "settingsBtn"].forEach((id) => $(id).classList.remove("hidden"));
     $("glow").classList.add("hidden"); $("limit").classList.add("hidden"); $("gauge").classList.remove("over");
@@ -1072,6 +1090,7 @@
     if (st.onRoute) S.lastAlong = along;
     S.anim = { from: cur, to: st.onRoute ? { along } : { p: { lat: me.lat, lon: me.lon } }, t0: now, dur: 950 };
     updateStreetHere(st);
+    showNext(st);
     announce(st);
     alerts(st);
     render(st);
@@ -1154,7 +1173,21 @@
       const from = S.me;
       const type = offline && P.type === "traffic" ? "fast" : P.type;
       let r;
-      if (S.track) {
+      if (S.keepOrig) {
+        // «Κράτα τη διαδρομή»: όχι νέα διαδρομή· σε γυρνάει στην αρχική, ~300 m μπροστά από εκεί που βγήκες.
+        const o = S.keepOrig;
+        const back = Math.min(o.length, (N.nearestOnRoute(o, from).along || 0) + 300);
+        const target = pointAt(o, back);
+        const r1 = await SV.route([from, target], opts({ type: type === "traffic" ? "fast" : type, quick: true }));
+        let k = 0; while (k < o.cum.length && o.cum[k] <= back) k++;
+        const pts = r1.points.concat(o.points.slice(k));
+        const ele = (r1.elevations || r1.points.map(() => null)).concat((o.elevations || o.points.map(() => null)).slice(k));
+        const off = r1.points.length - k;
+        const mans = r1.maneuvers.filter((m) => m.turn !== "ARRIVE").map((m) => ({ index: m.index, turn: m.turn, exit: m.exit, street: m.street }))
+          .concat(o.maneuvers.filter((m) => m.index >= k && m.turn !== "ARRIVE").map((m) => ({ index: m.index + off, turn: m.turn, exit: m.exit, street: m.street, control: m.control })));
+        r = N.makeRoute(pts, ele, mans, r1.duration + o.duration * (1 - back / o.length), (r1.limits || []).concat((o.limits || []).filter((l) => l.end > back).map((l) => ({ end: l.end - back + r1.length, kmh: l.kmh, kind: l.kind }))), o.source);
+        r.maneuvers.forEach((m, i) => { const src = mans[i]; if (src && src.control) m.control = src.control; });
+      } else if (S.track) {
         // Έτοιμη διαδρομή: ξανά στο πιο κοντινό σημείο της μπροστά σου.
         const near = S.via.map((p, i) => ({ i, d: Geo.distance(from, p) })).sort((a, b) => a.d - b.d)[0];
         const rest = S.via.slice(near ? near.i + 1 : 0);
@@ -1166,6 +1199,7 @@
       S.stage = {}; S.anim = null; S.lastAlong = null;
       drawRoute(r);
       SV.osmInfo(r).catch(() => {});
+      loadNext(r);
       SV.fuelOnRoute(r).then((f) => { if (S.route === r) { S.fuel = f; drawFuel(); } }).catch(() => {});
     } catch (e) { toast(e.message); }
     finally { S.rerouting = false; }
@@ -1208,6 +1242,23 @@
       }
     });
     return best;
+  }
+  /** «Επόμενα στη διαδρομή»: μόνο όσα άνοιξες στις Ρυθμίσεις. */
+  function loadNext(r) {
+    S.next = [];
+    const kinds = P.nextPois || [];
+    if (!r || !kinds.length) return;
+    SV.nextOnRoute(r, kinds).then((x) => { if (S.route === r || S.keepOrig === r) S.next = x; }).catch(() => {});
+  }
+  function showNext(st) {
+    const el = $("nextRow"), kinds = P.nextPois || [];
+    if (!kinds.length || !S.next || !S.next.length) { el.classList.add("hidden"); return; }
+    const ICON = { FUEL: "⛽", CAFE: "☕", FOOD: "🍴", WATER: "💧" };
+    const html = kinds.map((k) => S.next.find((x) => x.k === k && x.along > st.progress))
+      .filter(Boolean).sort((a, b) => a.along - b.along)
+      .map((x) => `<span class="np">${ICON[x.k]} ${Phrases.short(x.along - st.progress)}</span>`).join("");
+    el.innerHTML = html;
+    el.classList.toggle("hidden", !html);
   }
   function updateStreetHere(st) {
     const me = S.me, el = $("streetHere");

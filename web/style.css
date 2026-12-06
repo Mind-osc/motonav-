@@ -283,3 +283,11 @@ html.android, html.android body { background: #000; }
 .instr.signed .instr-street { color: #fff; }
 .street-here { align-self: flex-start; max-width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
   padding: 6px 12px; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* «Επόμενα στη διαδρομή»: μία σειρά που σέρνεται (δεν στριμώχνονται) */
+.next-row { display: flex; gap: 6px; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.next-row::-webkit-scrollbar { display: none; }
+.next-row .np { flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 6px 10px; font-weight: 700; white-space: nowrap; }
+#keepBtn.on { color: var(--accent); font-weight: 700; }
+.tolls { cursor: pointer; }
+.tolls .tl { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
