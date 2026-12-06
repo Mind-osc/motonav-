@@ -64,6 +64,7 @@ It also opens on Android (Chrome) or a computer, but on Android the real app (AP
 | Cameras, speed limit, fuel and weather on the route | ✅ | ✅ |
 | Traffic lights/STOP in instructions, street names (top and bottom), village names, wider view from 100 km/h | ✅ | ✅ |
 | Motorcycle tolls on the route, «Keep this route», «next on route» | ✅ | ✅ |
+| English UI, setup guide, MapTiler maps | ✅ | ✅ |
 | Road closed / new route, skip stop, simulation | ✅ | ✅ |
 | Places for riders, favourites in lists, saved routes | ✅ | ✅ |
 | GPX / KML / GeoJSON (open and export) | ✅ | ✅ (not ITN) |

@@ -17,8 +17,8 @@
   const DEF = {
     theme: "dark", accent: "#A78BFA", type: "fast", avMoto: false, avToll: false, avFerry: false, avMain: false, avNarrow: false, avUnpaved: false,
     moreCurves: false, showSpots: false, hiddenSpots: [], alternatives: true, cameras: true, limitVoice: true, overGlow: true, fuelAlert: true,
-    weatherAlert: true, voice: true, english: false, voiceEngine: "phone", elevenKey: "", elevenVoice: "", ttKey: "", lean: false, compass: true,
-    autoRecord: true, startPhrase: "Πάμε.", showFavs: true, showStreetName: true, nextPois: [],
+    weatherAlert: true, voice: true, english: !/^el/i.test(navigator.language || "el"), voiceEngine: "phone", elevenKey: "", elevenVoice: "", ttKey: "", lean: false, compass: true,
+    mapStyle: "", maptilerKey: "", autoRecord: true, startPhrase: "Πάμε.", showFavs: true, showStreetName: true, nextPois: [],
     uiScale: 0.9, roadColors: true, customStatus: true,
     marker: { shape: "CLASSIC", size: 63, fill: null, outline: true, outlineColor: "#FFFFFF", lineColor: null, lineOutlineColor: null, lineOutline: 2, image: null },
   };
@@ -36,8 +36,27 @@
 
   // ---------- Χάρτης ----------
   const STYLE_DARK = "https://tiles.openfreemap.org/styles/dark", STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty";
+  // Χάρτες MapTiler (όπως στην Android), με το κλειδί του χρήστη. Σχήμα OpenMapTiles (v2) ώστε να δουλεύουν
+  // ονόματα δρόμων/χωριών. Αν δεν φορτώσει (κλειδί/όριο), γυρίζει μόνο του στον δικό μας.
+  const MT = { hybrid: ["hybrid"], streets: ["streets-v2", "streets-v2-dark"], outdoor: ["outdoor-v2", "outdoor-v2-dark"], topo: ["topo-v2", "topo-v2-dark"],
+    winter: ["winter-v2", "winter-v2-dark"], base: ["basic-v2", "basic-v2-dark"], bright: ["bright-v2", "bright-v2-dark"], toner: ["toner-v2"],
+    dataviz: ["dataviz", "dataviz-dark"], landscape: ["landscape"] };
+  let styleFailed = false;
+  function styleUrl(light) {
+    const ids = MT[P.mapStyle], k = (P.maptilerKey || "").trim();
+    if (!ids || !k || styleFailed) return light ? STYLE_LIGHT : STYLE_DARK;
+    return `https://api.maptiler.com/maps/${(!light && ids[1]) || ids[0]}/style.json?key=${encodeURIComponent(k)}`;
+  }
+  const isLightTheme = () => (P.theme === "auto" ? matchMedia("(prefers-color-scheme: light)").matches : P.theme === "light");
+  // Η πηγή OpenMapTiles του στυλ ("openmaptiles" στο δικό μας, "maptiler_planet" στο MapTiler).
+  function omt() {
+    const st = map.getStyle && map.getStyle();
+    if (!st || !st.sources) return null;
+    if (st.sources.openmaptiles) return "openmaptiles";
+    return Object.keys(st.sources).find((k) => st.sources[k].type === "vector" && /maptiler|planet|openmaptiles|v3/.test(k + (st.sources[k].url || ""))) || null;
+  }
   const map = new maplibregl.Map({
-    container: "map", style: P.theme === "light" ? STYLE_LIGHT : STYLE_DARK,
+    container: "map", style: styleUrl(isLightTheme()),
     center: store.get("center", [23.7275, 37.9838]), zoom: store.get("zoom", 11),
     // Οι πηγές του χάρτη (© OpenStreetMap, OpenFreeMap) είναι στις Ρυθμίσεις → Πηγές και άδειες, όπως στην Android.
     attributionControl: false,
@@ -121,9 +140,9 @@
     map.addLayer({ id: "pts-n", type: "symbol", source: "pts", filter: ["has", "n"],
       layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": true }, paint: { "text-color": "#0E0F13" } });
     // Στην πλοήγηση: ονόματα πόλεων/χωριών μεγάλα και έντονα πάνω στην περιοχή που περνάς.
-    if (map.getSource("openmaptiles") && !map.getLayer("nav-places")) {
+    if (omt() && !map.getLayer("nav-places")) {
       const light = document.documentElement.dataset.theme === "light";
-      map.addLayer({ id: "nav-places", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 10,
+      map.addLayer({ id: "nav-places", type: "symbol", source: omt(), "source-layer": "place", minzoom: 10,
         filter: ["match", ["get", "class"], ["city", "town", "village", "hamlet", "suburb"], true, false],
         layout: { visibility: S.nav ? "visible" : "none", "text-font": ["Noto Sans Bold"],
           "text-field": P.english ? ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]] : ["coalesce", ["get", "name:el"], ["get", "name:nonlatin"], ["get", "name"]],
@@ -142,6 +161,14 @@
   }
   map.on("load", () => { addLayers(); fromHash(); loadSpots(); drawCameras(); drawFavs(); });
   map.on("styledata", () => { if (!map.getSource("route")) addLayers(); });
+  map.on("error", (e) => {
+    const u = String((e && e.error && (e.error.url || e.error.message)) || "");
+    if (!styleFailed && /api\.maptiler\.com\/maps/.test(u)) {
+      styleFailed = true; $("mtAttr").classList.add("hidden");
+      toast("Ο χάρτης MapTiler δεν φόρτωσε (κλειδί ή όριο). Γύρισα στον δικό μας.", 5000);
+      map.setStyle(styleUrl(document.documentElement.dataset.theme === "light"));
+    }
+  });
   function redraw() {
     if (S.route) drawRoute(S.route, S.nav && S.state ? S.state.progress : 0);
     drawPoints(); drawNogos(); drawAlts();
@@ -195,8 +222,7 @@
     document.documentElement.style.setProperty("--on-accent", isLight(accentNow()) ? "#0E0F13" : "#FFFFFF");
     document.querySelector('meta[name="theme-color"]').content = light ? "#FFFFFF" : "#0E0F13";
     if (k === "theme" || k === "_init") {
-      const want = light ? STYLE_LIGHT : STYLE_DARK;
-      if (k === "theme") map.setStyle(want);
+      if (k === "theme") map.setStyle(styleUrl(light));
     }
     if (map.getLayer("route-casing")) {
       map.setPaintProperty("route-casing", "line-color", accentNow());
@@ -207,6 +233,8 @@
     document.documentElement.style.setProperty("--ui", P.uiScale);
     document.querySelector(".pills").classList.toggle("hidden", !P.customStatus);
     showLean();
+    if (k === "mapStyle" || k === "maptilerKey") { styleFailed = false; map.setStyle(styleUrl(light)); }
+    $("mtAttr").classList.toggle("hidden", !/maptiler/.test(styleUrl(light)));
     if (k === "showSpots" || k === "hiddenSpots") drawSpots();
     if (k === "cameras") drawCameras();
     if (k === "showFavs") drawFavs();
@@ -1211,7 +1239,7 @@
    */
   function roadsFromMap() {
     let feats = [];
-    try { feats = map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation_name" }); } catch (e) { return []; }
+    try { feats = map.querySourceFeatures(omt(), { sourceLayer: "transportation_name" }); } catch (e) { return []; }
     const out = [];
     feats.forEach((f) => {
       const t = f.properties || {};

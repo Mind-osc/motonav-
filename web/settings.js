@@ -68,6 +68,9 @@
   const PAGES = {
     main(body) {
       let g = group(body);
+      const lg = pad(g, "<b>Γλώσσα / Language</b>");
+      choices(lg, [["Ελληνικά", false], ["English", true]], !!P.english, (v) => { if (v !== !!P.english) { setPref("english", v); setTimeout(() => location.reload(), 150); } });
+      g = group(body);
       link(g, "Εμφάνιση", "Θέμα, χρώματα, βελάκι, γραμμή, μέγεθος, ώρα και μπαταρία", () => open("look"));
       link(g, "Χάρτης", "Εναλλακτικές, στροφές, αποφυγές, μέρη για μηχανόβιους", () => open("map"));
       link(g, "Όργανα", "Κλισιόμετρο, πυξίδα", () => open("gauges"));
@@ -87,6 +90,7 @@
       const coffee = link(g, "☕ Κέρασέ με έναν καφέ", "Η εφαρμογή είναι και θα μείνει δωρεάν", () => window.open("https://paypal.me/STAVROSMALAGARDIS", "_blank"));
       coffee.querySelector(".chev").textContent = "↗";
       link(g, "Τι νέο υπάρχει", "Οι αλλαγές της web έκδοσης", () => whatsNew(true));
+      link(g, "Οδηγός πρώτης χρήσης", "Γλώσσα, θέση, επιπλέον, εγκατάσταση", () => { $("settings").classList.add("hidden"); onboarding("lang"); });
       body.insertAdjacentHTML("beforeend", `<div class="foot">Streetwolf web · έκδοση ${VERSION}. Για Android υπάρχει η πλήρης εφαρμογή
         (offline, παρέα, CarPlay/Android Auto): <a href="https://github.com/Mind-osc/motonav-" target="_blank" rel="noopener">github.com/Mind-osc/motonav-</a></div>`);
     },
@@ -207,6 +211,12 @@
 
     map(body) {
       let g = group(body);
+      const hasKey = !!(P.maptilerKey || "").trim();
+      const sd = pad(g, `<div>Στυλ χάρτη</div><div class="muted small">${hasKey ? "Οι χάρτες MapTiler θέλουν internet. Αν δεν φορτώσουν, γυρίζει μόνο του στον δικό μας." : "Για τους χάρτες MapTiler βάλε δωρεάν κλειδί: Ρυθμίσεις → Κλειδιά."}</div>`);
+      const styles = [["Streetwolf", ""]].concat(hasKey ? [["Δορυφορικός με δρόμους", "hybrid"], ["Streets", "streets"], ["Outdoor", "outdoor"], ["Topo", "topo"],
+        ["Winter", "winter"], ["Base", "base"], ["Bright", "bright"], ["Toner", "toner"], ["Dataviz", "dataviz"], ["Landscape", "landscape"]] : []);
+      choices(sd, styles, hasKey ? P.mapStyle || "" : "", (v) => setPref("mapStyle", v));
+      g = group(body);
       sw(g, "Εναλλακτικές διαδρομές", "Γκρι γραμμές με τη διαφορά σε λεπτά (μόνο λογικές, για διαδρομές > 5 km)", "alternatives");
       sw(g, "Πολλές στροφές", "Στον τύπο «Στροφές»: ακόμα πιο στριφτοί δρόμοι, ακόμα κι αν αργείς λίγο παραπάνω", "moreCurves");
       g = group(body);
@@ -280,7 +290,7 @@
       let g = group(body);
       sw(g, "Φωνή πλοήγησης", "Οδηγίες, κάμερες, όριο, καιρός", "voice");
       const d = pad(g, '<div>Γλώσσα οδηγιών</div><div class="muted small">Στα αγγλικά τα ονόματα δρόμων λέγονται με λατινικούς χαρακτήρες.</div>');
-      choices(d, [["Ελληνικά", false], ["English", true]], P.english, (v) => setPref("english", v));
+      choices(d, [["Ελληνικά", false], ["English", true]], P.english, (v) => { setPref("english", v); setTimeout(() => location.reload(), 150); });
       const test = document.createElement("button");
       test.className = "chip"; test.style.marginTop = "10px"; test.textContent = "Άκουσέ τη";
       test.onclick = () => A.say(P.english ? "In 300 metres, turn right onto Leoforos Syngrou." : "Σε 300 μέτρα, στρίψε δεξιά στη Λεωφόρο Συγγρού.", true);
@@ -421,6 +431,7 @@
       };
       mk("TomTom", "Κίνηση live και χρόνος άφιξης με κίνηση (τύπος 🚦)", "ttKey", "https://my.tomtom.com/keys");
       mk("ElevenLabs", "Πιο φυσικές φωνές πλοήγησης", "elevenKey", "https://elevenlabs.io/app/settings/api-keys");
+      mk("MapTiler", "Χάρτες: δορυφορικός, Outdoor, Topo κ.ά. (Ρυθμίσεις → Χάρτης)", "maptilerKey", "https://cloud.maptiler.com/account/keys/");
       body.insertAdjacentHTML("beforeend", '<div class="foot">Τα κλειδιά μένουν μόνο σε αυτόν τον browser, δεν πάνε πουθενά αλλού.</div>');
     },
 
@@ -458,7 +469,7 @@
 
     about(body) {
       body.insertAdjacentHTML("beforeend", `<div class="foot">
-        <b>Χάρτης:</b> <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, δεδομένα © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.<br>
+        <b>Χάρτης:</b> <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">MapTiler</a> (με δικό σου κλειδί), δεδομένα © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.<br>
         <b>Διαδρομές:</b> <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a> (online). Κίνηση: TomTom (με δικό σου κλειδί).<br>
         <b>Αναζήτηση:</b> Photon (komoot). <b>Βενζινάδικα, μέρη:</b> Overpass (OSM).<br>
         <b>Καιρός:</b> <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. <b>Φωνές:</b> του κινητού ή ElevenLabs.<br>
@@ -494,6 +505,11 @@
 
   // ---------- «Τι νέο υπάρχει» (μία φορά μετά από αλλαγή) ----------
   const NEWS = [
+    { id: 6, title: "English και οδηγός πρώτης χρήσης", added: [
+      "Όλη η εφαρμογή και στα αγγλικά: Ρυθμίσεις → Γλώσσα / Language",
+      "Οδηγός πρώτης χρήσης: γλώσσα, θέση, επιπλέον, εγκατάσταση (και από τις Ρυθμίσεις)",
+      "Χάρτες MapTiler (δορυφορικός, Outdoor, Topo κ.ά.) με δικό σου δωρεάν κλειδί: Ρυθμίσεις → Χάρτης",
+    ] },
     { id: 5, title: "Ονόματα δρόμων, φανάρια, διόδια", added: [
       "Οδηγίες με φανάρια και ΣΤΟΠ: «Στο φανάρι, στρίψε δεξιά»",
       "Πάνω, έντονα, ο δρόμος όπου θα μπεις· κάτω ο δρόμος όπου είσαι (Ρυθμίσεις → Εμφάνιση)",
@@ -550,7 +566,58 @@
     ov.querySelector("button").onclick = close;
     ov.onclick = (e) => { if (e.target === ov) close(); };
   }
-  setTimeout(() => whatsNew(false), 800);
+  // ---------- Οδηγός πρώτης χρήσης (όπως στην Android): γλώσσα, θέση, προαιρετικά, εγκατάσταση ----------
+  function onboarding(step) {
+    const ov = $("whatsNew");
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+    const steps = ["lang", "gps", "extras"].concat(ios && !standalone ? ["install"] : []);
+    const i = Math.max(0, steps.indexOf(step));
+    const s = steps[i];
+    const dots = steps.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
+    const last = i === steps.length - 1;
+    let html = "";
+    if (s === "lang") html = `<div class="ob-h">Καλώς ήρθες στο Streetwolf</div><div class="muted">Πλοήγηση για μηχανή, δωρεάν. Διάλεξε γλώσσα:</div><div id="obLang"></div>`;
+    if (s === "gps") html = `<div class="ob-h">Θέση</div><div class="muted">Για να σε δείχνει στον χάρτη και να σε πηγαίνει, η εφαρμογή χρειάζεται τη θέση σου. Μένει μόνο στο κινητό σου.</div>
+      <button id="obGps" class="btn sec" style="width:100%;margin-top:12px">📍 Επέτρεψε τη θέση</button>
+      ${ios ? `<div class="muted small" style="margin-top:12px">Για πυξίδα και κλισιόμετρο το iPhone ζητάει και άδεια κίνησης:</div><button id="obSens" class="btn sec" style="width:100%;margin-top:6px">🧭 Επέτρεψε πυξίδα / κλίση</button>` : ""}`;
+    if (s === "extras") html = `<div class="ob-h">Επιπλέον</div><div class="muted">Είναι κλειστά. Άνοιξε ό,τι θέλεις (αλλάζουν και μετά στις Ρυθμίσεις).</div><div id="obExtras" class="group" style="margin-top:10px"></div>`;
+    if (s === "install") html = `<div class="ob-h">Βάλ' το στην οθόνη σου</div><div class="muted">Για να ανοίγει σαν εφαρμογή, σε πλήρη οθόνη: πάτα <b>Κοινοποίηση</b> <span class="accent">⇪</span> στο Safari και μετά <b>«Προσθήκη στην οθόνη Αφετηρίας»</b>.</div>`;
+    ov.innerHTML = `<div class="box ob">${html}<div class="ob-dots">${dots}</div><div class="ob-nav">
+      ${i > 0 ? `<button id="obBack" class="btn sec">Πίσω</button>` : "<span></span>"}
+      <button id="obNext" class="btn pri">${last ? "Έτοιμο" : "Επόμενο"}</button></div></div>`;
+    ov.classList.remove("hidden", "closing");
+    ov.onclick = null;
+    store.set("obStep", s);
+    if (s === "lang") choices($("obLang"), [["Ελληνικά", false], ["English", true]], !!P.english, (v) => {
+      if (v === !!P.english) return;
+      setPref("english", v); store.set("obStep", "gps"); setTimeout(() => location.reload(), 150);
+    });
+    if (s === "gps") {
+      $("obGps").onclick = () => navigator.geolocation && navigator.geolocation.getCurrentPosition(
+        () => { $("obGps").textContent = "✓ OK"; A.startGps(); }, () => toast("Δεν επιτρέπεται η θέση. iPhone: Ρυθμίσεις → Απόρρητο → Υπηρεσίες τοποθεσίας → Safari.", 6000));
+      if ($("obSens")) $("obSens").onclick = async () => { if (await A.enableSensors()) $("obSens").textContent = "✓ OK"; };
+    }
+    if (s === "extras") {
+      const g = $("obExtras");
+      sw(g, "Μέρη για μηχανόβιους", "Στέκια, καφέ, θέες στον χάρτη", "showSpots");
+      sw(g, "Κλισιόμετρο", "Πόσο γέρνεις, στην πλοήγηση", "lean");
+      const l = document.createElement("label");
+      l.className = "row";
+      l.innerHTML = `<span class="t">Επόμενα στη διαδρομή<small>⛽ ☕ 🍴 💧 πόσο μακριά είναι το επόμενο</small></span><input type="checkbox"${(P.nextPois || []).length ? " checked" : ""}>`;
+      l.querySelector("input").onchange = (e) => setPref("nextPois", e.target.checked ? ["FUEL", "CAFE", "FOOD", "WATER"] : []);
+      g.appendChild(l);
+    }
+    if ($("obBack")) $("obBack").onclick = () => onboarding(steps[i - 1]);
+    $("obNext").onclick = () => {
+      if (!last) return onboarding(steps[i + 1]);
+      store.set("onboarded", true); store.set("obStep", null); store.set("newsSeen", NEWS[0].id);
+      if (s === "install") store.set("installHidden", true), $("install").classList.add("hidden");
+      ov.classList.add("closing"); setTimeout(() => ov.classList.add("hidden"), 360);
+    };
+  }
+  if (!store.get("onboarded", false) && (!existingUser || store.get("obStep", null))) setTimeout(() => onboarding(store.get("obStep", "lang")), 300);
+  else { store.set("onboarded", true); setTimeout(() => whatsNew(false), 800); }
 
-  window.Settings = { open, addFavorite };
+  window.Settings = { open, addFavorite, onboarding };
 })();

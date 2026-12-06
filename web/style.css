@@ -291,3 +291,12 @@ html.android, html.android body { background: #000; }
 #keepBtn.on { color: var(--accent); font-weight: 700; }
 .tolls { cursor: pointer; }
 .tolls .tl { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+
+.ob .ob-h { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+.ob .group { margin: 10px 0 0; }
+.ob-dots { display: flex; gap: 6px; justify-content: center; margin: 16px 0 10px; }
+.ob-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted, #888); opacity: .45; }
+.ob-dots i.on { background: var(--accent); opacity: 1; width: 18px; border-radius: 4px; }
+.ob-nav { display: flex; justify-content: space-between; gap: 10px; }
+.ob-nav .btn { flex: 1; }
+.mt-attr { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(2px + env(safe-area-inset-bottom)); z-index: 2; font-size: 9px; color: rgba(255,255,255,.75); text-shadow: 0 0 2px #000; pointer-events: none; }
