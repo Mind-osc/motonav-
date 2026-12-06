@@ -18,7 +18,7 @@
     theme: "dark", accent: "#A78BFA", type: "fast", avMoto: false, avToll: false, avFerry: false, avMain: false, avNarrow: false, avUnpaved: false,
     moreCurves: false, showSpots: false, hiddenSpots: [], alternatives: true, cameras: true, limitVoice: true, overGlow: true, fuelAlert: true,
     weatherAlert: true, voice: true, english: !/^el/i.test(navigator.language || "el"), voiceEngine: "phone", elevenKey: "", elevenVoice: "", ttKey: "", lean: false, compass: true,
-    mapStyle: "", maptilerKey: "", autoRecord: true, startPhrase: "Πάμε.", showFavs: true, showStreetName: true, nextPois: [],
+    mapStyle: "", maptilerKey: "", navTilt: 56, gMeter: true, zoomButtons: false, trafficLayer: true, layout: {}, layoutGap: 8, autoRecord: true, startPhrase: "Πάμε.", showFavs: true, showStreetName: true, nextPois: [],
     uiScale: 0.9, roadColors: true, customStatus: true,
     marker: { shape: "CLASSIC", size: 63, fill: null, outline: true, outlineColor: "#FFFFFF", lineColor: null, lineOutlineColor: null, lineOutline: 2, image: null },
   };
@@ -239,6 +239,7 @@
     if (k === "cameras") drawCameras();
     if (k === "showFavs") drawFavs();
     if (k && k.startsWith("av") || k === "moreCurves") if (S.dest && !S.nav) plan();
+    if (window.App && window.App.extrasApply) window.App.extrasApply();
   }
   // Στο ανοιχτό θέμα: η πιο σκούρα εκδοχή κάθε χρώματος (όπως τα presets της Android).
   const LIGHT_OF = { "#A78BFA": "#6D28D9", "#FF7A7A": "#C62828", "#FB923C": "#B45309", "#FACC15": "#8A6A00", "#4ADE80": "#15803D",
@@ -335,6 +336,7 @@
   };
 
   // ---------- GPS ----------
+  const fixHooks = [];
   let watchId = null, wantCenter = false;
   function startGps() {
     if (watchId != null || !navigator.geolocation) return;
@@ -353,6 +355,7 @@
     $("gps").textContent = `◎ ±${Math.round(S.me.acc)}m`;
     $("alt").textContent = S.me.alt != null ? `${Math.round(S.me.alt)}m` : "–";
     showSpeed();
+    fixHooks.forEach((f) => { try { f(S.me); } catch (e) { /* */ } });
     updateWeather();
     record(S.me);
     if (S.nav) navTick();
@@ -1073,6 +1076,7 @@
   function stopNav(user) {
     const wasSim = S.sim;
     S.nav = false; S.sim = false; S.engine = null; S.state = null;
+    S.zoomBias = 0;
     document.body.classList.remove("nav");
     showLean();
     S.tempNogos = []; drawNogos();
@@ -1162,9 +1166,11 @@
         const near = S.state && S.state.distToNext < 250 && v < 90;
         target = near ? Math.max(z, 16.8) : z;
       }
+      target = Math.max(10, Math.min(19, target + (S.zoomBias || 0)));
       zNow = zNow == null ? target : zNow + (target - zNow) * 0.03;
       const land = innerWidth > innerHeight;
-      const want = { center: [p.lon, p.lat], bearing, pitch: 56, zoom: zNow,
+      const tilt = P.navTilt == null ? 56 : P.navTilt;
+      const want = { center: [p.lon, p.lat], bearing, pitch: tilt, zoom: zNow,
         padding: { top: innerHeight * 0.6, bottom: 0, left: land ? innerWidth * 0.35 : 0, right: 0 } };
       // Επιστροφή στο βελάκι: ομαλά μέσα σε ~0,8″ αντί για απότομο πήδημα.
       const k = S.followIn ? Math.min(1, (now - S.followIn) / 800) : 1;
@@ -1172,7 +1178,7 @@
         const c = map.getCenter(), e = k * k * (3 - 2 * k);
         const db = ((bearing - map.getBearing() + 540) % 360) - 180;
         want.center = [c.lng + (p.lon - c.lng) * e, c.lat + (p.lat - c.lat) * e];
-        want.bearing = map.getBearing() + db * e; want.pitch = map.getPitch() + (56 - map.getPitch()) * e;
+        want.bearing = map.getBearing() + db * e; want.pitch = map.getPitch() + (tilt - map.getPitch()) * e;
         want.zoom = map.getZoom() + (zNow - map.getZoom()) * e;
       } else S.followIn = 0;
       map.jumpTo(want);
@@ -1543,7 +1549,8 @@
 
   // ---------- Για τις ρυθμίσεις (settings.js) ----------
   window.App = {
-    P, S, DEF, store, setPref, toast, esc, map, plan, setDest, say, startGps, enableSensors, shareUrl, drawFavs, Phrases,
+    P, S, DEF, store, setPref, toast, esc, map, plan, setDest, say, startGps, enableSensors, shareUrl, drawFavs, Phrases, fixHooks,
+    zoomBy(d) { if (S.nav) { S.zoomBias = Math.max(-4, Math.min(3, (S.zoomBias || 0) + d)); zNow = (zNow || map.getZoom()) + d; } else map.easeTo({ zoom: map.getZoom() + d, duration: 250 }); },
     resetLean() { leanZero = leanZero + leanNow; leanNow = 0; store.set("leanZero", leanZero); leanMax = { l: 0, r: 0 }; },
     lists() { return store.get("lists", [{ name: "Αγαπημένα", color: "#F59E0B", items: [] }]); },
     saveLists(l) { store.set("lists", l); drawFavs(); },

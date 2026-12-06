@@ -300,3 +300,26 @@ html.android, html.android body { background: #000; }
 .ob-nav { display: flex; justify-content: space-between; gap: 10px; }
 .ob-nav .btn { flex: 1; }
 .mt-attr { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(2px + env(safe-area-inset-bottom)); z-index: 2; font-size: 9px; color: rgba(255,255,255,.75); text-shadow: 0 0 2px #000; pointer-events: none; }
+/* g: λεπτή λωρίδα δίπλα στα κουμπιά δεξιά· πάτημα → κουτάκι αριστερά */
+.gbar { position: fixed; z-index: 4; zoom: var(--ui); right: calc(var(--sr) + 10px + var(--fab) + 10px); bottom: calc(var(--sb) + 146px); height: 192px;
+  width: 26px; display: flex; justify-content: flex-end; cursor: pointer; }
+body.nav .gbar { height: 150px; }
+.gtrack { position: relative; width: 14px; height: 100%; border-radius: 7px; background: var(--surface); border: 1px solid var(--border); overflow: hidden; }
+.gtrack #gFill { position: absolute; left: 2px; right: 2px; border-radius: 4px; }
+.gtrack #gFill.acc { background: #4ADE80; } .gtrack #gFill.brk { background: #FF5A5A; }
+.gtrack .gmid { position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: var(--text, #fff); opacity: .8; }
+.gtrack .gmk { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; }
+.gtrack .gmk.a { background: #4ADE80; } .gtrack .gmk.b { background: #FF5A5A; }
+.gbar:has(.gpanel:not(.hidden)) { width: auto; }
+.gpanel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px 0 0 12px; padding: 6px 8px; display: flex; flex-direction: column;
+  align-self: flex-start; margin-right: -1px; min-width: 96px; line-height: 1.25; }
+.gpanel b { font-size: 16px; } .gpanel small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* Ζουμ και 2D/3D */
+.zoom-col { position: fixed; z-index: 4; zoom: var(--ui); right: calc(var(--sr) + 10px); top: calc(var(--st) + 56px); display: flex; flex-direction: column; gap: 8px; }
+.zoom-col .fab { font-size: 22px; font-weight: 700; }
+.zoom-col #z3d { font-size: 15px; }
+/* Αλλαγή διάταξης */
+.layout-bar { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); top: 42%; background: var(--surface); border: 1px solid var(--accent);
+  border-radius: 14px; padding: 8px 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; max-width: calc(100vw - 150px); text-align: center; font-size: 14px; }
+body.layout-edit #gauge, body.layout-edit #rightCol, body.layout-edit #zoomCol, body.layout-edit #gbar { outline: 2px dashed var(--accent); outline-offset: 3px; touch-action: none; cursor: grab; }
+body.layout-edit .dragging { opacity: .8; cursor: grabbing; }

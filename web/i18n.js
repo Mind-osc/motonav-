@@ -6,6 +6,29 @@
 (function () {
   "use strict";
   const EN = {
+"g, ζουμ, 2D/3D, κίνηση, διάταξη": "g, zoom, 2D/3D, traffic, layout",
+"Όργανο g με μέγιστα και 0–100 (λωρίδα δίπλα στα κουμπιά· πάτημα για τα νούμερα)": "g meter with max and 0–100 (strip beside the buttons; tap for the numbers)",
+"Κουμπιά ζουμ + / − και 2D / 3D (Ρυθμίσεις → Χάρτης)": "Zoom + / − and 2D / 3D buttons (Settings → Map)",
+"Κίνηση πάνω σε όλους τους δρόμους, με κλειδί TomTom": "Traffic on all roads, with a TomTom key",
+"Αλλαγή διάταξης: σέρνεις ταχύτητα, κουμπιά, ζουμ και g όπου θες, χωρίς να πέφτουν το ένα πάνω στο άλλο ή έξω από την οθόνη": "Edit layout: drag speed, buttons, zoom and g where you want, never on top of each other or off screen",
+
+"Αλλαγή διάταξης": "Edit layout",
+"Σύρε ταχύτητα, κουμπιά, ζουμ και g όπου θες· ποτέ το ένα πάνω στο άλλο": "Drag speed, buttons, zoom and g where you want; never on top of each other",
+"Κενό ανάμεσα στα στοιχεία": "Gap between items",
+"g και 0–100": "g and 0–100",
+"Λωρίδα δίπλα στα κουμπιά: πράσινο γκάζι, κόκκινο φρένο. Πάτημα: g, μέγιστα, 0–100· παρατεταμένο: μηδενισμός": "Strip beside the buttons: green throttle, red brake. Tap: g, max, 0–100; long-press: reset",
+"Κουμπιά ζουμ": "Zoom buttons",
+"+ / − και 2D / 3D δεξιά πάνω": "+ / − and 2D / 3D top right",
+"Κλίση χάρτη στην πλοήγηση": "Map tilt in navigation",
+"Κίνηση σε όλους τους δρόμους": "Traffic on all roads",
+"Πράσινο / πορτοκαλί / κόκκινο πάνω στους δρόμους (TomTom)": "Green / orange / red on the roads (TomTom)",
+"Θέλει δωρεάν κλειδί TomTom: Ρυθμίσεις → Κλειδιά": "Needs a free TomTom key: Settings → Keys",
+"Σύρε τα στοιχεία όπου θες": "Drag the items where you want",
+"Έγινε επαναφορά.": "Reset done.",
+"0–100 σε #″": "0–100 in #″",
+"Ζουμ +": "Zoom +",
+"Ζουμ −": "Zoom −",
+
 "English και οδηγός πρώτης χρήσης": "English and setup guide",
 "Όλη η εφαρμογή και στα αγγλικά: Ρυθμίσεις → Γλώσσα / Language": "The whole app in English too: Settings → Language",
 "Οδηγός πρώτης χρήσης: γλώσσα, θέση, επιπλέον, εγκατάσταση (και από τις Ρυθμίσεις)": "Setup guide: language, location, extras, install (also from Settings)",

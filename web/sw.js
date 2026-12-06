@@ -1,6 +1,6 @@
 // Moto Nav web: κρατάει την εφαρμογή (όχι τον χάρτη) για γρήγορο άνοιγμα. Νέα έκδοση → αλλάζει το VERSION.
-const VERSION = "motonav-web-14";
-const SHELL = ["./", "index.html", "style.css", "i18n.js", "icons.js", "nav.js", "services.js", "app.js", "settings.js", "manifest.webmanifest", "moto-dirt.brf", "cameras.json",
+const VERSION = "motonav-web-15";
+const SHELL = ["./", "index.html", "style.css", "i18n.js", "icons.js", "nav.js", "services.js", "app.js", "settings.js", "extras.js", "manifest.webmanifest", "moto-dirt.brf", "cameras.json",
   "fonts/barlow_condensed_semibold.ttf", "icons/icon-192.png", "icons/apple-touch-icon.png", "icons/puck_red.png"];
 
 self.addEventListener("install", (e) => {
