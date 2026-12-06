@@ -260,11 +260,23 @@
       return ch !== lo ? m.charAt(0).toUpperCase() + m.slice(1) : m;
     }).join("");
   }
+  const CONTROL_TURNS = ["LEFT", "SLIGHT_LEFT", "SHARP_LEFT", "RIGHT", "SLIGHT_RIGHT", "SHARP_RIGHT", "UTURN"];
+  /** Μόνο για τη φωνή: κάποιες φωνές «τρώνε» το τελικό ε («στριψ δεξιά»). Το «αι» προφέρεται ίδιο και δεν κόβεται. */
+  function speakable(t) {
+    return t.replace(/([Σσ])τρίψε(?![\p{L}])/gu, "$1τρίψαι").replace(/([Σσ])τρίψτε(?![\p{L}])/gu, "$1τρίψται")
+      .replace(/([Σσ]τρίψ(?:αι|ται)) (?!,)/g, "$1, ");
+  }
   const Phrases = {
     en: false,
     L(gr, en) { return Phrases.en ? en : gr; },
     name(s) { return Phrases.en ? greeklish(s) : s; },
     action(m) {
+      // Φανάρι / ΣΤΟΠ στη διασταύρωση (από το OpenStreetMap): «Στο φανάρι, στρίψε δεξιά».
+      const at = m.control && CONTROL_TURNS.includes(m.turn)
+        ? (m.control === "SIGNALS" ? Phrases.L("στο φανάρι, ", "at the traffic lights, ") : Phrases.L("στο ΣΤΟΠ, ", "at the stop sign, ")) : "";
+      return at + Phrases.baseAction(m);
+    },
+    baseAction(m) {
       if (Phrases.en) {
         if (m.turn === "ROUNDABOUT" || m.turn === "ROUNDABOUT_LEFT") {
           const o = ORD_EN[m.exit];
@@ -401,5 +413,5 @@
   }
 
   root.MotoNav = { Geo, parseBRouter, parseTomTom, makeRoute, limitAt, kindAt, twistiness, pickTwisty, pointAt, remaining, Engine, Phrases, Gpx,
-    greeklish, loopPoints, destPoint, nearestOnRoute };
+    greeklish, loopPoints, destPoint, nearestOnRoute, speakable, CONTROL_TURNS };
 })(typeof window !== "undefined" ? window : globalThis);

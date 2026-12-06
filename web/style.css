@@ -277,3 +277,9 @@ body.lean-on .right-col { bottom: calc(var(--sb) + 184px); }
 /* Android: πλήρης οθόνη, τα πάνελ φτάνουν μέχρι τις άκρες (όπως στην εφαρμογή· η κάμερα δεν ενοχλεί). iPhone: μένουν τα περιθώρια για την εγκοπή. */
 html.android { --sl: 0px; --sr: 0px; }
 html.android, html.android body { background: #000; }
+
+/* Δρόμος όπου θα μπεις (έντονα, κάτω από την οδηγία) και δρόμος όπου είσαι (κάτω αριστερά) */
+.instr-street { font-size: 20px; font-weight: 700; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.instr.signed .instr-street { color: #fff; }
+.street-here { align-self: flex-start; max-width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 6px 12px; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

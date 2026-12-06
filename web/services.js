@@ -85,11 +85,78 @@
     }
     const p = Object.assign({ vmax: 110 }, common);
     if (o.avMoto) p.avoid_motorways = 1;
-    try { return await road(p, 0); }
+    let r;
+    try { r = await road(p, 0); }
     catch (e) {
       if (anyAv || /Χωρίς σύνδεση|Δεν βρέθηκε/.test(e.message)) throw e;
-      return brouter(wps, "car-vario", p, 0, nogos);
+      r = await brouter(wps, "car-vario", p, 0, nogos);
     }
+    // Σημείο πάνω σε χωματόδρομο: η «Γρήγορη» σταματάει στην άσφαλτο. Ξανά με χώμα επιτρεπτό (μόνο όπου χρειάζεται).
+    if (gap(r, wps) > 60) {
+      try {
+        const r2 = await withCustom(wps, Object.assign({ use_offroad: 1, dirt_preference: 0 }, p, av), 0, nogos);
+        if (gap(r2, wps) < gap(r, wps)) r = r2;
+      } catch (e) { /* κρατάμε την πρώτη */ }
+    }
+    return r;
+  }
+  /** Πόσο μακριά από την αρχή/το τέλος που ζήτησες έμεινε η διαδρομή (m). */
+  function gap(r, wps) {
+    const G = root.MotoNav.Geo, p = r.points;
+    return Math.max(G.distance(p[0], wps[0]), G.distance(p[p.length - 1], wps[wps.length - 1]));
+  }
+
+  /**
+   * Ονόματα δρόμων (μόνο BRouter) και φανάρια/ΣΤΟΠ στις στροφές, σε μία ερώτηση στο OpenStreetMap ανά 40 στροφές.
+   * Ίδιοι κανόνες με την Android: όνομα = ο δρόμος που περνάει ≤ 18 m από δύο σημεία μετά τη στροφή·
+   * φανάρι/ΣΤΟΠ μόνο πάνω στη δική μας γραμμή, 45 m πριν ως 8 m μετά τη στροφή (όχι στον κάθετο δρόμο).
+   */
+  const osmCache = new Map();
+  async function osmInfo(route) {
+    const N = root.MotoNav, G = N.Geo;
+    const names = route.source !== "tomtom";
+    const key = (m) => { const p = N.pointAt(route, m.at); return `${p.lat.toFixed(4)},${p.lon.toFixed(4)},${m.turn}`; };
+    const skipName = ["ARRIVE", "ROUNDABOUT", "ROUNDABOUT_LEFT"];
+    const ms = route.maneuvers.filter((m) => (names && !skipName.includes(m.turn) && !m.street) || N.CONTROL_TURNS.includes(m.turn)).slice(0, 160);
+    const miss = [];
+    for (const m of ms) {
+      const k = osmCache.get(key(m));
+      if (!k) { miss.push(m); continue; }
+      if (!m.street && k.street) m.street = k.street;
+      if (!m.control) m.control = k.control;
+    }
+    const start = { at: 0, turn: "STRAIGHT" };
+    const wantStart = names && !route.startStreet && route.length > 60;
+    const dist = (p, line) => { let b = Infinity; for (let i = 0; i < line.length - 1; i++) b = Math.min(b, G.project(p, line[i], line[i + 1])[1]); return b; };
+    for (let c = 0; c < Math.max(1, Math.ceil(miss.length / 40)); c++) {
+      const chunk = miss.slice(c * 40, c * 40 + 40);
+      const probes = chunk.filter((m) => names && !skipName.includes(m.turn) && !m.street)
+        .map((m) => ({ m, a: N.pointAt(route, m.at + 25), b: N.pointAt(route, m.at + 55) }));
+      if (c === 0 && wantStart) probes.push({ m: start, a: N.pointAt(route, 20), b: N.pointAt(route, 50) });
+      const lights = chunk.filter((m) => N.CONTROL_TURNS.includes(m.turn));
+      if (!probes.length && !lights.length) continue;
+      let q = "[out:json][timeout:25];(";
+      probes.forEach((p) => { q += `way(around:18,${p.a.lat.toFixed(6)},${p.a.lon.toFixed(6)})[highway][name];`; });
+      lights.forEach((m) => { const p = N.pointAt(route, m.at - 15); q += `node(around:45,${p.lat.toFixed(6)},${p.lon.toFixed(6)})[highway~"^(traffic_signals|stop)$"];`; });
+      q += ");out tags geom;";
+      const els = await overpass(q);
+      const ways = els.filter((e) => e.geometry && e.tags && e.tags.name).map((e) => ({ name: e.tags["name:el"] || e.tags.name, line: e.geometry.map((g) => ({ lat: g.lat, lon: g.lon })) }));
+      const nodes = els.filter((e) => e.type === "node" && e.tags && /^(traffic_signals|stop)$/.test(e.tags.highway))
+        .map((e) => ({ p: { lat: e.lat, lon: e.lon }, c: e.tags.highway === "traffic_signals" ? "SIGNALS" : "STOP" }));
+      probes.forEach((p) => {
+        let best = null, bd = 18;
+        ways.forEach((w) => { const d = Math.max(dist(p.a, w.line), dist(p.b, w.line)); if (d < bd) { bd = d; best = w.name; } });
+        if (best) p.m.street = best;
+      });
+      lights.forEach((m) => {
+        const from = Math.max(0, m.at - 45), to = Math.min(route.length, m.at + 8);
+        const line = []; for (let a = from; a <= to; a += 5) line.push(N.pointAt(route, a));
+        const on = nodes.filter((n) => dist(n.p, line) <= 9);
+        m.control = on.some((n) => n.c === "SIGNALS") ? "SIGNALS" : on.some((n) => n.c === "STOP") ? "STOP" : null;
+      });
+      chunk.forEach((m) => osmCache.set(key(m), { street: m.street || null, control: m.control || null }));
+    }
+    if (start.street) route.startStreet = start.street;
   }
 
   /** Εναλλακτικές (BRouter alternativeidx 1..3), μόνο λογικές: ως 1,3× χρόνο (ή +2′) και 1,5× μήκος. */
@@ -286,6 +353,6 @@
     return URL.createObjectURL(await r.blob());
   }
 
-  root.MotoServices = { route, alternatives, search, reverse, category, CATEGORIES, fuelOnRoute, SPOT_KINDS, spotsCell,
+  root.MotoServices = { osmInfo, route, alternatives, search, reverse, category, CATEGORIES, fuelOnRoute, SPOT_KINDS, spotsCell,
     weatherNow, weatherOnRoute, weatherBad, elevenVoices, elevenSpeak };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -16,11 +16,11 @@
   // ---------- Ρυθμίσεις (ίδια ονόματα με την Android) ----------
   const DEF = {
     theme: "dark", accent: "#A78BFA", type: "fast", avMoto: false, avToll: false, avFerry: false, avMain: false, avNarrow: false, avUnpaved: false,
-    moreCurves: false, showSpots: true, hiddenSpots: [], alternatives: true, cameras: true, limitVoice: true, overGlow: true, fuelAlert: true,
+    moreCurves: false, showSpots: false, hiddenSpots: [], alternatives: true, cameras: true, limitVoice: true, overGlow: true, fuelAlert: true,
     weatherAlert: true, voice: true, english: false, voiceEngine: "phone", elevenKey: "", elevenVoice: "", ttKey: "", lean: false, compass: true,
-    autoRecord: true, startPhrase: "Πάμε.", showFavs: true,
+    autoRecord: true, startPhrase: "Πάμε.", showFavs: true, showStreetName: true,
     uiScale: 0.9, roadColors: true, customStatus: true,
-    marker: { shape: "CLASSIC", size: 84, fill: null, outline: true, outlineColor: "#FFFFFF", lineColor: null, lineOutlineColor: null, lineOutline: 2, image: null },
+    marker: { shape: "CLASSIC", size: 63, fill: null, outline: true, outlineColor: "#FFFFFF", lineColor: null, lineOutlineColor: null, lineOutline: 2, image: null },
   };
   const P = Object.assign({}, DEF, store.get("prefs", {}));
   P.marker = Object.assign({}, DEF.marker, P.marker || {});
@@ -104,7 +104,7 @@
   function addLayers() {
     applyContrast();
     if (map.getSource("route")) return;
-    ["alts", "route", "pts", "nogo"].forEach((id) => map.addSource(id, { type: "geojson", data: empty }));
+    ["alts", "route", "pts", "nogo", "gap"].forEach((id) => map.addSource(id, { type: "geojson", data: empty }));
     map.addLayer({ id: "nogo-fill", type: "fill", source: "nogo", paint: { "fill-color": "#FF4D4D", "fill-opacity": 0.18 } }, firstLabel());
     map.addLayer({ id: "nogo-line", type: "line", source: "nogo", paint: { "line-color": "#FF4D4D", "line-width": 2, "line-dasharray": [2, 2] } }, firstLabel());
     map.addLayer({ id: "alts", type: "line", source: "alts", layout: { "line-cap": "round", "line-join": "round" },
@@ -112,12 +112,25 @@
     map.addLayer({ id: "alts-label", type: "symbol", source: "alts", layout: { "symbol-placement": "line-center", "text-field": ["get", "label"],
       "text-font": ["Noto Sans Bold"], "text-size": 14 }, paint: { "text-color": "#fff", "text-halo-color": "#111", "text-halo-width": 2 } });
     map.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": accentNow(), "line-width": ["interpolate", ["linear"], ["zoom"], 10, 7, 16, 17] } }, firstLabel());
+      paint: { "line-color": accentNow(), "line-width": zw(14) } }, firstLabel());
     map.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": "#FFFFFF", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 4, 16, 12] } }, firstLabel());
+      paint: { "line-color": "#FFFFFF", "line-width": zw(12) } }, firstLabel());
+    // Ως το σημείο που πάτησες, όπου δεν φτάνει δρόμος (κλειστός/ιδιωτικός): διακεκομμένη.
+    map.addLayer({ id: "route-gap", type: "line", source: "gap", paint: { "line-color": "#FFFFFF", "line-width": zw(5), "line-dasharray": [1.2, 1.2] } }, firstLabel());
     map.addLayer({ id: "pts", type: "circle", source: "pts", paint: { "circle-radius": 11, "circle-color": accentNow(), "circle-stroke-color": "#0E0F13", "circle-stroke-width": 3 } });
     map.addLayer({ id: "pts-n", type: "symbol", source: "pts", filter: ["has", "n"],
       layout: { "text-field": ["get", "n"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": true }, paint: { "text-color": "#0E0F13" } });
+    // Στην πλοήγηση: ονόματα πόλεων/χωριών μεγάλα και έντονα πάνω στην περιοχή που περνάς.
+    if (map.getSource("openmaptiles") && !map.getLayer("nav-places")) {
+      const light = document.documentElement.dataset.theme === "light";
+      map.addLayer({ id: "nav-places", type: "symbol", source: "openmaptiles", "source-layer": "place", minzoom: 10,
+        filter: ["match", ["get", "class"], ["city", "town", "village", "hamlet", "suburb"], true, false],
+        layout: { visibility: S.nav ? "visible" : "none", "text-font": ["Noto Sans Bold"],
+          "text-field": P.english ? ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]] : ["coalesce", ["get", "name:el"], ["get", "name:nonlatin"], ["get", "name"]],
+          "text-size": ["match", ["get", "class"], "city", 21, "town", 19, "village", 17, 15], "text-max-width": 8, "text-padding": 6,
+          "symbol-sort-key": ["match", ["get", "class"], "city", 1, "town", 2, "village", 3, "suburb", 4, 5] },
+        paint: { "text-color": light ? "#16161C" : "#F2F2F5", "text-halo-color": light ? "#FFFFFF" : "#07080B", "text-halo-width": 2.2 } }, "route-casing");
+    }
     setTimeout(drawPuck, 0);
     map.on("click", "alts", (e) => { const i = e.features[0].properties.i; if (S.alts[i]) pickAlt(i); });
     map.on("click", "nogo-fill", (e) => {
@@ -130,7 +143,7 @@
   map.on("load", () => { addLayers(); fromHash(); loadSpots(); drawCameras(); drawFavs(); });
   map.on("styledata", () => { if (!map.getSource("route")) addLayers(); });
   function redraw() {
-    if (S.route) drawRoute(S.nav && S.state ? remaining(S.route, S.state.progress).map((p) => p) : S.route.points);
+    if (S.route) drawRoute(S.route, S.nav && S.state ? S.state.progress : 0);
     drawPoints(); drawNogos(); drawAlts();
   }
 
@@ -142,6 +155,14 @@
     return "#" + c(n >> 16) + c((n >> 8) & 255) + c(n & 255);
   }
   /** Το βελάκι θέσης και η γραμμή, όπως τα διάλεξες (Ρυθμίσεις → Εμφάνιση → Βελάκι και γραμμή). */
+  /**
+   * Πάχος γραμμής ανάλογα με το ζουμ (όπως στην Android): κοντά ολόκληρη, από μακριά πιο λεπτή αλλά όχι κάτω από ~45%·
+   * στα κομμάτια χωματόδρομου (dirt=true) 25% πιο λεπτή.
+   */
+  function zw(full) {
+    const w = (k) => ["*", full * k, ["case", ["==", ["get", "dirt"], true], 0.75, 1]];
+    return ["interpolate", ["exponential", 1.5], ["zoom"], 9, w(0.45), 11, w(0.5), 13, w(0.65), 15, w(0.85), 16.5, w(1)];
+  }
   function drawPuck() {
     const m = P.marker;
     const px = Math.round(Math.max(30, Math.min(140, m.size)) * 0.55);
@@ -151,7 +172,7 @@
       map.setPaintProperty("route-line", "line-color", m.lineColor || "#FFFFFF");
       map.setPaintProperty("route-casing", "line-color", m.lineOutlineColor || accentNow());
       const o = m.lineOutline || 0;
-      map.setPaintProperty("route-casing", "line-width", ["interpolate", ["linear"], ["zoom"], 10, 4 + o * 1.5, 16, 12 + o * 2.5]);
+      map.setPaintProperty("route-casing", "line-width", zw(12 + o * 2.5));
     }
   }
   const puck = new maplibregl.Marker({ element: puckEl, rotationAlignment: "map", pitchAlignment: "map" });
@@ -597,17 +618,19 @@
     } catch (e) {
       if (seq !== S.planning) return;
       S.route = null;
-      drawRoute([]); drawPoints(); renderCard();
+      drawRoute(null); drawPoints(); renderCard();
       setMsg(e.message || "Δεν βγήκε διαδρομή.", true);
     }
   }
   function setRoute(r) {
     S.route = r;
     S.fuel = []; S.weather = [];
-    drawRoute(r.points); drawPoints(); renderCard();
+    drawRoute(r); drawPoints(); renderCard();
   }
   async function afterRoute(seq) {
     const r = S.route;
+    // Ονόματα δρόμων και φανάρια/ΣΤΟΠ στις στροφές (OpenStreetMap).
+    SV.osmInfo(r).then(() => { if (S.route === r) render(S.state); }).catch(() => {});
     SV.fuelOnRoute(r).then((f) => { if (seq === S.planning && S.route === r) { S.fuel = f; renderCard(); } }).catch(() => { S.fuel = null; renderCard(); });
     SV.weatherOnRoute(r).then((w) => { if (seq === S.planning && S.route === r) { S.weather = w; renderCard(); } }).catch(() => {});
   }
@@ -660,9 +683,36 @@
     setRoute(best.r); fitRoute(best.r); setMsg(null); $("startBtn").disabled = false; afterRoute(S.planning);
   }
 
-  function drawRoute(points) {
+  /** Η γραμμή από το σημείο [from] (m) ως το τέλος, σε κομμάτια χώμα / όχι (για το πάχος). Με [] σβήνει. */
+  function drawRoute(r, from) {
     const src = map.getSource("route");
-    if (src) src.setData(points.length > 1 ? { type: "Feature", geometry: { type: "LineString", coordinates: points.map((p) => [p.lon, p.lat]) } } : empty);
+    if (!src) return;
+    if (!r || !r.points || r.points.length < 2) { src.setData(empty); drawGap(null); return; }
+    from = from || 0;
+    let i = 0;
+    while (i < r.cum.length && r.cum[i] <= from) i++;
+    const pts = [pointAt(r, from)].concat(r.points.slice(i));
+    const along = [from].concat(Array.from(r.cum.slice(i)));
+    const feats = [];
+    let run = [pts[0]], runDirt = N.kindAt(r, along[0] + 0.5) === "DIRT";
+    for (let k = 1; k < pts.length; k++) {
+      const d = N.kindAt(r, (along[k - 1] + along[k]) / 2) === "DIRT";
+      if (d !== runDirt && run.length >= 2) {
+        feats.push({ type: "Feature", properties: { dirt: runDirt }, geometry: { type: "LineString", coordinates: run.map((p) => [p.lon, p.lat]) } });
+        run = [pts[k - 1]];
+      }
+      runDirt = d; run.push(pts[k]);
+    }
+    if (run.length >= 2) feats.push({ type: "Feature", properties: { dirt: runDirt }, geometry: { type: "LineString", coordinates: run.map((p) => [p.lon, p.lat]) } });
+    src.setData({ type: "FeatureCollection", features: feats });
+    drawGap(r);
+  }
+  function drawGap(r) {
+    const src = map.getSource("gap");
+    if (!src) return;
+    const end = r && r.points[r.points.length - 1];
+    const ok = end && S.dest && Geo.distance(end, S.dest) > 30;
+    src.setData(ok ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[end.lon, end.lat], [S.dest.lon, S.dest.lat]] } } : empty);
   }
   function drawPoints() {
     const src = map.getSource("pts");
@@ -774,7 +824,7 @@
   $("cardClose").onclick = closeCard;
   function closeCard() {
     S.dest = null; S.stops = []; S.via = []; S.track = null; S.route = null; S.alts = []; S.fuel = []; S.fuelShown = false; S.planning++;
-    drawRoute([]); drawPoints(); drawAlts(); drawFuel(); hideCard();
+    drawRoute(null); drawPoints(); drawAlts(); drawFuel(); hideCard();
     history.replaceState(null, "", location.pathname);
   }
   $("cardHandle").onclick = () => $("card").classList.toggle("collapsed");
@@ -958,6 +1008,8 @@
     $("navLeft").classList.remove("hidden");
     $("navPills").classList.remove("hidden");
     $("simPill").classList.toggle("hidden", !S.sim);
+    if (map.getLayer("nav-places")) map.setLayoutProperty("nav-places", "visibility", "visible");
+    S.streetAt = null; S.streetT = 0; S.streetFound = null;
     unlockAudio();
     const start = P.startPhrase && P.startPhrase !== DEF.startPhrase ? P.startPhrase : Phrases.L("Πάμε.", "Let's go.");
     say(start.replace("{προορισμός}", Phrases.name(S.dest.name)), true);
@@ -981,14 +1033,15 @@
     S.tempNogos = []; drawNogos();
     if (S.wake) { try { S.wake.release(); } catch (e) { /* */ } S.wake = null; }
     speechSynthesis.cancel();
-    ["instr", "navLeft", "navPills", "simPill", "report", "stopBtn"].forEach((id) => $(id).classList.add("hidden"));
+    ["instr", "navLeft", "navPills", "simPill", "report", "stopBtn", "streetHere"].forEach((id) => $(id).classList.add("hidden"));
+    if (map.getLayer("nav-places")) map.setLayoutProperty("nav-places", "visibility", "none");
     ["recBtn", "searchBtn", "settingsBtn"].forEach((id) => $(id).classList.remove("hidden"));
     $("glow").classList.add("hidden"); $("limit").classList.add("hidden"); $("gauge").classList.remove("over");
     if (S.me && $("card").classList.contains("hidden")) centerOnMe();
     else map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 500 });
     if (S.rec && !wasSim && P.autoRecord) stopRecording();
     drawFuel();
-    if (user && S.route) { showCard(); drawRoute(S.route.points); fitRoute(S.route); }
+    if (user && S.route) { showCard(); drawRoute(S.route); fitRoute(S.route); }
     else closeCard();
   }
 
@@ -1018,6 +1071,7 @@
     if (st.onRoute && S.lastAlong != null && (me.speed || 0) < 1.5 && Math.abs(along - S.lastAlong) < 6) along = S.lastAlong;
     if (st.onRoute) S.lastAlong = along;
     S.anim = { from: cur, to: st.onRoute ? { along } : { p: { lat: me.lat, lon: me.lon } }, t0: now, dur: 950 };
+    updateStreetHere(st);
     announce(st);
     alerts(st);
     render(st);
@@ -1042,7 +1096,7 @@
       p = pointAt(S.route, cur.along);
       const ahead = pointAt(S.route, Math.min(S.route.length, cur.along + 25));
       bearing = Geo.distance(p, ahead) > 1 ? Geo.bearing(p, ahead) : (S.me && S.me.heading) || 0;
-      if (now - lastTrim > 90) { drawRoute(remaining(S.route, cur.along)); lastTrim = now; }
+      if (now - lastTrim > 90) { drawRoute(S.route, cur.along); lastTrim = now; }
     } else { p = cur.p; bearing = (S.me && S.me.heading) || 0; }
     // Ομαλή στροφή (χωρίς τρεμόπαιγμα από το GPS)
     if (S.navBearing != null) { const d = ((bearing - S.navBearing + 540) % 360) - 180; bearing = (S.navBearing + d * (Math.abs(d) > 60 ? 0.25 : 0.12) + 360) % 360; }
@@ -1051,9 +1105,16 @@
     setHeading(bearing);
     if (S.follow) {
       const v = ((S.me && S.me.speed) || 0) * 3.6;
-      const z = v < 35 ? 17 : v < 60 ? 16.5 : v < 85 ? 15.9 : v < 110 ? 15.3 : 14.8;
-      const near = S.state && S.state.distToNext < 250 && v < 90;
-      const target = near ? Math.max(z, 16.8) : z;
+      // «Εθνική»: από 100 km/h ο χάρτης ανοίγει για να βλέπεις πιο μακριά· βγαίνει κάτω από 90 (όχι πέρα-δώθε)·
+      // στα τελευταία 600 m πριν από έξοδο/στροφή κοντά.
+      S.highway = S.highway ? v >= 90 : v >= 100;
+      let target;
+      if (S.highway) target = S.state && S.state.distToNext < 600 ? 15.3 : v >= 120 ? 14.2 : 14.6;
+      else {
+        const z = v < 35 ? 17 : v < 60 ? 16.5 : v < 85 ? 15.9 : 15.3;
+        const near = S.state && S.state.distToNext < 250 && v < 90;
+        target = near ? Math.max(z, 16.8) : z;
+      }
       zNow = zNow == null ? target : zNow + (target - zNow) * 0.03;
       const land = innerWidth > innerHeight;
       const want = { center: [p.lon, p.lat], bearing, pitch: 56, zoom: zNow,
@@ -1103,10 +1164,77 @@
       S.route = r;
       S.engine = new Engine(r);
       S.stage = {}; S.anim = null; S.lastAlong = null;
-      drawRoute(r.points);
+      drawRoute(r);
+      SV.osmInfo(r).catch(() => {});
       SV.fuelOnRoute(r).then((f) => { if (S.route === r) { S.fuel = f; drawFuel(); } }).catch(() => {});
     } catch (e) { toast(e.message); }
     finally { S.rerouting = false; }
+  }
+
+  /**
+   * Ο δρόμος όπου είσαι (κάτω), κατευθείαν από τα πλακίδια του χάρτη: αμέσως, χωρίς internet.
+   * Μόνο αν κινήθηκες ≥ 25 m ή πέρασαν 5″. Κρατάει το τελευταίο ώσπου να βρεθεί άλλο ή να απομακρυνθείς 80 m.
+   */
+  function roadsFromMap() {
+    let feats = [];
+    try { feats = map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation_name" }); } catch (e) { return []; }
+    const out = [];
+    feats.forEach((f) => {
+      const t = f.properties || {};
+      const name = (P.english ? t["name:en"] || t["name:latin"] || t.name : t["name:el"] || t["name:nonlatin"] || t.name) || t.ref;
+      if (!name) return;
+      const g = f.geometry;
+      const lines = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+      lines.forEach((l) => out.push({ name, line: l.map((c) => ({ lon: c[0], lat: c[1] })) }));
+    });
+    return out;
+  }
+  function nearestRoad(roads, at, heading) {
+    let best = null, bs = Infinity;
+    const box = 0.0005;
+    roads.forEach((r) => {
+      for (let i = 0; i < r.line.length - 1; i++) {
+        const a = r.line[i], b = r.line[i + 1];
+        if (Math.min(a.lat, b.lat) - box > at.lat || Math.max(a.lat, b.lat) + box < at.lat) continue;
+        if (Math.min(a.lon, b.lon) - box > at.lon || Math.max(a.lon, b.lon) + box < at.lon) continue;
+        const d = Geo.project(at, a, b)[1];
+        if (d > 25) continue;
+        let sc = d;
+        if (heading != null && Geo.distance(a, b) > 3) {
+          let df = Math.abs(Geo.bearing(a, b) - heading) % 180; if (df > 90) df = 180 - df;
+          if (df > 40) sc += 30;
+        }
+        if (sc < bs) { bs = sc; best = r.name; }
+      }
+    });
+    return best;
+  }
+  function updateStreetHere(st) {
+    const me = S.me, el = $("streetHere");
+    if (!me || !P.showStreetName) { el.classList.add("hidden"); return; }
+    const now = performance.now();
+    const due = !S.streetAt || now - S.streetT > 5000 || Geo.distance(S.streetAt, me) >= 25;
+    if (due) {
+      S.streetAt = { lat: me.lat, lon: me.lon }; S.streetT = now;
+      const roads = roadsFromMap();
+      const name = nearestRoad(roads, me, me.speed > 1.5 ? me.heading : null);
+      if (name) { S.street = name; S.streetFound = { lat: me.lat, lon: me.lon }; }
+      else if (!S.streetFound || Geo.distance(S.streetFound, me) > 80) S.street = null;
+      // Ο δρόμος της επόμενης στροφής, αν δεν τον έχουμε από το OpenStreetMap.
+      const n = st && st.next;
+      if (n && !n.street && n.turn !== "ARRIVE" && S.route) {
+        const a = pointAt(S.route, n.at + 30), b = pointAt(S.route, n.at + 50);
+        const nn = nearestRoad(roads, a, Geo.distance(a, b) > 3 ? Geo.bearing(a, b) : null);
+        if (nn) n.street = nn;
+      }
+    }
+    let here = S.street;
+    if (!here && S.route && st) {
+      const passed = S.route.maneuvers.filter((m) => m.at <= st.progress && m.turn !== "ARRIVE").pop();
+      here = passed ? passed.street : S.route.startStreet;
+    }
+    el.textContent = here || "";
+    el.classList.toggle("hidden", !here);
   }
 
   function announce(st) {
@@ -1132,7 +1260,10 @@
     if (P.cameras && cameras.length && me) {
       const c = cameras.map((c) => ({ c, d: Geo.distance(me, { lat: c.la, lon: c.lo }) })).filter((x) => x.d < 600)
         .map((x) => Object.assign(x, { on: N.nearestOnRoute(S.route, { lat: x.c.la, lon: x.c.lo }) }))
-        .filter((x) => x.on.d < 40 && x.on.along > st.progress).sort((a, b) => a.d - b.d)[0];
+        // Φαναριού: μόνο αν περνάς από τη διασταύρωση (≤ 20 m) και όχι σε αυτοκινητόδρομο (π.χ. γέφυρα από πάνω). Ταχύτητας: ≤ 35 m.
+        .filter((x) => x.on.along > st.progress && (x.c.kind === "red"
+          ? x.on.d <= 20 && N.kindAt(S.route, x.on.along) !== "MOTORWAY"
+          : x.on.d <= 35)).sort((a, b) => a.d - b.d)[0];
       if (c) {
         const title = c.c.kind === "red" ? Phrases.L("Κάμερα φαναριού", "Red light camera") : Phrases.L("Κάμερα", "Speed camera");
         pills.push(`<div class="npill cam">📷 ${esc(title)} σε ${Phrases.short(c.on.along - st.progress)}</div>`);
@@ -1180,7 +1311,9 @@
     $("instr").style.setProperty("--sign2", sign ? (sign === "#377DF6" ? "#316BCE" : darker(sign, 0.14)) : "var(--surface2)");
     $("instrIcon").innerHTML = arrowSvg(s.next.turn, sign ? "#FFFFFF" : null);
     $("instrDist").textContent = Phrases.short(s.distToNext);
-    $("instrText").textContent = (s.next.street ? Phrases.title(s.next) + " · " + s.next.street : Phrases.title(s.next));
+    $("instrText").textContent = Phrases.title(s.next);
+    $("instrStreet").textContent = s.next.street || "";
+    $("instrStreet").classList.toggle("hidden", !s.next.street);
     const then = $("instrThen");
     if (s.then) {
       $("instrThenTxt").textContent = `Έπειτα μετά από ${Phrases.short(s.then.at - s.next.at)}`;
@@ -1227,6 +1360,7 @@
   }
   function say(text, force) {
     if (!P.voice || (S.muted && !force)) return;
+    text = N.speakable(text);
     if (P.voiceEngine === "eleven" && P.elevenKey && P.elevenVoice) {
       audioQueue = audioQueue.then(async () => {
         try {
