@@ -7,7 +7,10 @@ on:
     paths-ignore:
       - 'web/**'
       - '.github/workflows/pages.yml'
-      - 'README.md'
+      # Κείμενα (README, README.en, σημειώσεις): δεν αλλάζουν την εφαρμογή.
+      - '*.md'
+      - '**/*.md'
+      - '.publicignore'
       - 'docs/**'
       # Εργαλεία/ροές δεδομένων: δεν αλλάζουν την εφαρμογή.
       - 'tools/places/**'
