@@ -466,6 +466,7 @@
   // ---------- Αναζήτηση ----------
   let qTimer = 0, qSeq = 0;
   $("searchBtn").onclick = () => { openSearch(); };
+  $("catPill").onclick = (e) => { if (e.target.id === "catClose") clearCat(); else { $("search").classList.remove("hidden"); } };
   $("searchBack").onclick = () => $("search").classList.add("hidden");
   function openSearch() {
     $("search").classList.remove("hidden");
@@ -525,30 +526,86 @@
     if (q.length < 2) { $("results").innerHTML = ""; return; }
     qTimer = setTimeout(() => doSearch(q), 350);
   });
-  $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(qTimer); doSearch($("q").value.trim()); } });
-  async function doSearch(q) {
+  $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(qTimer); doSearch($("q").value.trim(), true); $("q").blur(); } });
+  async function doSearch(q, thorough) {
     const seq = ++qSeq;
     const box = $("results");
     const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
     if (m) { box.innerHTML = ""; box.appendChild(resultItem({ lat: +m[1], lon: +m[2], name: q, sub: "Συντεταγμένες" })); return; }
     const near = S.me || { lat: map.getCenter().lat, lon: map.getCenter().lng };
     try {
-      const list = await SV.search(q, near);
+      const list = await SV.search(q, near, { thorough: !!thorough, ttKey: (P.ttKey || "").trim() });
       if (seq !== qSeq) return;
       box.innerHTML = list.length ? "" : '<p class="foot">Δεν βρέθηκε τίποτα.</p>';
       list.forEach((it) => box.appendChild(resultItem(it)));
     } catch (e) { box.innerHTML = '<p class="foot">Χωρίς σύνδεση: η αναζήτηση θέλει internet.</p>'; }
   }
+  // Κατηγορία γύρω σου: ακτίνα με slider (τη θυμάται), κύκλος στον χάρτη, καρφίτσες· πάτημα σε καρφίτσα → διαδρομή.
+  const RADII = [500, 1000, 2000, 3000, 5000, 10000, 15000, 20000];
+  const radLabel = (m) => (m < 1000 ? `${m} m` : `${String(m / 1000).replace(".", ",")} km`);
+  let catSeq = 0, catPins = [], catState = null;
+  function ring(c, m, n) {
+    const dLat = m / 111320, dLon = m / (111320 * Math.cos(c.lat * Math.PI / 180)), out = [];
+    for (let i = 0; i <= (n || 72); i++) { const a = 2 * Math.PI * i / (n || 72); out.push([c.lon + dLon * Math.sin(a), c.lat + dLat * Math.cos(a)]); }
+    return out;
+  }
+  function drawCatCircle(c, m) {
+    const data = c ? { type: "Feature", geometry: { type: "Polygon", coordinates: [ring(c, m)] } } : { type: "FeatureCollection", features: [] };
+    if (!map.getSource("search-radius")) {
+      if (!c) return;
+      map.addSource("search-radius", { type: "geojson", data });
+      map.addLayer({ id: "search-radius-fill", type: "fill", source: "search-radius", paint: { "fill-color": accentNow(), "fill-opacity": 0.06 } }, firstLabel());
+      map.addLayer({ id: "search-radius-line", type: "line", source: "search-radius", paint: { "line-color": accentNow(), "line-width": 1.5, "line-opacity": 0.7 } }, firstLabel());
+    } else map.getSource("search-radius").setData(data);
+  }
+  function clearCat() {
+    catPins.forEach((m) => m.remove()); catPins = []; catState = null;
+    drawCatCircle(null);
+    $("catPill").classList.add("hidden");
+  }
+  function showCatOnMap() {
+    if (!catState) return;
+    const { k, near, m, list } = catState;
+    catPins.forEach((x) => x.remove());
+    catPins = list.map((it) => {
+      const el = document.createElement("button");
+      el.className = "cat-pin"; el.innerHTML = `<span>${SV.CATEGORIES[k].emoji}</span>`; el.title = it.name;
+      el.onclick = (e) => { e.stopPropagation(); clearCat(); setDest(it); };
+      return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([it.lon, it.lat]).addTo(map);
+    });
+    drawCatCircle(near, m);
+    $("catPillTxt").textContent = `${SV.CATEGORIES[k].emoji} ${SV.CATEGORIES[k].label} · ${radLabel(m)} · ${list.length}`;
+    $("catPill").classList.remove("hidden");
+    $("search").classList.add("hidden");
+    const dLat = m / 111320, dLon = m / (111320 * Math.cos(near.lat * Math.PI / 180));
+    try { map.fitBounds([[near.lon - dLon, near.lat - dLat], [near.lon + dLon, near.lat + dLat]], { padding: 40, duration: 600, bearing: 0, pitch: 0 }); } catch (e) { /* */ }
+  }
   async function searchCategory(k) {
+    const seq = ++catSeq;
     const box = $("results");
     $("searchHome").classList.add("hidden");
-    box.innerHTML = `<p class="foot">Ψάχνω ${SV.CATEGORIES[k].label.toLowerCase()} κοντά σου…</p>`;
     const near = S.me || { lat: map.getCenter().lat, lon: map.getCenter().lng };
+    const m = store.get("searchRadius", 3000);
+    const head = document.createElement("div");
+    head.className = "rad";
+    const idx = Math.max(0, RADII.indexOf(m));
+    head.innerHTML = `<div class="rad-row"><span>Ακτίνα: <b id="radV">${radLabel(m)}</b></span><button class="chip" id="catMap">🗺 Στον χάρτη</button></div>
+      <input type="range" min="0" max="${RADII.length - 1}" step="1" value="${idx}" style="width:100%;accent-color:var(--accent)">`;
+    const rr = head.querySelector("input");
+    rr.oninput = () => { head.querySelector("#radV").textContent = radLabel(RADII[+rr.value]); };
+    rr.onchange = () => { store.set("searchRadius", RADII[+rr.value]); searchCategory(k); };
+    box.innerHTML = "";
+    box.appendChild(head);
+    head.querySelector("#catMap").onclick = showCatOnMap;
+    box.insertAdjacentHTML("beforeend", `<p class="foot" id="catMsg">Ψάχνω ${SV.CATEGORIES[k].label.toLowerCase()} κοντά σου…</p>`);
     try {
-      const list = await SV.category(k, near);
-      box.innerHTML = list.length ? "" : '<p class="foot">Δεν βρέθηκε τίποτα κοντά.</p>';
+      const list = await SV.category(k, near, m, (P.ttKey || "").trim());
+      if (seq !== catSeq) return;
+      catState = { k, near, m, list };
+      $("catMsg").remove();
+      if (!list.length) box.insertAdjacentHTML("beforeend", '<p class="foot">Δεν βρέθηκε τίποτα κοντά. Μεγάλωσε την ακτίνα.</p>');
       list.forEach((it) => box.appendChild(resultItem(it, `${SV.CATEGORIES[k].emoji} ${esc(it.sub || SV.CATEGORIES[k].label)}`)));
-    } catch (e) { box.innerHTML = '<p class="foot">Η υπηρεσία δεν απάντησε. Ξαναδοκίμασε σε λίγο.</p>'; }
+    } catch (e) { if (seq === catSeq) $("catMsg").textContent = "Η υπηρεσία δεν απάντησε. Ξαναδοκίμασε σε λίγο."; }
   }
   function loopDialog() {
     const box = $("results");
@@ -612,6 +669,7 @@
 
   // ---------- Προορισμός και διαδρομή ----------
   function setDest(p) {
+    clearCat();
     S.dest = { lat: p.lat, lon: p.lon, name: p.name || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` };
     S.stops = []; S.via = []; S.track = null; S.keep = false;
     const hist = store.get("history", []).filter((h) => Geo.distance(h, S.dest) > 30);

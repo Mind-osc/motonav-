@@ -66,6 +66,7 @@ It also opens on Android (Chrome) or a computer, but on Android the real app (AP
 | Motorcycle tolls on the route, «Keep this route», «next on route» | ✅ | ✅ |
 | English UI, setup guide, MapTiler maps | ✅ | ✅ |
 | g meter and 0–100, zoom buttons, 2D/3D, traffic on all roads, layout editor | ✅ | ✅ |
+| Search: radius circle, places on the map, addresses without accents and with numbers | ✅ | ✅ |
 | Road closed / new route, skip stop, simulation | ✅ | ✅ |
 | Places for riders, favourites in lists, saved routes | ✅ | ✅ |
 | GPX / KML / GeoJSON (open and export) | ✅ | ✅ (not ITN) |

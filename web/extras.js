@@ -119,7 +119,7 @@
   // ---------- Διάταξη: χωρίς επικαλύψεις, μέσα στην οθόνη, με κενό ----------
   // Μετακινούμενα: ταχύτητα, κουμπιά δεξιά, ζουμ, g. Σταθερά εμπόδια: πάνω μπάρα, οδηγία, κάτω αριστερά στην πλοήγηση.
   const MOVABLE = ["gauge", "rightCol", "zoomCol", "gbar"];
-  const FIXED = ["pills", "instr", "navPills", "navLeft", "simPill", "recPill"];
+  const FIXED = ["pills", "instr", "navPills", "navLeft", "simPill", "recPill", "catPill"];
   const pillsEl = document.querySelector(".pills");
   const el = (id) => (id === "pills" ? pillsEl : $(id));
   const visible = (e) => e && !e.classList.contains("hidden") && e.offsetParent !== null && getComputedStyle(e).display !== "none";

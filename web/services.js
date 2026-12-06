@@ -191,16 +191,165 @@
     return parseTomTom(await res.json());
   }
 
-  // ---------- Αναζήτηση ----------
-  async function search(q, near) {
-    const r = await fetch(`${PHOTON}/api/?q=${encodeURIComponent(q)}&limit=10&lat=${near.lat}&lon=${near.lon}`);
-    const j = await r.json();
-    return j.features.map((f) => {
-      const p = f.properties;
-      const name = p.name || [p.street, p.housenumber].filter(Boolean).join(" ") || p.city || "Σημείο";
-      const sub = [p.street && p.name ? [p.street, p.housenumber].filter(Boolean).join(" ") : null, p.city || p.town || p.village, p.state, p.country].filter(Boolean).join(", ");
-      return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], name, sub };
+  // ---------- Αναζήτηση (ίδια λογική με την Android) ----------
+  // Photon σε κάθε γράμμα (και εκδοχές με τόνο, και ο δρόμος χωρίς αριθμό)· στο Enter και Nominatim·
+  // με κλειδί TomTom και TomTom (ξέρει σχεδόν όλους τους αριθμούς σπιτιών). Ταξινόμηση: πόσο ταιριάζει
+  // το όνομα, μετά πόλεις/χωριά, μετά η απόσταση.
+  const snorm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/ς/g, "σ").trim();
+  const STREET_TYPES = new Set(["λεωφορος", "λεωφ", "λ", "οδος", "οδ", "πλατεια", "πλ", "παροδος", "παρ", "πεζοδρομος", "εθνικη", "επαρχιακη", "οδου", "λεωφορου", "πλατειας"]);
+  const STREET_KINDS = new Set(["street", "road", "residential", "primary", "secondary", "tertiary", "trunk", "motorway", "unclassified", "living_street", "service",
+    "pedestrian", "primary_link", "secondary_link", "tertiary_link", "trunk_link", "track", "house"]);
+  const PLACE_KINDS = new Set(["city", "town", "village", "hamlet", "suburb", "municipality", "locality", "neighbourhood", "quarter", "island", "administrative", "county", "state", "region"]);
+  function expandAbbr(q) {
+    return q.replace(/(^|\s)(λεωφ\.?|λ\.|λ)(?=\s)/giu, "$1Λεωφόρος").replace(/(^|\s)(πλ\.?)(?=\s)/giu, "$1Πλατεία").replace(/(^|\s)(οδ\.?)(?=\s)/giu, "$1Οδός").replace(/\s+/g, " ").trim();
+  }
+  const stripType = (s) => { const w = snorm(s).split(/[\s,.]+/).filter(Boolean); while (w.length && STREET_TYPES.has(w[0])) w.shift(); return w.join(" "); };
+  const ACC = { α: "ά", ε: "έ", η: "ή", ι: "ί", ο: "ό", υ: "ύ", ω: "ώ" };
+  const DIPH = new Set(["αι", "ει", "οι", "ου", "υι", "αυ", "ευ"]);
+  function accentVariants(q) {
+    const words = q.trim().split(/\s+/).filter(Boolean);
+    let ti = -1;
+    words.forEach((w, i) => { if (w.length >= 4 && /^[α-ωΑ-Ως]+$/.test(w) && (ti < 0 || w.length > words[ti].length)) ti = i; });
+    if (ti < 0) return [];
+    let w = words[ti].toLowerCase();
+    if (w.endsWith("σ")) w = w.slice(0, -1) + "ς";
+    const nuc = [];
+    for (let i = 0; i < w.length; i++) {
+      if (!ACC[w[i]]) continue;
+      if (i + 1 < w.length && DIPH.has(w.substr(i, 2))) { nuc.push(i + 1); i++; continue; }
+      nuc.push(i);
+    }
+    if (nuc.length < 2) return [];
+    return nuc.slice(-3).reverse().map((pos) => {
+      const acc = w.slice(0, pos) + ACC[w[pos]] + w.slice(pos + 1);
+      const c = words.slice(); c[ti] = acc; return c.join(" ");
     });
+  }
+  function splitNumber(q) {
+    const t = q.trim();
+    let m = /^(.*\D)[\s,]+(\d+\p{L}?)$/u.exec(t);
+    if (m && m[1].trim().replace(/,$/, "").length >= 3) return [m[1].trim().replace(/,$/, ""), m[2]];
+    m = /^(\d+\p{L}?)[\s,]+(\D.*)$/u.exec(t);
+    if (m && m[2].trim().length >= 3) return [m[2].trim(), m[1]];
+    return null;
+  }
+  function textScore(query, name) {
+    const q = snorm(query), n = snorm(name);
+    if (!q) return 3;
+    if (n === q) return 0;
+    const qc = stripType(query), nc = stripType(name);
+    if (qc && nc === qc) return 0;
+    if (n.startsWith(q)) return 1;
+    if (qc && (nc.startsWith(qc) || nc.endsWith(" " + qc))) return 1;
+    const words = n.split(/[\s,.\-]+/).filter(Boolean);
+    if (words.includes(q)) return 1;
+    if (n.includes(q)) return 2;
+    const stem = q.length >= 6 ? q.slice(0, -2) : q;
+    if (stem.length >= 4 && words.some((x) => x.startsWith(stem))) return 2;
+    return 3;
+  }
+  function looseMatch(query, name) {
+    const qw = snorm(query).split(/[\s,.\-]+/).filter((x) => x.length >= 3);
+    if (!qw.length) return false;
+    const nw = snorm(name).split(/[\s,.\-&]+/).filter(Boolean);
+    return qw.every((q) => { const k = Math.min(4, q.length); return nw.some((x) => x.length >= k && x.slice(0, k) === q.slice(0, k)); });
+  }
+  const getJson = async (url, ms) => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms || 6000);
+    try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); }
+  };
+  function parsePhoton(j) {
+    const seen = new Set();
+    return (j.features || []).map((f) => {
+      const p = f.properties || {};
+      const street = [p.street, p.housenumber].filter(Boolean).join(" ");
+      const town = p.city || p.district || p.locality || "";
+      const name = p.name || street || town;
+      if (!name) return null;
+      const sub = [street !== name ? street : "", town !== name ? town : "", p.county || p.state || "", (p.countrycode || "").toUpperCase() !== "GR" ? p.country : ""]
+        .filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(", ");
+      const it = { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], name, sub, kind: p.housenumber && !p.name ? "house" : p.osm_value || "" };
+      const k = name + "|" + it.lat.toFixed(4) + "|" + it.lon.toFixed(4);
+      if (seen.has(k)) return null;
+      seen.add(k);
+      return it;
+    }).filter(Boolean);
+  }
+  function parseNominatim(arr) {
+    return (arr || []).map((o) => {
+      const a = o.address || {};
+      const road = [a.road, a.house_number].filter(Boolean).join(" ");
+      const name = o.name || road || String(o.display_name || "").split(",")[0];
+      if (!name) return null;
+      const town = a.city || a.town || a.village || a.municipality || a.suburb || "";
+      const sub = [road !== name ? road : "", town !== name ? town : "", a.county || a.state_district || a.state || "", (a.country_code || "") !== "gr" ? a.country : ""]
+        .filter(Boolean).filter((x, i, l) => l.indexOf(x) === i).join(", ");
+      return { lat: +o.lat, lon: +o.lon, name, sub, kind: a.house_number ? "house" : o.addresstype || o.type || "" };
+    }).filter(Boolean);
+  }
+  function parseTomTomSearch(j) {
+    return (j.results || []).map((o) => {
+      const a = o.address || {}, pos = o.position;
+      if (!pos) return null;
+      const street = [a.streetName, a.streetNumber].filter(Boolean).join(" ");
+      const poi = o.poi && o.poi.name;
+      const name = poi || street || a.municipality || a.freeformAddress;
+      if (!name) return null;
+      const sub = [street !== name ? street : "", (a.municipalitySubdivision || a.municipality) !== name ? a.municipalitySubdivision || a.municipality : "", a.countrySecondarySubdivision]
+        .filter(Boolean).filter((x, i, l) => l.indexOf(x) === i).join(", ");
+      const kind = { "Point Address": "house", "Address Range": "house", Street: "street", Geography: "town" }[o.type] || "poi";
+      return { lat: pos.lat, lon: pos.lon, name, sub, kind };
+    }).filter(Boolean);
+  }
+  function rank(query, primary, secondary, near) {
+    const split = splitNumber(query);
+    const nameQ = split ? split[0] : query, num = split && split[1];
+    const numRe = num ? new RegExp("(^|\\s)" + num.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|\\s)") : null;
+    const all = [];
+    const add = (list, bonus) => list.forEach((p, i) => {
+      let sc = textScore(nameQ, p.name.replace(/\s*\d+\p{L}?$/u, ""));
+      if (numRe) sc += numRe.test(p.name) ? -0.3 : 0.2;
+      if (PLACE_KINDS.has(p.kind)) sc -= 1.2;
+      if (near) sc += Math.log10(Geo.distance(near, p) / 1000 + 1) * 0.6;
+      all.push({ p, sc: sc + i * 0.03 + bonus });
+    });
+    add(secondary, 0); add(primary, 0.01);
+    const out = [];
+    all.sort((a, b) => a.sc - b.sc).forEach(({ p }) => {
+      if (!out.some((o) => snorm(o.name) === snorm(p.name) && Geo.distance(o, p) < (PLACE_KINDS.has(p.kind) ? 3000 : 300))) out.push(p);
+    });
+    const top = out[0];
+    const streetHit = out.some((x) => STREET_KINDS.has(x.kind) && textScore(nameQ, x.name) <= 1);
+    if (near && !num && !streetHit && !(top && PLACE_KINDS.has(top.kind) && textScore(nameQ, top.name) === 0)) {
+      const close = out.filter((x) => !PLACE_KINDS.has(x.kind) && !STREET_KINDS.has(x.kind) && Geo.distance(near, x) <= 5000 && looseMatch(nameQ, x.name))
+        .sort((a, b) => Geo.distance(near, a) - Geo.distance(near, b));
+      if (close.length) return close.concat(out.filter((x) => !close.includes(x))).slice(0, 20);
+    }
+    // Έγραψες αριθμό αλλά βρέθηκε μόνο ο δρόμος: το λέμε, για να μη νομίζεις ότι σε πάει στην πόρτα.
+    if (numRe) out.forEach((p) => { if (STREET_KINDS.has(p.kind) && p.kind !== "house" && !numRe.test(p.name)) p.sub = [`χωρίς τον αριθμό ${num}`, p.sub].filter(Boolean).join(" · "); });
+    return out.slice(0, 20);
+  }
+  async function search(q0, near, opts) {
+    const o = opts || {};
+    const q = expandAbbr(q0);
+    if (q.length < 2) return [];
+    const ph = (t) => `${PHOTON}/api/?q=${encodeURIComponent(t)}&limit=15` + (near ? `&lat=${near.lat.toFixed(5)}&lon=${near.lon.toFixed(5)}` : "");
+    const split = splitNumber(q);
+    const variants = accentVariants(split ? split[0] : q).map((v) => (split ? `${v} ${split[1]}` : v));
+    const ms = o.thorough ? 10000 : 5000;
+    const jobs = [getJson(ph(q), ms).then(parsePhoton)]
+      .concat(variants.map((v) => getJson(ph(v), ms).then(parsePhoton)))
+      .concat(split ? [split[0]].concat(accentVariants(split[0])).map((v) => getJson(ph(v), ms).then(parsePhoton)) : []);
+    const second = [];
+    if (o.thorough) second.push(getJson("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&accept-language=el&q=" + encodeURIComponent(q) +
+      (near ? `&viewbox=${near.lon - 1},${near.lat + 1},${near.lon + 1},${near.lat - 1}` : ""), ms).then(parseNominatim));
+    if (o.ttKey && q.length >= 3) second.push(getJson(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?limit=10&countrySet=GR&language=el-GR&typeahead=${o.thorough ? "false" : "true"}&key=${encodeURIComponent(o.ttKey)}` +
+      (near ? `&lat=${near.lat.toFixed(5)}&lon=${near.lon.toFixed(5)}` : ""), ms).then(parseTomTomSearch));
+    const r1 = await Promise.allSettled(jobs), r2 = await Promise.allSettled(second);
+    if (r1.concat(r2).every((r) => r.status === "rejected")) throw new Error("offline");
+    const val = (rs) => rs.filter((r) => r.status === "fulfilled").flatMap((r) => r.value);
+    return rank(q, val(r1), val(r2), near);
   }
   async function reverse(p) {
     try {
@@ -332,15 +481,25 @@
   const centerOf = (e) => (e.lat != null ? { lat: e.lat, lon: e.lon } : e.center ? { lat: e.center.lat, lon: e.center.lon } : null);
 
   const CATEGORIES = {
-    fuel: { label: "Βενζινάδικα", emoji: "⛽", q: 'nwr["amenity"="fuel"]' },
-    cafe: { label: "Καφέ", emoji: "☕", q: 'nwr["amenity"="cafe"]' },
-    food: { label: "Φαγητό", emoji: "🍽", q: 'nwr["amenity"~"^(restaurant|fast_food)$"]' },
-    sleep: { label: "Ύπνος", emoji: "🛏", q: 'nwr["tourism"~"^(hotel|guest_house|hostel|camp_site)$"]' },
+    fuel: { label: "Βενζινάδικα", emoji: "⛽", q: 'nwr["amenity"="fuel"]', tt: "7311" },
+    cafe: { label: "Καφέ", emoji: "☕", q: 'nwr["amenity"="cafe"]', tt: "9376" },
+    food: { label: "Φαγητό", emoji: "🍽", q: 'nwr["amenity"~"^(restaurant|fast_food)$"]', tt: "7315" },
+    sleep: { label: "Ύπνος", emoji: "🛏", q: 'nwr["tourism"~"^(hotel|guest_house|hostel|camp_site)$"]', tt: "7314,7360" },
     moto: { label: "Συνεργεία μηχανών", emoji: "🔧", q: 'nwr["shop"~"^(motorcycle|motorcycle_repair)$"]' },
+    view: { label: "Θέα", emoji: "🏞", q: 'nwr["tourism"="viewpoint"]', tt: "7337" },
+    wash: { label: "Πλυντήριο", emoji: "🧽", q: 'nwr["amenity"="car_wash"]', tt: "9155" },
     water: { label: "Νερό", emoji: "💧", q: 'node["amenity"="drinking_water"]' },
   };
-  async function category(key, near, radiusM) {
+  async function category(key, near, radiusM, ttKey) {
     const c = CATEGORIES[key];
+    // Με κλειδί TomTom: γρήγορο (1–2″). Αλλιώς ή αν δεν βρει τίποτα: OpenStreetMap (Overpass).
+    if (ttKey && c.tt) {
+      try {
+        const j = await getJson(`https://api.tomtom.com/search/2/nearbySearch/.json?lat=${near.lat.toFixed(6)}&lon=${near.lon.toFixed(6)}&radius=${radiusM || 8000}&limit=50&categorySet=${c.tt}&language=el-GR&key=${encodeURIComponent(ttKey)}`, 8000);
+        const l = parseTomTomSearch(j).map((p) => Object.assign(p, { d: Geo.distance(near, p) })).sort((a, b) => a.d - b.d);
+        if (l.length) return l;
+      } catch (e) { /* OpenStreetMap */ }
+    }
     const els = await overpass(`[out:json][timeout:25];${c.q}(around:${radiusM || 8000},${near.lat},${near.lon});out center tags 60;`);
     return els.map((e) => {
       const p = centerOf(e);
@@ -348,7 +507,7 @@
       const t = e.tags || {};
       return { lat: p.lat, lon: p.lon, name: t["name:el"] || t.name || t.brand || c.label, sub: [t.brand, t["addr:street"]].filter(Boolean).join(" · "),
         d: Geo.distance(near, p) };
-    }).filter(Boolean).sort((a, b) => a.d - b.d).slice(0, 30);
+    }).filter(Boolean).sort((a, b) => a.d - b.d).slice(0, 60);
   }
 
   /** Βενζινάδικα κοντά στη διαδρομή (≤ 300 m), με τη θέση τους πάνω της. */
@@ -457,6 +616,6 @@
     return URL.createObjectURL(await r.blob());
   }
 
-  root.MotoServices = { osmInfo, tollsOnRoute, nextOnRoute, route, alternatives, search, reverse, category, CATEGORIES, fuelOnRoute, SPOT_KINDS, spotsCell,
+  root.MotoServices = { splitNumber, accentVariants, expandAbbr, textScore, osmInfo, tollsOnRoute, nextOnRoute, route, alternatives, search, reverse, category, CATEGORIES, fuelOnRoute, SPOT_KINDS, spotsCell,
     weatherNow, weatherOnRoute, weatherBad, elevenVoices, elevenSpeak };
 })(typeof window !== "undefined" ? window : globalThis);
