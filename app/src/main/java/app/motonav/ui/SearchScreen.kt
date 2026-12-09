@@ -83,6 +83,7 @@ import app.motonav.geo.LatLon
 import app.motonav.search.Category
 import app.motonav.search.Place
 import app.motonav.search.PlaceSearch
+import kotlinx.coroutines.launch
 import app.motonav.ui.theme.LocalAppColors
 import app.motonav.ui.theme.MotoType
 import app.motonav.ui.theme.Radius
@@ -192,6 +193,33 @@ fun SearchScreen(
         } catch (_: ActivityNotFoundException) {
             voiceError = tr("Δεν βρέθηκε αναγνώριση ομιλίας στο κινητό (Google).")
         }
+    }
+
+    // Από φωτογραφία (όπως στο iGO): διαλέγεις φωτογραφία, πάμε εκεί που τραβήχτηκε.
+    val photoScope = androidx.compose.runtime.rememberCoroutineScope()
+    var photoBusy by remember { mutableStateOf(false) }
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        photoBusy = true
+        voiceError = null
+        photoScope.launch {
+            val ll = app.motonav.search.PhotoLocation.read(context, uri)
+            if (ll == null) {
+                voiceError = tr("Η φωτογραφία δεν έχει τοποθεσία. Πρέπει να έχει τραβηχτεί με ανοιχτό GPS (όσες ήρθαν από WhatsApp, Viber ή Facebook δεν έχουν).")
+            } else {
+                val addr = runCatching { search.reverse(ll) }.getOrNull()
+                category = null
+                choose(Place(tr("Φωτογραφία"), addr ?: String.format(java.util.Locale.US, "%.5f, %.5f", ll.lat, ll.lon), ll.lat, ll.lon))
+            }
+            photoBusy = false
+        }
+    }
+    val mediaLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { photo.launch("image/*") }
+    val pickPhoto: () -> Unit = {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_MEDIA_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) mediaLoc.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
+        else photo.launch("image/*")
     }
 
     val moving = (speedKmh ?: 0f) > TYPING_LOCK_KMH
@@ -387,6 +415,7 @@ fun SearchScreen(
                         }
                         item {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs), contentPadding = PaddingValues(vertical = Space.xs)) {
+                                item { Chip(if (photoBusy) tr("📷 …") else tr("📷 Από φωτογραφία"), onClick = pickPhoto) }
                                 items(Category.entries) { cat -> Chip(cat.label, selected = category == cat, onClick = { query = ""; category = cat }) }
                             }
                         }

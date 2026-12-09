@@ -61,11 +61,42 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
         if (!ready || ttsEnglish == VoiceLang.english) return
         ttsEnglish = VoiceLang.english
         if (VoiceLang.english) tts.setLanguage(Locale.UK) else tts.setLanguage(Locale("el", "GR"))
+        appliedVoice = null
+    }
+
+    /** Η φωνή του κινητού που έχει διαλέξει ο χρήστης (Ρυθμίσεις → Φωνή), αν υπάρχει ακόμα στο κινητό. */
+    private var appliedVoice: String? = null
+    private fun applyVoice() {
+        val want = ElevenStore.phoneVoice(appContext, VoiceLang.english)
+        if (want == appliedVoice) return
+        appliedVoice = want
+        if (want.isBlank()) { if (VoiceLang.english) tts.setLanguage(Locale.UK) else tts.setLanguage(Locale("el", "GR")); return }
+        runCatching { tts.voices?.firstOrNull { it.name == want }?.let { tts.voice = it } }
+    }
+
+    val isReady: Boolean get() = ready
+
+    /** Οι φωνές του κινητού για τη γλώσσα των οδηγιών (τοπικές πρώτα). */
+    fun phoneVoices(): List<android.speech.tts.Voice> {
+        if (!ready) return emptyList()
+        val lang = if (VoiceLang.english) "en" else "el"
+        return runCatching { tts.voices.orEmpty() }.getOrDefault(emptySet())
+            .filter { it.locale.language == lang && !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }
+            .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { it.locale.country != (if (lang == "en") "GB" else "GR") }, { it.name }))
+    }
+
+    /** Διάλεξε φωνή του κινητού και πες ένα δείγμα. */
+    fun choosePhoneVoice(name: String, sample: String) {
+        ElevenStore.setPhoneVoice(appContext, VoiceLang.english, name)
+        appliedVoice = null
+        applyVoice()
+        if (ready) tts.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "moto-sample")
     }
 
     private fun systemSay(text: String, interrupt: Boolean) {
         if (!ready) return
         applyLanguage()
+        applyVoice()
         tts.speak(text, if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "moto-${System.nanoTime()}")
     }
 

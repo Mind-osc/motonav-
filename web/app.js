@@ -336,6 +336,36 @@
     centerOnMe();
   };
 
+  /** Θέση GPS από EXIF ενός JPEG (ή null). */
+  function exifGps(buf) {
+    const v = new DataView(buf);
+    if (v.getUint16(0) !== 0xFFD8) return null;
+    let o = 2;
+    while (o + 4 < v.byteLength) {
+      const mk = v.getUint16(o), len = v.getUint16(o + 2);
+      if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) {
+        const t = o + 10, le = v.getUint16(t) === 0x4949;
+        const u16 = (p) => v.getUint16(t + p, le), u32 = (p) => v.getUint32(t + p, le);
+        const ifd = (p, tag) => { const n = u16(p); for (let i = 0; i < n; i++) { const e = p + 2 + i * 12; if (u16(e) === tag) return e; } return -1; };
+        const e0 = u32(4), g = ifd(e0, 0x8825);
+        if (g < 0) return null;
+        const gp = u32(g + 8);
+        const rat = (e) => { const off = u32(e + 8), r = (k) => u32(off + k * 8) / (u32(off + k * 8 + 4) || 1); return r(0) + r(1) / 60 + r(2) / 3600; };
+        const ref = (e) => String.fromCharCode(v.getUint8(t + e + 8));
+        const la = ifd(gp, 2), lo = ifd(gp, 4), lr = ifd(gp, 1), lor = ifd(gp, 3);
+        if (la < 0 || lo < 0) return null;
+        let lat = rat(la), lon = rat(lo);
+        if (lr >= 0 && ref(lr) === "S") lat = -lat;
+        if (lor >= 0 && ref(lor) === "W") lon = -lon;
+        if (!isFinite(lat) || !isFinite(lon) || (Math.abs(lat) < 1e-6 && Math.abs(lon) < 1e-6) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+        return { lat, lon };
+      }
+      if ((mk & 0xFF00) !== 0xFF00) break;
+      o += 2 + len;
+    }
+    return null;
+  }
+
   // ---------- GPS ----------
   const fixHooks = [];
   let watchId = null, wantCenter = false;
@@ -494,6 +524,31 @@
     pl.textContent = "✏️ Σχεδίαση διαδρομής";
     pl.onclick = () => { $("search").classList.add("hidden"); App.planner.open(); };
     box.appendChild(pl);
+    // Από φωτογραφία (όπως στο iGO): το σημείο όπου τραβήχτηκε, από τα στοιχεία EXIF.
+    const ph = document.createElement("button");
+    ph.textContent = "📷 Από φωτογραφία";
+    ph.onclick = () => {
+      const inp = document.createElement("input");
+      inp.type = "file"; inp.accept = "image/jpeg,image/*";
+      inp.onchange = async () => {
+        const f = inp.files && inp.files[0];
+        if (!f) return;
+        let ll = null;
+        try { ll = exifGps(await f.slice(0, 256 * 1024).arrayBuffer()); } catch (e) { /* όχι JPEG */ }
+        if (!ll) {
+          const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+          toast("Η φωτογραφία δεν έχει τοποθεσία. Πρέπει να έχει τραβηχτεί με ανοιχτό GPS (όσες ήρθαν από WhatsApp, Viber ή Facebook δεν έχουν)." +
+            (ios ? " Στο iPhone δοκίμασε «Επιλογή αρχείου» → Αρχεία: από τη Βιβλιοθήκη φωτογραφιών μπορεί να κρύβεται η τοποθεσία." : ""), 8000);
+          return;
+        }
+        $("search").classList.add("hidden");
+        let name = "Φωτογραφία";
+        try { const r = await SV.reverse(ll); if (r) name = "📷 " + (r.name || r); } catch (e) { /* */ }
+        setDest({ lat: ll.lat, lon: ll.lon, name });
+      };
+      inp.click();
+    };
+    box.appendChild(ph);
   }
   function renderSearchHome() {
     const box = $("searchHome");

@@ -15,6 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,7 @@ fun VoicePage() {
     var loading by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var filter by remember { mutableStateOf("") }
+    var gender by remember { mutableStateOf("") }
     var cacheBytes by remember { mutableStateOf(ElevenStore.cacheSizeBytes(context)) }
     // Τι έγινε στη «Δοκιμή» και στη βιβλιοθήκη: δείχνεται ακριβώς κάτω από το κουμπί, όχι πάνω πάνω.
     var testStatus by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -126,6 +128,36 @@ fun VoicePage() {
                 TextChoice("English", selected = english, onClick = { english = true; ElevenStore.setEnglish(context, true) }, modifier = Modifier.weight(1f))
             }
             TextChoice(tr("Άκουσέ τη"), selected = false, onClick = { tester.say(SAMPLE) }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+    // Φωνή του κινητού: όποιες έχει η μηχανή ομιλίας (π.χ. Google) για τη γλώσσα των οδηγιών.
+    // Το Android δεν λέει αν μια φωνή είναι ανδρική ή γυναικεία· πάτημα = την ακούς και διαλέγεται.
+    var phoneVoices by remember { mutableStateOf<List<android.speech.tts.Voice>>(emptyList()) }
+    var phoneVoice by remember(english) { mutableStateOf(ElevenStore.phoneVoice(context, english)) }
+    LaunchedEffect(english) {
+        repeat(20) { if (!tester.isReady) kotlinx.coroutines.delay(250) }
+        phoneVoices = tester.phoneVoices()
+    }
+    Group {
+        Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(tr("Φωνή του κινητού"), style = MotoType.body, color = c.base.text)
+            Text(
+                if (phoneVoices.size <= 1) tr("Το κινητό έχει μία φωνή γι' αυτή τη γλώσσα. Για ανδρική ή γυναικεία φωνή: ElevenLabs παρακάτω (δωρεάν κλειδί), ή κατέβασε κι άλλες φωνές: Ρυθμίσεις κινητού → Μετατροπή κειμένου σε ομιλία.")
+                else tr("Πάτα μια φωνή για να την ακούσεις· μένει αυτή. Το Android δεν λέει ποια είναι ανδρική ή γυναικεία."),
+                style = MotoType.label,
+                color = c.base.textMuted,
+            )
+            Choice(title = tr("Προεπιλογή του κινητού"), subtitle = "", selected = phoneVoice.isBlank(), onPreview = null) {
+                phoneVoice = ""; tester.choosePhoneVoice("", SAMPLE)
+            }
+            phoneVoices.forEachIndexed { i, v ->
+                Choice(
+                    title = trf("Φωνή {0}", i + 1),
+                    subtitle = listOf(v.locale.displayCountry, if (v.isNetworkConnectionRequired) tr("θέλει internet") else tr("χωρίς internet"), v.name).filter { it.isNotBlank() }.joinToString(" · "),
+                    selected = phoneVoice == v.name,
+                    onPreview = null,
+                ) { phoneVoice = v.name; tester.choosePhoneVoice(v.name, SAMPLE) }
+            }
         }
     }
     Group {
@@ -251,7 +283,13 @@ fun VoicePage() {
                     color = c.base.textMuted,
                 )
                 KeyFieldPlain(filter, tr("Ψάξε φωνή (όνομα, female, male…)")) { filter = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    TextChoice(tr("Όλες"), selected = gender == "", onClick = { gender = "" }, modifier = Modifier.weight(1f))
+                    TextChoice(tr("Ανδρικές"), selected = gender == "male", onClick = { gender = "male" }, modifier = Modifier.weight(1f))
+                    TextChoice(tr("Γυναικείες"), selected = gender == "female", onClick = { gender = "female" }, modifier = Modifier.weight(1f))
+                }
                 free
+                    .filter { v -> gender.isBlank() || v.gender == gender }
                     .filter { v -> filter.isBlank() || (v.name + " " + v.description + " " + v.category).contains(filter, ignoreCase = true) }
                     .sortedBy { if (it.category == "premade") 0 else 1 }
                     .forEach { v ->

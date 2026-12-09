@@ -6,6 +6,13 @@
 (function () {
   "use strict";
   const EN = {
+"📷 Από φωτογραφία": "📷 From photo",
+"Φωτογραφία": "Photo",
+"Η φωτογραφία δεν έχει τοποθεσία. Πρέπει να έχει τραβηχτεί με ανοιχτό GPS (όσες ήρθαν από WhatsApp, Viber ή Facebook δεν έχουν).": "The photo has no location. It must have been taken with GPS on (photos received via WhatsApp, Viber or Facebook don't have one).",
+"Στο iPhone δοκίμασε «Επιλογή αρχείου» → Αρχεία: από τη Βιβλιοθήκη φωτογραφιών μπορεί να κρύβεται η τοποθεσία.": "On iPhone try «Choose File» → Files: the Photo Library may hide the location.",
+"Από φωτογραφία": "From a photo",
+"Αναζήτηση → «📷 Από φωτογραφία»: διαλέγεις φωτογραφία και πας εκεί που τραβήχτηκε (όπως στο iGO)": "Search → «📷 From photo»: pick a photo and go where it was taken (like iGO)",
+
 "Σχεδίαση διαδρομής": "Route planner",
 "✏️ Σχεδίαση διαδρομής": "✏️ Route planner",
 "Πατάς σημεία στον χάρτη, διαλέγεις εναλλακτικές, την αποθηκεύεις": "Tap points on the map, pick alternatives, save it",

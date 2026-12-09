@@ -23,6 +23,8 @@ data class ElevenVoice(
     val previewUrl: String?,
     /** Μόνο για φωνές της βιβλιοθήκης: για να προστεθούν στις δικές σου. */
     val publicOwnerId: String? = null,
+    /** «male», «female» ή κενό (από τις ετικέτες του ElevenLabs). */
+    val gender: String = "",
 )
 
 data class ElevenModel(val id: String, val name: String, val greek: Boolean)
@@ -67,6 +69,10 @@ object ElevenStore {
             speed = p.getFloat("speed", 1f),
         )
     }
+
+    /** Φωνή του κινητού που διάλεξες (όνομα φωνής του Android), χωριστά για ελληνικά και αγγλικά· κενό = προεπιλογή. */
+    fun phoneVoice(c: Context, english: Boolean): String = prefs(c).getString(if (english) "phone_voice_en" else "phone_voice_el", "") ?: ""
+    fun setPhoneVoice(c: Context, english: Boolean, name: String) { prefs(c).edit().putString(if (english) "phone_voice_en" else "phone_voice_el", name).apply() }
 
     fun save(c: Context, s: ElevenSettings) {
         prefs(c).edit()
@@ -187,6 +193,7 @@ object ElevenClient {
                 category = v.optString("category"),
                 description = voiceDescription(v.optJSONObject("labels"), listOf(v.optString("description").take(80))),
                 previewUrl = v.optString("preview_url").takeIf { it.startsWith("http") },
+                gender = v.optJSONObject("labels")?.optString("gender").orEmpty().lowercase(),
             )
         }.filter { it.id.isNotBlank() }
     }
@@ -209,6 +216,7 @@ object ElevenClient {
                     .filter { it.isNotBlank() }.joinToString(" · ").replace('_', ' '),
                 previewUrl = v.optString("preview_url").takeIf { it.startsWith("http") },
                 publicOwnerId = v.optString("public_owner_id").takeIf { it.isNotBlank() },
+                gender = v.optString("gender").lowercase(),
             )
         }
     }
