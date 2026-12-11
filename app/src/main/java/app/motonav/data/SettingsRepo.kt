@@ -113,6 +113,10 @@ class SettingsRepo(private val context: Context) {
     private val preset = intPreferencesKey("accent_preset")
     private val hue = floatPreferencesKey("custom_hue")
     private val customColorKey = intPreferencesKey("custom_color")
+    private val glassKey = booleanPreferencesKey("glass")
+    private val glassFrostedKey = booleanPreferencesKey("glass_frosted")
+    private val glassFrostKey = floatPreferencesKey("glass_frost")
+    private val glassLiquidKey = booleanPreferencesKey("glass_liquid")
 
     val theme: Flow<ThemeSettings> = context.settingsStore.data.map { p ->
         ThemeSettings(
@@ -120,6 +124,10 @@ class SettingsRepo(private val context: Context) {
             accentPreset = p[preset] ?: 0,
             customHue = p[hue] ?: 270f,
             customColor = p[customColorKey] ?: 0,
+            glass = p[glassKey] ?: false,
+            glassFrosted = p[glassFrostedKey] ?: false,
+            glassFrost = p[glassFrostKey] ?: 0.5f,
+            glassLiquid = p[glassLiquidKey] ?: false,
         )
     }
 
@@ -129,7 +137,13 @@ class SettingsRepo(private val context: Context) {
             p[preset] = s.accentPreset
             p[hue] = s.customHue
             p[customColorKey] = s.customColor
+            p[glassKey] = s.glass
+            p[glassFrostedKey] = s.glassFrosted
+            p[glassFrostKey] = s.glassFrost
+            p[glassLiquidKey] = s.glassLiquid
         }
+        // Ο χάρτης πρέπει να ξέρει ΠΡΙΝ φτιαχτεί αν θα είναι TextureView (για το γυαλί).
+        context.getSharedPreferences("glass", Context.MODE_PRIVATE).edit().putBoolean("on", s.glass).apply()
     }
 
     // ---- Τι φαίνεται στον χάρτη

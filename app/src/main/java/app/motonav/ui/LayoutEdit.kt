@@ -315,7 +315,7 @@ fun LayoutEditBar(modifier: Modifier = Modifier) {
     var confirmReset by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Surface(
         shape = RoundedCornerShape(Radius.lg),
-        color = c.base.surface.copy(alpha = 0.96f),
+        color = c.base.surface.let { if (it.alpha < 0.99f) it else it.copy(alpha = 0.96f) },
         border = BorderStroke(2.dp, c.accent),
         modifier = modifier.widthIn(max = 640.dp).padding(Space.sm),
     ) {
@@ -366,7 +366,7 @@ private fun EditChip(text: String, primary: Boolean = false, onClick: () -> Unit
     val c = LocalAppColors.current
     Surface(
         shape = RoundedCornerShape(Radius.md),
-        color = if (primary) c.accent else c.base.surface2,
+        color = if (primary) c.accentFill else c.base.surface2,
         border = BorderStroke(1.dp, if (primary) c.accent else c.outline),
         onClick = onClick,
         modifier = Modifier.height(48.dp),

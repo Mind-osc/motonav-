@@ -41,6 +41,14 @@ data class ThemeSettings(
     val customHue: Float = 270f,
     /** Δικό μου χρώμα από τον κύκλο (ARGB)· 0 = δεν έχει διαλεχτεί, χρησιμοποιείται το customHue. */
     val customColor: Int = 0,
+    /** Γυάλινο στυλ (δοκιμαστικό): ημιδιάφανα πάνελ με θολό, κορεσμένο χάρτη από πίσω. */
+    val glass: Boolean = false,
+    /** false = σκούρο γυαλί, true = frosted. */
+    val glassFrosted: Boolean = false,
+    /** Πόσο «θαμπό»: θόλωμα και πάχος γυαλιού, 0..1. */
+    val glassFrost: Float = 0.5f,
+    /** Liquid glass: πάνω στο γυάλινο στυλ, ο χάρτης λυγίζει στις άκρες των κουμπιών/πάνελ (Android 13+). */
+    val glassLiquid: Boolean = false,
 ) {
     companion object {
         const val CUSTOM = -1
@@ -55,6 +63,12 @@ data class AppColors(
     val accentAdjusted: Boolean,
     /** Λεπτό γκρι περίγραμμα για σκούρα κουμπιά και πάνελ, ώστε να ξεχωρίζουν πάνω στον χάρτη. */
     val outline: Color = if (base.isDark) Color(0xFF6B7280) else Color(0xFF80878F),
+    /** Συμπαγή χρώματα για ό,τι ζωγραφίζεται ΠΑΝΩ στον χάρτη (περιγράμματα γραμμάτων/εικονιδίων, γραμμή). Με το γυαλί το base είναι ημιδιάφανο. */
+    val map: BasePalette = base,
+    /** Γέμισμα κουμπιών με το χρώμα της εφαρμογής: με το γυαλί ημιδιάφανο (θολό από πίσω, όπως τα άλλα). */
+    val accentFill: Color = accent,
+    /** Γυάλινο στυλ ανοιχτό: όλα τα περιγράμματα γίνονται η ίδια λεπτή φωτεινή ακμή. */
+    val glass: Boolean = false,
 )
 
 val LocalAppColors = staticCompositionLocalOf<AppColors> { error(tr("MotoTheme λείπει")) }
@@ -113,6 +127,11 @@ fun resolveColors(settings: ThemeSettings, autoDark: Boolean = true): AppColors 
         if (base.isDark) p.dark else p.light
     }
     val (accent, adjusted) = Contrast.fitAccent(raw, base)
+    if (settings.glass) {
+        val g = Glass.palette(base, settings.glassFrosted, settings.glassFrost)
+        return AppColors(g, accent, Contrast.onColor(accent), adjusted, outline = Color.White.copy(alpha = 0.22f), map = base,
+            accentFill = accent.copy(alpha = 0.92f), glass = true)
+    }
     return AppColors(base, accent, Contrast.onColor(accent), adjusted)
 }
 
@@ -138,6 +157,13 @@ fun MotoTheme(settings: ThemeSettings, autoDark: Boolean = true, content: @Compo
         )
     }
     MaterialTheme(colorScheme = scheme, typography = MotoType.material) {
-        CompositionLocalProvider(LocalAppColors provides colors) { content() }
+        // Η λάμψη όταν πατάς κουμπί: λίγο πιο σκούρα από το χρώμα της εφαρμογής.
+        @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+        CompositionLocalProvider(
+            LocalAppColors provides colors,
+            androidx.compose.material3.LocalRippleConfiguration provides androidx.compose.material3.RippleConfiguration(
+                color = androidx.compose.ui.graphics.lerp(colors.accent, Color.Black, 0.25f),
+            ),
+        ) { content() }
     }
 }

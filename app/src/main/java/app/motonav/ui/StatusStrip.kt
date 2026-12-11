@@ -262,7 +262,8 @@ private fun Tab(content: @Composable () -> Unit) {
     androidx.compose.foundation.layout.Box(
         Modifier
             .fillMaxHeight()
-            .background(c.base.surface.copy(alpha = 0.92f), shape)
+            .then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(14.dp) })
+            .background(c.base.surface.let { if (it.alpha < 0.99f) it else it.copy(alpha = 0.92f) }, shape)
             // Περίγραμμα μόνο αριστερά, κάτω και δεξιά: όχι στην άκρη που ακουμπάει την οθόνη.
             .drawBehind {
                 val w = 1.dp.toPx()

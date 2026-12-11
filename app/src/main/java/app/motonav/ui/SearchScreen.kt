@@ -323,7 +323,7 @@ fun SearchScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (mapped.isNotEmpty()) 0.06f else 0.35f))
+            .background(Color.Black.copy(alpha = if (app.motonav.ui.theme.Glass.active) 0f else if (mapped.isNotEmpty()) 0.06f else 0.35f))
             .clickable(remember { MutableInteractionSource() }, indication = null) {
                 val cat = category
                 val sel = selected

@@ -51,7 +51,7 @@ fun FuelPill(next: FuelOnRouteStop?, progressM: Double, loading: Boolean, failed
     }
     Surface(
         shape = RoundedCornerShape(Radius.md),
-        color = c.base.surface.copy(alpha = 0.92f),
+        color = c.base.surface.let { if (it.alpha < 0.99f) it else it.copy(alpha = 0.92f) },
         border = BorderStroke(1.dp, if (next == null && !loading) c.base.warning else c.outline),
         onClick = onClick,
     ) {

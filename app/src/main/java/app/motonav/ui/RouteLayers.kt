@@ -242,10 +242,10 @@ object RouteLayers {
 
     fun recolor(style: Style, c: AppColors) {
 
-        (style.getLayer(L_ALT_LABEL) as? SymbolLayer)?.setProperties(PropertyFactory.textColor(c.base.text.toArgb()))
+        (style.getLayer(L_ALT_LABEL) as? SymbolLayer)?.setProperties(PropertyFactory.textColor(c.map.text.toArgb()))
         style.addImage(BUBBLE, bubble(c))
         val line = marker.lineColor ?: c.accent.toArgb()
-        val edge = marker.lineOutlineColor ?: c.base.bg.toArgb()
+        val edge = marker.lineOutlineColor ?: c.map.bg.toArgb()
         (style.getLayer(L_CASING) as? LineLayer)?.setProperties(
             PropertyFactory.lineColor(edge),
             PropertyFactory.lineWidth(zoomWidth(18f + 2 * marker.lineOutlineDp, dirtAware = true)),
@@ -255,12 +255,12 @@ object RouteLayers {
         // Εναλλακτικές: συμπαγές «ξεθωριασμένο» χρώμα (38% γραμμή + 62% φόντο), όχι διαφάνεια.
         // Με διαφάνεια, όπου πέφτουν η μία πάνω στην άλλη (ή στις γωνίες) το χρώμα διπλασιάζεται και «ασπρίζει».
         (style.getLayer(L_ALT) as? LineLayer)?.setProperties(
-            PropertyFactory.lineColor(blend(line, c.base.bg.toArgb(), 0.38f)),
+            PropertyFactory.lineColor(blend(line, c.map.bg.toArgb(), 0.38f)),
             PropertyFactory.lineOpacity(1f),
         )
         (style.getLayer(L_DEST) as? CircleLayer)?.setProperties(
             PropertyFactory.circleColor(c.accent.toArgb()),
-            PropertyFactory.circleStrokeColor(c.base.bg.toArgb()),
+            PropertyFactory.circleStrokeColor(c.map.bg.toArgb()),
         )
         (style.getLayer(L_STOP_NUM) as? SymbolLayer)?.setProperties(PropertyFactory.textColor(android.graphics.Color.WHITE))
     }
@@ -373,7 +373,7 @@ object RouteLayers {
         val h = 56
         val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val cv = android.graphics.Canvas(bmp)
-        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = c.base.surface.toArgb() }
+        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = c.map.surface.toArgb() }
         val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = c.outline.toArgb()
             style = android.graphics.Paint.Style.STROKE

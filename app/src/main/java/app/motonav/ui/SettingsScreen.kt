@@ -255,6 +255,11 @@ private fun LookSection(
         app.motonav.ui.theme.ThemeMode.LIGHT to tr("Ανοιχτό"), app.motonav.ui.theme.ThemeMode.AUTO to tr("Αυτόματο"),
     )[theme.mode]
     SubGroup(tr("Θέμα"), modeName, sub == "theme", { toggle("theme") }) { ThemeModeControls(theme, onThemeChange) }
+    SubGroup(
+        tr("Γυάλινο στυλ"),
+        if (!theme.glass) tr("Κλειστό") else if (theme.glassFrosted) tr("Frosted") else tr("Σκούρο γυαλί"),
+        sub == "glass", { toggle("glass") },
+    ) { GlassControls(theme, onThemeChange) }
     SubGroup(tr("Χρώμα εφαρμογής"), if (theme.accentPreset == app.motonav.ui.theme.ThemeSettings.CUSTOM) tr("Δικό μου") else app.motonav.ui.theme.Tokens.accents.getOrNull(theme.accentPreset)?.name, sub == "accent", { toggle("accent") }) {
         AccentControls(theme, onThemeChange)
     }
@@ -567,7 +572,7 @@ private fun AboutPage() {
 @Composable
 internal fun Group(content: @Composable () -> Unit) {
     val c = LocalAppColors.current
-    Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth().then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.lg) })) {
         Column { content() }
     }
 }

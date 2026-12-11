@@ -56,7 +56,7 @@ fun WeatherPill(points: List<WeatherPoint>, progressM: Double, startExpanded: Bo
 
     Surface(
         shape = RoundedCornerShape(Radius.md),
-        color = c.base.surface.copy(alpha = 0.94f), border = BorderStroke(1.dp, c.outline),
+        color = c.base.surface.let { if (it.alpha < 0.99f) it else it.copy(alpha = 0.94f) }, border = BorderStroke(1.dp, c.outline),
         onClick = { if (onClose != null) onClose() else expanded = !expanded },
     ) {
         Column(Modifier.padding(horizontal = Space.sm, vertical = Space.xs)) {

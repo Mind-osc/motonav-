@@ -36,7 +36,7 @@ fun NextStopPill(session: NavSession, open: Boolean, onToggle: () -> Unit) {
     if (!open) {
         Surface(
             shape = RoundedCornerShape(Radius.md),
-            color = c.base.surface.copy(alpha = 0.92f),
+            color = c.base.surface.let { if (it.alpha < 0.99f) it else it.copy(alpha = 0.92f) },
             border = BorderStroke(1.dp, c.outline),
             onClick = onToggle,
         ) {
@@ -95,7 +95,8 @@ fun SimulationPill(onStop: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(Radius.lg),
         color = c.base.surface,
-        border = BorderStroke(1.dp, c.accent),
+        border = BorderStroke(1.dp, if (c.glass) c.outline else c.accent),
+        modifier = with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.lg) },
     ) {
         Row(
             Modifier.padding(horizontal = Space.md, vertical = Space.xs),

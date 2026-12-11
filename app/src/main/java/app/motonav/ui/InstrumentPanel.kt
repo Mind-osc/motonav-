@@ -41,7 +41,7 @@ import app.motonav.i18n.trf
 @Composable
 fun LeanWidget(lean: Float, maxLeft: Float, maxRight: Float, width: Dp, onResetMax: () -> Unit) {
     val c = LocalAppColors.current
-    Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, border = BorderStroke(1.dp, c.outline), onClick = onResetMax) {
+    Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, border = BorderStroke(1.dp, c.outline), onClick = onResetMax, modifier = with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) }) {
         Column(
             modifier = Modifier.padding(horizontal = Space.xs, vertical = Space.xs),
             horizontalAlignment = Alignment.CenterHorizontally,

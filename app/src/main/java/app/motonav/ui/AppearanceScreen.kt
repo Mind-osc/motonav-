@@ -71,6 +71,58 @@ internal fun ThemeModeControls(settings: ThemeSettings, onChange: (ThemeSettings
     }
 }
 
+/**
+ * Γυάλινο στυλ (δοκιμαστικό): όλο το περιβάλλον ημιδιάφανο, με θολό χάρτη από πίσω και κορεσμό 180% (όπως στην Apple)
+ * και λεπτή φωτεινή ακμή. Σκούρο γυαλί ή frosted, και πόσο θαμπό με slider.
+ */
+@Composable
+internal fun GlassControls(settings: ThemeSettings, onChange: (ThemeSettings) -> Unit) {
+    val c = LocalAppColors.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Ο χάρτης γίνεται TextureView μόνο όταν ξεκινάει η εφαρμογή: μετά την αλλαγή του διακόπτη θέλει επανεκκίνηση.
+    val needsRestart = app.motonav.ui.theme.Glass.supported && settings.glass != app.motonav.ui.theme.Glass.active
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        SwitchRow(tr("Γυάλινο στυλ"), tr("Ημιδιάφανα πάνελ, με θολό και ζωντανό χάρτη από πίσω"), settings.glass) { onChange(settings.copy(glass = it)) }
+        if (settings.glass) {
+            Segmented(listOf(tr("Σκούρο γυαλί"), tr("Frosted")), if (settings.glassFrosted) 1 else 0) { onChange(settings.copy(glassFrosted = it == 1)) }
+            Text(tr("Πόσο θαμπό") + " · ${(settings.glassFrost * 100).toInt()}%", style = MotoType.label, color = c.base.text)
+            var v by remember(settings.glassFrost) { mutableStateOf(settings.glassFrost) }
+            Slider(
+                value = v,
+                onValueChange = { v = it },
+                onValueChangeFinished = { onChange(settings.copy(glassFrost = v)) },
+                valueRange = 0f..1f,
+                modifier = Modifier.height(Touch.min),
+                colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.base.surface3),
+            )
+        }
+        if (settings.glass) {
+            SwitchRow(
+                tr("Liquid glass"),
+                if (app.motonav.ui.theme.Glass.liquidSupported) tr("Ο χάρτης λυγίζει στις άκρες των κουμπιών και των πάνελ, σαν πραγματικό γυαλί, με φως στο χείλος")
+                else tr("Θέλει Android 13 ή νεότερο."),
+                settings.glassLiquid && app.motonav.ui.theme.Glass.liquidSupported,
+            ) { if (app.motonav.ui.theme.Glass.liquidSupported) onChange(settings.copy(glassLiquid = it)) }
+        }
+        // Διάγνωση: για να βρούμε τι κάνει την εφαρμογή αργή με το γυαλί (δεν αποθηκεύονται).
+        SwitchRow(tr("Μετρητής καρέ (διάγνωση)"), tr("Πάνω στον χάρτη: καρέ το δευτερόλεπτο, χρόνος, κάρτα γραφικών, κολλήματα"), app.motonav.ui.theme.Glass.meter) { app.motonav.ui.theme.Glass.meter = it }
+        if (settings.glass) SwitchRow(tr("Θόλωμα (διάγνωση)"), tr("Κλειστό: τα πάνελ μένουν ημιδιάφανα χωρίς θόλωμα"), app.motonav.ui.theme.Glass.blurOn) { app.motonav.ui.theme.Glass.blurOn = it }
+        if (!app.motonav.ui.theme.Glass.supported) {
+            Text(tr("Το θόλωμα θέλει Android 12 ή νεότερο. Εδώ τα πάνελ γίνονται μόνο ημιδιάφανα."), style = MotoType.label, color = c.base.textMuted)
+        }
+        if (needsRestart) {
+            Text(tr("Για το θόλωμα του χάρτη χρειάζεται επανεκκίνηση της εφαρμογής."), style = MotoType.label, color = c.base.warning)
+            TextChoice(tr("Επανεκκίνηση τώρα"), selected = true, onClick = {
+                (context as? android.app.Activity)?.let { a ->
+                    a.startActivity(android.content.Intent(a, a::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    Runtime.getRuntime().exit(0)
+                }
+            }, modifier = Modifier.fillMaxWidth())
+        }
+        Text(tr("Στον ήλιο τα ημιδιάφανα πάνελ διαβάζονται πιο δύσκολα, και το θόλωμα τρώει λίγο παραπάνω μπαταρία."), style = MotoType.label, color = c.base.textMuted)
+    }
+}
+
 /** Χρώμα εφαρμογής: 9 έτοιμα + δικό σου από τον κύκλο χρωμάτων. */
 @Composable
 internal fun AccentControls(settings: ThemeSettings, onChange: (ThemeSettings) -> Unit) {

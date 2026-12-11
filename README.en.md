@@ -70,6 +70,7 @@ It also opens on Android (Chrome) or a computer, but on Android the real app (AP
 | Route planner: points on the map, alternatives per leg, tolls, save and edit | ✅ | ✅ |
 | Navigate to a photo (where it was taken) | ✅ | ✅ |
 | Choose the phone voice, male / female ElevenLabs voices | ✅ | — |
+| Glass style (blur, dark / frosted) and liquid glass | ✅ | — |
 | Road closed / new route, skip stop, simulation | ✅ | ✅ |
 | Places for riders, favourites in lists, saved routes | ✅ | ✅ |
 | GPX / KML / GeoJSON (open and export) | ✅ | ✅ (not ITN) |

@@ -449,8 +449,8 @@ fun MapScreen(
     var cameraFollows by remember { mutableStateOf(true) }
     var lastCompassPush by remember { mutableStateOf(0L) }
     // Στυλ χάρτη: ο δικός μας ή MapTiler. Αν ένα δεν φορτώσει (π.χ. χωρίς internet), πάμε στο επόμενο της λίστας.
-    val styleUrls = remember(c.base.isDark, display.mapStyle, display.maptilerKey) {
-        MapStyles.urls(display.mapStyle, c.base.isDark, display.maptilerKey, if (c.base.isDark) STYLE_DARK else STYLE_LIGHT)
+    val styleUrls = remember(c.map.isDark, display.mapStyle, display.maptilerKey) {
+        MapStyles.urls(display.mapStyle, c.map.isDark, display.maptilerKey, if (c.map.isDark) STYLE_DARK else STYLE_LIGHT)
     }
     var styleIdx by remember(styleUrls) { mutableStateOf(0) }
     val styleUrl = styleUrls[styleIdx.coerceIn(0, styleUrls.lastIndex)]
@@ -587,7 +587,7 @@ fun MapScreen(
     val speedNow = gps.value.speedKmh ?: 0f
     val overspeed = speedLimitNow != null && speedNow > speedLimitNow + 3
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().then(with(app.motonav.ui.theme.Glass) { Modifier.glassHost(drawMap = true) })) {
         AndroidView(
             factory = {
                 mapView.also { mv ->
@@ -716,19 +716,19 @@ fun MapScreen(
                     }
                 }
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(with(app.motonav.ui.theme.Glass) { Modifier.glassSource() }),
         )
 
         LaunchedEffect(map, styleUrl) {
             val m = map ?: return@LaunchedEffect
             style = null
             m.setStyle(Style.Builder().fromUri(styleUrl)) { loaded ->
-                if (c.base.isDark && ownStyle) {
+                if (c.map.isDark && ownStyle) {
                     MapContrast.apply(loaded)
                     // 3D κτίρια και στον σκούρο, όπως στο φωτεινό.
                     runCatching { MapStyles.addDarkBuildings3d(loaded) }
                 }
-                Terrain.apply(loaded, c.base.isDark, display.showRelief && !display.powerSave, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
+                Terrain.apply(loaded, c.map.isDark, display.showRelief && !display.powerSave, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
                 style = loaded
             }
         }
@@ -738,17 +738,17 @@ fun MapScreen(
             val s = style ?: return@LaunchedEffect
             // Κτίρια: κρυφά / επίπεδα / 3D. Στην εξοικονόμηση χωρίς 3D (βαρύ σχέδιο στην κάρτα γραφικών).
             runCatching { MapStyles.applyBuildings(s, display.mapBuildings, display.powerSave) }
-            Terrain.apply(s, c.base.isDark, display.showRelief && !display.powerSave, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
+            Terrain.apply(s, c.map.isDark, display.showRelief && !display.powerSave, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
         }
         // Σημεία ενδιαφέροντος του χάρτη (φαγητό, καφέ, μαγαζιά…), ανά κατηγορία· κρυμμένα στην πλοήγηση.
-        LaunchedEffect(style, display.mapPoiCats, session.navigating, c.base.isDark) {
+        LaunchedEffect(style, display.mapPoiCats, session.navigating, c.map.isDark) {
             val s = style ?: return@LaunchedEffect
-            runCatching { MapPois.apply(s, display.mapPoiCats, density, c.base.textMuted.toArgb(), c.base.bg.toArgb(), session.navigating) }
+            runCatching { MapPois.apply(s, display.mapPoiCats, density, c.map.textMuted.toArgb(), c.map.bg.toArgb(), session.navigating) }
         }
         // Στην πλοήγηση: τα ονόματα των χωριών/πόλεων μεγάλα και έντονα πάνω στην περιοχή που περνάς.
-        LaunchedEffect(style, session.navigating, c.base.isDark, app.motonav.i18n.Lang.english) {
+        LaunchedEffect(style, session.navigating, c.map.isDark, app.motonav.i18n.Lang.english) {
             val s = style ?: return@LaunchedEffect
-            runCatching { NavPlaces.apply(s, session.navigating, c.base.isDark, app.motonav.i18n.Lang.english) }
+            runCatching { NavPlaces.apply(s, session.navigating, c.map.isDark, app.motonav.i18n.Lang.english) }
         }
         LaunchedEffect(style, display.mapLatinNames, app.motonav.i18n.Lang.english) {
             style?.let { MapLabels.apply(it, display.mapLatinNames, app.motonav.i18n.Lang.english) }
@@ -899,7 +899,7 @@ fun MapScreen(
         LaunchedEffect(style, shownPins, c, radiusOn, SearchRadius.meters, SearchRadius.center) {
             val s = style ?: return@LaunchedEffect
             val m = map ?: return@LaunchedEffect
-            runCatching { CategoryPins.set(s, shownPins, c.accent.toArgb(), c.onAccent.toArgb(), c.base.bg.toArgb(), c.base.text.toArgb()) }
+            runCatching { CategoryPins.set(s, shownPins, c.accent.toArgb(), c.onAccent.toArgb(), c.map.bg.toArgb(), c.map.text.toArgb()) }
             runCatching { RadiusCircle.set(s, if (radiusOn) SearchRadius.center else null, SearchRadius.meters, c.accent.toArgb()) }
             // Με κύκλο: ο χάρτης χωράει όλο τον κύκλο (απομακρύνεται ή πλησιάζει μαζί με το slider).
             if (radiusOn) {
@@ -955,19 +955,19 @@ fun MapScreen(
             runCatching { SlopeLayer.set(s, session.route, display.slopeColors) }
         }
         // Δικά σου σημεία (εισαγμένα αρχεία POI)
-        LaunchedEffect(style, app.motonav.data.ImportedPois.version, c.base.isDark, session.navigating) {
+        LaunchedEffect(style, app.motonav.data.ImportedPois.version, c.map.isDark, session.navigating) {
             val s = style ?: return@LaunchedEffect
-            runCatching { PoiLayer.set(s, density, c.base.text.toArgb(), c.base.bg.toArgb(), session.navigating) }
+            runCatching { PoiLayer.set(s, density, c.map.text.toArgb(), c.map.bg.toArgb(), session.navigating) }
         }
-        LaunchedEffect(style, spots, display.showSpots, display.hiddenSpots, c.base.isDark) {
+        LaunchedEffect(style, spots, display.showSpots, display.hiddenSpots, c.map.isDark) {
             val s = style ?: return@LaunchedEffect
-            if (display.showSpots) SpotLayer.set(s, spots.filter { it.kind.name !in display.hiddenSpots }, density, c.base.text.toArgb(), c.base.bg.toArgb())
+            if (display.showSpots) SpotLayer.set(s, spots.filter { it.kind.name !in display.hiddenSpots }, density, c.map.text.toArgb(), c.map.bg.toArgb())
             else SpotLayer.clear(s)
         }
         // Κίνηση πάνω στη διαδρομή πάντα· σε όλους τους δρόμους μόνο αν το ανοίξεις (Ρυθμίσεις / Γρήγορες ενέργειες).
         LaunchedEffect(style, display.trafficAllRoads, display.tomtomKey) {
             val s = style ?: return@LaunchedEffect
-            TrafficLayer.set(s, display.tomtomKey.takeIf { display.trafficAllRoads }, c.base.isDark)
+            TrafficLayer.set(s, display.tomtomKey.takeIf { display.trafficAllRoads }, c.map.isDark)
         }
         LaunchedEffect(style, session.route, session.routeTraffic, display.showTraffic, session.state?.segIndex, session.navigating) {
             val s = style ?: return@LaunchedEffect
@@ -1346,9 +1346,9 @@ fun MapScreen(
             else -> fuelPlanStops
         }
         val fuelNextId = if (!session.navigating && !fuelShown) fuelPlanStops.firstOrNull()?.station?.id else fuelAhead.firstOrNull()?.station?.id
-        LaunchedEffect(style, fuelOnMap.map { it.station.id }, fuelNextId, display.showFuel, c.base.isDark) {
+        LaunchedEffect(style, fuelOnMap.map { it.station.id }, fuelNextId, display.showFuel, c.map.isDark) {
             val s = style ?: return@LaunchedEffect
-            FuelLayer.set(s, if (display.showFuel) fuelOnMap else emptyList(), if (session.navigating || (!fuelShown && fuelPlanStops.isNotEmpty())) fuelNextId else null, density, c.base.text.toArgb(), c.base.bg.toArgb())
+            FuelLayer.set(s, if (display.showFuel) fuelOnMap else emptyList(), if (session.navigating || (!fuelShown && fuelPlanStops.isNotEmpty())) fuelNextId else null, density, c.map.text.toArgb(), c.map.bg.toArgb())
         }
         // Κίνδυνος μπροστά σου ≤ 500 m: μπάρα + μία φορά φωνή.
         LaunchedEffect(gps.value.location, hazards) {
@@ -1576,7 +1576,7 @@ fun MapScreen(
                 if (fuelOpen) {
                     FuelList(fuelAhead, progressNow, addFuelStop) { fuelOpen = false }
                     elevation?.let { p ->
-                        Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth()) {
+                        Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth().then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.lg) })) {
                             ElevationChart(p, progressNow, Modifier.padding(Space.md))
                         }
                     }
@@ -1672,7 +1672,9 @@ fun MapScreen(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
-                        Box(Modifier.movable("top", tr("Οδηγίες στροφής"))) { TopContent(session, gps.value, hasLocation, requestLocation, cameraAlert, cameraMarkedAt, shownTrack != null, onClearTrack, cameraToDelete != null, deleteCamera, { id -> cameraToDelete = id }, followTrack, turnOnGps, friendPill, onFriendPill, recording || voxTalking, display.roadColors, spotsLoading && !session.navigating) }
+                        Box(Modifier.movable("top", tr("Οδηγίες στροφής"))) { Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) { TopContent(session, gps.value, hasLocation, requestLocation, cameraAlert, cameraMarkedAt, shownTrack != null, onClearTrack, cameraToDelete != null, deleteCamera, { id -> cameraToDelete = id }, followTrack, turnOnGps, friendPill, onFriendPill, recording || voxTalking, display.roadColors, spotsLoading && !session.navigating) } }
+                        // Προσομοίωση: ξεχωριστό στοιχείο κάτω από την ταμπέλα, στη στήλη (ίδιο κενό με τα άλλα, ποτέ από πάνω της).
+                        if (session.navigating) SimulationPill { app.motonav.nav.Simulator.active = false; session.stop() }
                         Column(Modifier.fillMaxWidth().movable("extras", tr("Βενζίνη, στάσεις, ειδοποιήσεις")), verticalArrangement = Arrangement.spacedBy(Space.sm)) { navExtras() }
                         if (!session.navigating && session.destination != null) {
                             // Η κάρτα «Ξεκίνα» μένει όπου ήταν: με κενό για την κάμερα της οθόνης.
@@ -1745,7 +1747,9 @@ fun MapScreen(
                             .onSizeChanged { rightTopPx = it.height },
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
-                        Box(Modifier.movable("top", tr("Οδηγίες στροφής"))) { TopContent(session, gps.value, hasLocation, requestLocation, cameraAlert, cameraMarkedAt, shownTrack != null, onClearTrack, cameraToDelete != null, deleteCamera, { id -> cameraToDelete = id }, followTrack, turnOnGps, friendPill, onFriendPill, recording || voxTalking, display.roadColors, spotsLoading && !session.navigating) }
+                        Box(Modifier.movable("top", tr("Οδηγίες στροφής"))) { Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) { TopContent(session, gps.value, hasLocation, requestLocation, cameraAlert, cameraMarkedAt, shownTrack != null, onClearTrack, cameraToDelete != null, deleteCamera, { id -> cameraToDelete = id }, followTrack, turnOnGps, friendPill, onFriendPill, recording || voxTalking, display.roadColors, spotsLoading && !session.navigating) } }
+                        // Προσομοίωση: ξεχωριστό στοιχείο κάτω από την ταμπέλα, στη στήλη (ίδιο κενό με τα άλλα, ποτέ από πάνω της).
+                        if (session.navigating) SimulationPill { app.motonav.nav.Simulator.active = false; session.stop() }
                         Column(Modifier.fillMaxWidth().movable("extras", tr("Βενζίνη, στάσεις, ειδοποιήσεις")), verticalArrangement = Arrangement.spacedBy(Space.sm)) { navExtras() }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             // Ο καιρός είναι πάνω πάνω (στο καρτελάκι). Εδώ μόνο η λίστα όταν τον πατήσεις.
@@ -1860,7 +1864,6 @@ fun MapScreen(
                 contentAlignment = Alignment.TopCenter,
             ) {
                 androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    SimulationPill { app.motonav.nav.Simulator.active = false; session.stop() }
                     // Αποτελέσματα στον χάρτη: μόνο ένα ✕ για να κλείσουν.
                     if (browse != null) {
                         androidx.compose.material3.Surface(
@@ -1983,18 +1986,18 @@ fun MapScreen(
             if (LayoutPrefs.editing && !pip) Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = if (layoutBarAtTop()) Alignment.TopCenter else Alignment.BottomCenter) { LayoutEditBar() }
             MediaHandle()
         }
-        if (reportOpen && !pip) ReportSheet(
+        if (reportOpen && !pip) GlassSheet { ReportSheet(
             onPick = report,
             onClose = { reportOpen = false },
             onCamera = { markCamera(); reportOpen = false },
             onRoadClosed = if (session.navigating && !session.followingTrack) ({ session.roadClosedAhead(); reportOpen = false }) else null,
             onReroute = if (session.navigating) ({ session.rerouteNow(); reportOpen = false }) else null,
-        )
+        ) }
         BackHandler(enabled = reportOpen) { reportOpen = false }
         val themeNow by repo.theme.collectAsState(app.motonav.ui.theme.ThemeSettings())
-        if (appsOpen && !pip) AppsPanel(landscape, onClose = { appsOpen = false })
+        if (appsOpen && !pip) GlassSheet { AppsPanel(landscape, onClose = { appsOpen = false }) }
         BackHandler(enabled = appsOpen) { appsOpen = false }
-        if (quickOpen && !pip) QuickActionsPanel(
+        if (quickOpen && !pip) GlassSheet { QuickActionsPanel(
             themeMode = themeNow.mode,
             onTheme = { mode -> scope.launch { repo.save(themeNow.copy(mode = mode)) } },
             onToggleNorth = { toggleNorth() },
@@ -2019,15 +2022,17 @@ fun MapScreen(
                 }
             },
             onClose = { quickOpen = false },
-        )
+        ) }
         BackHandler(enabled = quickOpen) { quickOpen = false }
         if (mapReportOpen && !pip) {
             val l = gps.value.location ?: gps.value.lastKnown
-            MapReportSheet(l?.latitude, l?.longitude, onClose = { mapReportOpen = false })
+            GlassSheet { MapReportSheet(l?.latitude, l?.longitude, onClose = { mapReportOpen = false }) }
         }
         BackHandler(enabled = mapReportOpen) { mapReportOpen = false }
 
-        if (showSearch && !pip) {
+        // Γυαλί: η αναζήτηση έχει δικό της θόλωμα, που σκεπάζει και τα κουμπιά του χάρτη από κάτω (όχι μόνο τον χάρτη).
+        if (showSearch && !pip) Box(Modifier.fillMaxSize().then(with(app.motonav.ui.theme.Glass) { Modifier.glassHost(drawMap = false, level = 1) })) {
+          androidx.compose.runtime.CompositionLocalProvider(app.motonav.ui.theme.Glass.LocalLevel provides 1) {
             SearchScreen(
                 onOpenOffline = { showSearch = false; onOpenOffline() },
                 near = (gps.value.location ?: gps.value.lastKnown)?.let { LatLon(it.latitude, it.longitude) },
@@ -2068,6 +2073,7 @@ fun MapScreen(
                     session.replay(h)
                 },
             )
+          }
         }
         BackHandler(enabled = showSearch) { showSearch = false }
     }
@@ -2124,6 +2130,7 @@ private fun TopContent(
             }
         }
     }
+    if (app.motonav.ui.theme.Glass.meter) StatusPill(app.motonav.ui.theme.Glass.meterText.ifBlank { tr("Μετράω καρέ…") })
     if (confirmDelete) StatusPill(tr("Δική σου κάμερα. Πάτα εδώ για να σβηστεί."), onClick = onDeleteCamera)
     if (cameraMarkedAt > 0 && SystemClock.elapsedRealtime() - cameraMarkedAt < 4_000) {
         StatusPill(tr("Η κάμερα σημειώθηκε εδώ."))
@@ -2143,7 +2150,7 @@ private fun TopContent(
 @Composable
 private fun LaneBar(lanes: List<Lane>) {
     val c = LocalAppColors.current
-    Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, border = BorderStroke(1.dp, c.outline)) {
+    Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) }) {
         Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             lanes.take(7).forEach { lane ->
                 val on = lane.follow != null
@@ -2229,7 +2236,8 @@ private fun ManeuverPanel(s: NavState, rerouting: Boolean, signColor: Color? = n
     // Χρωματιστή ταμπέλα: λευκά γράμματα και βελάκι πάνω στο χρώμα του δρόμου.
     // Κανονικά μαύρη (το χρώμα του θέματος). Σε μεγαλύτερο δρόμο παίρνει το χρώμα του (αυτοκινητόδρομος, εθνική, χώμα, άφιξη).
     val c = if (signColor == null || rerouting) base else base.copy(
-        base = base.base.copy(surface = signColor, text = Color.White, textMuted = Color.White.copy(alpha = 0.85f)),
+        // Γυαλί: η ταμπέλα κρατάει σχεδόν όλο το χρώμα της (έντονη), με λίγο θόλωμα από πίσω.
+        base = base.base.copy(surface = if (base.glass) signColor.copy(alpha = 0.9f) else signColor, text = Color.White, textMuted = Color.White.copy(alpha = 0.85f)),
         accent = Color.White,
         outline = Color.White.copy(alpha = 0.55f),
     )
@@ -2247,6 +2255,8 @@ private fun ManeuverPanel(s: NavState, rerouting: Boolean, signColor: Color? = n
     Surface(
         shape = RoundedCornerShape(Radius.lg),
         color = c.base.surface,
+        border = if (base.glass) BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)) else null,
+        // Χωρίς liquid στην ταμπέλα: η διάθλαση στην άκρη έδειχνε σαν σκιά.
         modifier = Modifier.wrapContentWidth(Alignment.Start),
     ) {
       Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)) {
@@ -2339,7 +2349,7 @@ object TimeColors {
 @Composable
 private fun TripBar(s: NavState, modifier: Modifier = Modifier, compact: Boolean = false, delayS: Double = 0.0, narrow: Boolean = false, doneBeforeM: Double = 0.0) {
     val c = LocalAppColors.current
-    Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = modifier) {
+    Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = modifier.then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) })) {
         // Νούμερα και μπάρα μαζί, κεντραρισμένα στο ύψος και στο πλάτος του πινακακιού.
         Column(
             Modifier.fillMaxWidth().then(if (compact) Modifier.fillMaxHeight() else Modifier.padding(vertical = Space.sm)),
@@ -2480,7 +2490,7 @@ private fun DestinationCard(
     if (tolls != null && tolls.tolls.isNotEmpty() && !session.planning && !session.navigating) {
         TollBubble(tolls, tollsOpen, { tollsOpen = it }, Modifier.align(Alignment.TopEnd).offset(y = (-40).dp).padding(end = Space.md))
     }
-    Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth().then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.lg) })) {
         Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             // Σταθερό ύψος: στις εναλλαγές (Γρήγορη/Στροφές/…) η κάρτα δεν μικραίνει όσο υπολογίζει.
             // Κάθε κομμάτι κρατάει το μεγαλύτερο ύψος που είχε για αυτόν τον προορισμό.
@@ -2843,11 +2853,12 @@ private fun DestinationCard(
                     // Παρατεταμένο πάτημα στο «Ξεκίνα»: προσομοίωση (βλέπεις τη διαδρομή να «τρέχει» πριν φύγεις).
                     Surface(
                         shape = RoundedCornerShape(Radius.md),
-                        color = c.accent,
+                        color = c.accentFill,
                         contentColor = c.onAccent,
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
+                            .then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) })
                             .clip(RoundedCornerShape(Radius.md))
                             .combinedClickable(
                                 onClick = primary.second,
@@ -2964,7 +2975,7 @@ private fun CardChip(text: String, enabled: Boolean = true, selected: Boolean = 
             Modifier
                 .height(20.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (selected) c.accent else c.accent.copy(alpha = 0.12f))
+                .background(if (selected) c.accentFill else c.accent.copy(alpha = 0.12f))
                 .border(1.dp, c.accent.copy(alpha = 0.6f), RoundedCornerShape(50))
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
@@ -2998,11 +3009,12 @@ internal fun RouteTypeButton(icon: Int, description: String, selected: Boolean, 
     val c = LocalAppColors.current
     Labeled(short) { Surface(
         shape = RoundedCornerShape(Radius.md),
-        color = if (selected) c.accent else c.base.surface2,
-        border = BorderStroke(1.dp, if (selected) c.accent else c.outline),
+        color = if (selected) c.accentFill else c.base.surface2,
+        border = BorderStroke(1.dp, if (selected && !c.glass) c.accent else c.outline),
         onClick = onClick,
         modifier = Modifier
             .size(48.dp)
+            .then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) })
             .semantics { contentDescription = description + if (selected) tr(": επιλεγμένη") else "" },
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -3252,11 +3264,11 @@ private fun StatusPill(text: String, onClick: (() -> Unit)? = null) {
             )
         }
     }
-    val bg = c.base.surface.copy(alpha = 0.92f)
+    val bg = c.base.surface.let { if (it.alpha < 0.99f) it else it.copy(alpha = 0.92f) }
     if (onClick != null) {
-        Surface(shape = shape, color = bg, border = BorderStroke(1.dp, c.outline), onClick = onClick, modifier = Modifier.fillMaxWidth()) { content() }
+        Surface(shape = shape, color = bg, border = BorderStroke(1.dp, c.outline), onClick = onClick, modifier = Modifier.fillMaxWidth().then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) })) { content() }
     } else {
-        Surface(shape = shape, color = bg, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth()) { content() }
+        Surface(shape = shape, color = bg, border = BorderStroke(1.dp, c.outline), modifier = Modifier.fillMaxWidth().then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) })) { content() }
     }
 }
 
@@ -3756,7 +3768,14 @@ private fun rememberThermalHot(): Boolean {
 private fun rememberMapViewWithLifecycle(): MapView {
     val context = LocalContext.current
     // Ξεκινά στα 30. Το MapScreen το αλλάζει ανάλογα με την κατάσταση (οδήγηση, ζέστη, μπαταρία).
-    val mapView = remember { MapView(context).apply { onCreate(null); setMaximumFps(30) } }
+    val mapView = remember {
+        // Γυάλινο στυλ: ο χάρτης σε TextureView, για να θολώνει πίσω από τα πάνελ (Android 12+).
+        val glass = app.motonav.ui.theme.Glass.supported &&
+            context.getSharedPreferences("glass", android.content.Context.MODE_PRIVATE).getBoolean("on", false)
+        app.motonav.ui.theme.Glass.active = glass
+        val mv = if (glass) MapView(context, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(context).textureMode(true)) else MapView(context)
+        mv.apply { onCreate(null); setMaximumFps(30) }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -3775,6 +3794,7 @@ private fun rememberMapViewWithLifecycle(): MapView {
     // Όσο είναι ανοιχτή η σχεδίαση διαδρομής (δικός της χάρτης από πάνω), αυτός εδώ σταματάει.
     val plannerOpen = app.motonav.map.MapBus.plannerOpen
     LaunchedEffect(plannerOpen) {
+        app.motonav.ui.theme.Glass.suspended = plannerOpen
         if (plannerOpen) mapView.onPause()
         else if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
     }
@@ -3877,7 +3897,7 @@ internal fun themedRes(res: Int): ImageVector {
 @Composable
 private fun CurrentStreetPill(name: String, modifier: Modifier = Modifier) {
     val c = LocalAppColors.current
-    Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = modifier) {
+    Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface, border = BorderStroke(1.dp, c.outline), modifier = modifier.then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) })) {
         Text(
             name,
             style = MotoType.title.copy(fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
@@ -3886,5 +3906,15 @@ private fun CurrentStreetPill(name: String, modifier: Modifier = Modifier) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = Space.md, vertical = Space.sm),
         )
+    }
+}
+
+
+/** Φύλλο πάνω από τον χάρτη με δικό του θόλωμα: σκεπάζει και τα κουμπιά του χάρτη από κάτω, όχι μόνο τον χάρτη. */
+@Composable
+internal fun GlassSheet(content: @Composable () -> Unit) {
+    if (!app.motonav.ui.theme.Glass.active) { content(); return }
+    Box(Modifier.fillMaxSize().then(with(app.motonav.ui.theme.Glass) { Modifier.glassHost(drawMap = false, level = 1) })) {
+        androidx.compose.runtime.CompositionLocalProvider(app.motonav.ui.theme.Glass.LocalLevel provides 1) { content() }
     }
 }

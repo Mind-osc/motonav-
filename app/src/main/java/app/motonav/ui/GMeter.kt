@@ -125,7 +125,7 @@ fun GBar(i: Instruments, onReset: () -> Unit, totalWidth: androidx.compose.ui.un
                     }
                     Path.combine(PathOperation.Union, bar, panel)
                 } else bar
-                drawPath(shape, c.base.surface.copy(alpha = 0.92f))
+                drawPath(shape, c.base.surface.let { if (it.alpha < 0.99f) it else it.copy(alpha = 0.92f) })
 
                 // Γέμισμα της λωρίδας (μέσα στη λωρίδα, λίγο πιο στενό).
                 val inset = 3.dp.toPx()

@@ -100,6 +100,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Μετρητής καρέ (διάγνωση γυαλιού): ο χρόνος κάθε καρέ από το Android, μαζί με τον χρόνο της κάρτας γραφικών.
+        window.addOnFrameMetricsAvailableListener({ _, m, _ ->
+            if (app.motonav.ui.theme.Glass.meter) {
+                val gpu = if (android.os.Build.VERSION.SDK_INT >= 31) m.getMetric(android.view.FrameMetrics.GPU_DURATION) else 0L
+                val tot = m.getMetric(android.view.FrameMetrics.TOTAL_DURATION)
+                runOnUiThread { app.motonav.ui.theme.Glass.onFrame(tot, gpu) }
+            }
+        }, android.os.Handler(android.os.Looper.getMainLooper()))
         super.onCreate(savedInstanceState)
         lastOrientation = resources.configuration.orientation
         app.motonav.group.GroupLink.init(applicationContext)
@@ -202,6 +210,13 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density * display.uiScale, baseDensity.fontScale),
             ) {
             MotoTheme(settings, autoDark) {
+                val glassDensity = androidx.compose.ui.platform.LocalDensity.current.density
+                androidx.compose.runtime.LaunchedEffect(settings.glassLiquid, settings.glass) {
+                    app.motonav.ui.theme.Glass.liquid = settings.glass && settings.glassLiquid
+                }
+                androidx.compose.runtime.LaunchedEffect(settings.glassFrost, glassDensity) {
+                    app.motonav.ui.theme.Glass.blurPx = app.motonav.ui.theme.Glass.blurFor(settings.glassFrost, glassDensity)
+                }
                 var crashText by remember { mutableStateOf(CrashLog.pending) }
                 crashText?.let { txt ->
                     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -250,6 +265,9 @@ class MainActivity : ComponentActivity() {
                         onClearTrack = { shownTrack = null },
                         pip = inPip,
                     )
+                    // Γυάλινο στυλ: οι οθόνες πάνω από τον χάρτη παίρνουν θολό, κορεσμένο χάρτη από πίσω.
+                    Box(Modifier.fillMaxSize().then(with(app.motonav.ui.theme.Glass) { Modifier.glassHost(drawMap = false, hasContent = !inPip && (showSettings || showGroup || showBookmarks || showPlanner || showOffline || showTrips || showOnboarding || offlineNext != null), level = 1) })) {
+                    androidx.compose.runtime.CompositionLocalProvider(app.motonav.ui.theme.Glass.LocalLevel provides 1) {
                     if (showSettings && !inPip) {
                         SettingsScreen(
                             display = display,
@@ -353,6 +371,8 @@ class MainActivity : ComponentActivity() {
                     if (!inPip && !showOnboarding) app.motonav.ui.WhatsNewOverlay()
                     // Πιθανή πτώση: πάνω από όλα (και στο παραθυράκι).
                     app.motonav.ui.FallAlertOverlay()
+                    }
+                    }
                 }
                 BackHandler(enabled = showSettings && !showAppearance && !showTrips && !showOffline && !showMarker && !showGroup && !showBookmarks && !showPlanner) {
                     if (settingsPage in setOf("keys", "backup", "about")) settingsPage = "more" else showSettings = false

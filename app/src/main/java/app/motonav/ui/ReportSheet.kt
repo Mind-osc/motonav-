@@ -68,7 +68,7 @@ fun ReportSheet(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.55f))
+            .background(Color.Black.copy(alpha = if (app.motonav.ui.theme.Glass.active) 0f else 0.55f))
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose),
         contentAlignment = Alignment.Center,
     ) {

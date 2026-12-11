@@ -95,6 +95,7 @@ fun SpeedCompass(
     Box(
         Modifier
             .size(width = leftW + width, height = topH + height)
+            .then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) })
             // Ένα ενιαίο σχήμα (μπάρα κλίσης + κουτί + κουτάκι υψομέτρου) με ένα περίγραμμα:
             // χωρίς γραμμές ή διπλά περιγράμματα εκεί που ενώνονται.
             .drawBehind {

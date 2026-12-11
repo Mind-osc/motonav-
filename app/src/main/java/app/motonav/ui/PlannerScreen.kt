@@ -376,15 +376,15 @@ fun PlannerScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        LaunchedEffect(map, c.base.isDark) {
+        LaunchedEffect(map, c.map.isDark) {
             val m = map ?: return@LaunchedEffect
             style = null
-            val url = if (c.base.isDark) "https://tiles.openfreemap.org/styles/dark" else "https://tiles.openfreemap.org/styles/liberty"
+            val url = if (c.map.isDark) "https://tiles.openfreemap.org/styles/dark" else "https://tiles.openfreemap.org/styles/liberty"
             m.setStyle(Style.Builder().fromUri(url)) { s ->
-                if (c.base.isDark) MapContrast.apply(s)
-                Terrain.apply(s, c.base.isDark, false, "", false, true)
+                if (c.map.isDark) MapContrast.apply(s)
+                Terrain.apply(s, c.map.isDark, false, "", false, true)
                 MapLabels.apply(s, false, app.motonav.i18n.Lang.english)
-                installPlanLayers(s, c.accent.toArgb(), c.base.surface.toArgb(), c.base.text.toArgb(), if (c.base.isDark) 0xFF8A8F99.toInt() else 0xFF7A7F88.toInt())
+                installPlanLayers(s, c.accent.toArgb(), c.map.surface.toArgb(), c.map.text.toArgb(), if (c.map.isDark) 0xFF8A8F99.toInt() else 0xFF7A7F88.toInt())
                 style = s
             }
         }

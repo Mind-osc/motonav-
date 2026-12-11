@@ -170,7 +170,7 @@ fun MediaPill(docked: Boolean = false) {
         ) {
             Surface(
                 shape = CircleShape,
-                color = c.base.surface.copy(alpha = 0.96f),
+                color = c.base.surface.let { if (it.alpha < 0.99f) it else it.copy(alpha = 0.96f) },
                 border = BorderStroke(1.dp, c.outline),
                 shadowElevation = 6.dp,
                 modifier = Modifier.height(46.dp).widthIn(max = 380.dp),
@@ -308,7 +308,7 @@ fun AppsPanel(landscape: Boolean, onClose: () -> Unit) {
 
     Box(
         Modifier.fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.35f))
+            .background(Color.Black.copy(alpha = if (app.motonav.ui.theme.Glass.active) 0f else 0.35f))
             .clickable(remember { MutableInteractionSource() }, null, onClick = onClose),
     ) {
         Surface(

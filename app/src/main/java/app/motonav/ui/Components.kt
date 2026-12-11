@@ -49,17 +49,21 @@ fun RideIconButton(
     val haptic = LocalHapticFeedback.current
     val shown = if (themeName != null) app.motonav.ui.theme.themedIcon(themeName, icon) else icon
     val (bg, fg, border) = when (kind) {
-        ButtonKind.PRIMARY -> Triple(c.accent, c.onAccent, c.accent)
+        ButtonKind.PRIMARY -> Triple(c.accentFill, c.onAccent, c.accent)
         ButtonKind.SECONDARY -> Triple(c.base.surface2, c.base.text, c.outline)
         ButtonKind.DANGER -> Triple(c.base.danger, c.base.onDanger, c.base.danger)
         ButtonKind.STOP -> Triple(Tokens.stop, Tokens.onStop, Tokens.stopBorder)
+    }.let { (b, f, e) ->
+        // Γυαλί: και τα χρωματιστά κουμπιά θολά/ημιδιάφανα, με την ίδια ακμή με τα υπόλοιπα.
+        // Τα κόκκινα (✕, «Τέλος») παίρνουν το ίδιο κόκκινο με τα υπόλοιπα κουμπιά της εφαρμογής.
+        if (c.glass && kind != ButtonKind.SECONDARY) Triple(c.accentFill, c.onAccent, c.outline) else Triple(b, f, e)
     }
     Surface(
-        modifier = modifier.size(size),
+        modifier = modifier.size(size).then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) }),
         shape = RoundedCornerShape(Radius.md),
         color = bg,
         contentColor = fg,
-        border = BorderStroke(if (kind == ButtonKind.SECONDARY) 1.dp else 2.dp, border),
+        border = BorderStroke(if (kind == ButtonKind.SECONDARY || c.glass) 1.dp else 2.dp, border),
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             onClick()
@@ -88,8 +92,9 @@ fun TextChoice(
         modifier = modifier
             .heightIn(min = 42.dp)
             .clip(shape)
-            .background(if (selected) c.accent else c.base.surface2, shape)
-            .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.outline, shape)
+            .background(if (selected) c.accentFill else c.base.surface2, shape)
+            .border(if (selected && !c.glass) 2.dp else 1.dp, if (selected && !c.glass) c.accent else c.outline, shape)
+            .then(with(app.motonav.ui.theme.Glass) { Modifier.liquid(Radius.md) })
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,

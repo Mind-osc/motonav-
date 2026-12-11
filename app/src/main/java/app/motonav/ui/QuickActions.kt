@@ -232,7 +232,7 @@ fun QuickActionsPanel(
 ) {
     val c = LocalAppColors.current
     val backdrop = if (landscape) Modifier else Modifier
-        .background(Color.Black.copy(alpha = 0.35f))
+        .background(Color.Black.copy(alpha = if (app.motonav.ui.theme.Glass.active) 0f else 0.35f))
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = onClose)
     Box(Modifier.fillMaxSize().then(backdrop)) {
         Surface(
