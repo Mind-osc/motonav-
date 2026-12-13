@@ -68,6 +68,9 @@ object Glass {
     /** Π.χ. όσο είναι ανοιχτή η σχεδίαση διαδρομής (δικός της χάρτης): χωρίς θόλωμα από τον κύριο χάρτη. */
     var suspended by mutableStateOf(false)
 
+    /** Προσωρινά χωρίς θόλωμα (π.χ. 3D ανάγλυφο ή όσο σέρνεις τον χάρτη): τα πάνελ μένουν ημιδιάφανα. */
+    var paused by mutableStateOf(false)
+
     val supported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     // ---------- Liquid glass: διάθλαση στις άκρες (AGSL, Android 13+) ----------
@@ -187,6 +190,7 @@ object Glass {
      */
     /** Το θόλωμα γίνεται σε 1/4 της ανάλυσης (16× λιγότερα pixels) και μεγαλώνει πάλι: ίδια όψη, πολύ πιο γρήγορο. */
     private const val DOWN = 4f
+    private val PAUSED_BG = Color(0xF0181A20)
 
     fun Modifier.glassHost(drawMap: Boolean, hasContent: Boolean = true, level: Int = 0): Modifier = composed {
         val src = mapLayer
@@ -202,6 +206,18 @@ object Glass {
             if (drawMap) drawLayer(src)
             if (suspended) { drawContent(); return@drawWithContent }
             ui.record { this@drawWithContent.drawContent() }
+            // Χωρίς θόλωμα (3D έδαφος, βαρύ για την κάρτα γραφικών): κάτω από τα πάνελ σκούρο συμπαγές χρώμα
+            // αντί για θολό χάρτη, ώστε να μη γίνονται διάφανα.
+            if (paused) {
+                mask.colorFilter = ColorFilter.colorMatrix(alphaBoost)
+                mask.blendMode = BlendMode.DstIn
+                mask.record { drawLayer(ui) }
+                out.compositingStrategy = CompositingStrategy.Offscreen
+                out.record { drawRect(PAUSED_BG); drawLayer(mask) }
+                drawLayer(out)
+                drawLayer(ui)
+                return@drawWithContent
+            }
             val sw = (size.width / DOWN).toInt().coerceAtLeast(1)
             val shh = (size.height / DOWN).toInt().coerceAtLeast(1)
             // Ο χάρτης μικρός, θολός και κορεσμένος (+ διάθλαση στις άκρες).

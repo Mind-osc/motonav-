@@ -90,6 +90,10 @@ data class DisplayPrefs(
     val customStatus: Boolean = true,
     /** Μέγεθος όλων των κουμπιών και κειμένων (1 = κανονικό). */
     val uiScale: Float = 1f,
+    /** 3D: πόσο σηκώνονται τα βουνά (1 = πραγματικό ύψος). */
+    val terrainHeight: Float = 2f,
+    /** 3D έδαφος (βουνά με ύψος όταν γέρνει ο χάρτης). Κλειστό μέχρι να το ανοίξεις. */
+    val terrain3d: Boolean = false,
     /** Η ταμπέλα στροφής παίρνει το χρώμα του δρόμου όπου βγαίνεις. */
     val roadColors: Boolean = true,
     /** Παλλόμενες άκρες οθόνης: όριο, κίνδυνος, κάμερα. */
@@ -187,6 +191,8 @@ class SettingsRepo(private val context: Context) {
     private val keyMapKey = stringPreferencesKey("key_map")
     private val statusKey = booleanPreferencesKey("custom_status")
     private val scaleKey = floatPreferencesKey("ui_scale")
+    private val terrainHeightKey = floatPreferencesKey("terrain_height")
+    private val terrain3dKey = booleanPreferencesKey("terrain_3d")
     private val roadColorsKey = booleanPreferencesKey("road_colors")
     private val edgeKey = booleanPreferencesKey("edge_warnings")
     private val overGlowKey = booleanPreferencesKey("overspeed_glow")
@@ -238,6 +244,8 @@ class SettingsRepo(private val context: Context) {
             customStatus = p[statusKey] ?: true,
             // Μικρή οθόνη (< 400 dp πλάτος): ξεκινάμε στο 90%, αλλιώς όλα φαίνονται «ζουμαρισμένα».
             uiScale = p[scaleKey] ?: if (context.resources.configuration.smallestScreenWidthDp in 1 until 400) 0.9f else 1f,
+            terrainHeight = p[terrainHeightKey] ?: 2f,
+            terrain3d = p[terrain3dKey] ?: false,
             roadColors = p[roadColorsKey] ?: true,
             edgeWarnings = p[edgeKey] ?: true,
             overspeedGlow = p[overGlowKey] ?: true,
@@ -328,6 +336,8 @@ class SettingsRepo(private val context: Context) {
             p[keyMapKey] = d.keyMap
             p[statusKey] = d.customStatus
             p[scaleKey] = d.uiScale
+            p[terrainHeightKey] = d.terrainHeight
+            p[terrain3dKey] = d.terrain3d
             p[roadColorsKey] = d.roadColors
             p[edgeKey] = d.edgeWarnings
             p[overGlowKey] = d.overspeedGlow
@@ -376,6 +386,22 @@ class SettingsRepo(private val context: Context) {
     }
 
     suspend fun clearHome() { context.settingsStore.edit { p -> p.remove(homeKey) } }
+
+    suspend fun clearRecents() { context.settingsStore.edit { p -> p.remove(recentKey) } }
+
+    // ---- Συντομεύσεις της κάτω σειράς (όνομα + εικονίδιο στο kind)
+
+    private val shortcutKey = stringPreferencesKey("place_shortcuts")
+
+    val shortcuts: Flow<List<Place>> = context.settingsStore.data.map { p -> decode(p[shortcutKey]) }
+
+    suspend fun addShortcut(place: Place) {
+        context.settingsStore.edit { p -> p[shortcutKey] = encode((decode(p[shortcutKey]).filterNot { samePoint(it, place) } + place).take(20)) }
+    }
+
+    suspend fun removeShortcut(place: Place) {
+        context.settingsStore.edit { p -> p[shortcutKey] = encode(decode(p[shortcutKey]).filterNot { samePoint(it, place) && it.name == place.name }) }
+    }
     suspend fun clearWork() { context.settingsStore.edit { p -> p.remove(workKey) } }
 
     /** Προσθέτει ή βγάζει (ίδιο σημείο σε ακτίνα ~20 m = ίδιο μέρος). */

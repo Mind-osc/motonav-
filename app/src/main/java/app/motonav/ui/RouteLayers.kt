@@ -266,6 +266,7 @@ object RouteLayers {
     }
 
     fun setRoute(style: Style, route: Route?) {
+        trimRoute = null
         val src = style.getSource(SRC_ROUTE) as? GeoJsonSource ?: return
         if (route == null) {
             src.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
@@ -295,11 +296,23 @@ object RouteLayers {
      * Η γραμμή ξεκινάει ακριβώς εκεί που είναι το βελάκι ([alongM] μέτρα από την αρχή), για να μην
      * «ξεκολλάει» το βελάκι από τη γραμμή (μπροστά ή πίσω της) όσο προχωράει ανάμεσα στα στίγματα.
      */
+    private var trimRoute: Route? = null
+    private var trimAlong = 0.0
+    private var trimAt = 0L
+
     fun setRemainingAlong(style: Style, route: Route, alongM: Double) {
         val src = style.getSource(SRC_ROUTE) as? GeoJsonSource ?: return
         val cum = route.cumulative
         if (route.points.size < 2) return
         val a = alongM.coerceIn(0.0, route.lengthM)
+        // Όχι σε κάθε καρέ: κάθε φορά ξαναστέλνεται όλη η γραμμή, και η νέα μηχανή χάρτη την ξαναχτίζει
+        // σε κομμάτια (φαινόταν να αναβοσβήνει): εκεί κάθε μισό δευτερόλεπτο και μόνο αν προχώρησες ≥ 8 m.
+        // Η κανονική μηχανή: σε κάθε ενημέρωση.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (route === trimRoute && (now - trimAt < Engine.TRIM_MS || kotlin.math.abs(a - trimAlong) < Engine.TRIM_M)) return
+        trimRoute = route
+        trimAlong = a
+        trimAt = now
         // Πρώτο σημείο ΜΕΤΑ από το βελάκι.
         var lo = 0
         var hi = cum.size - 1

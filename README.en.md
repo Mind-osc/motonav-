@@ -71,6 +71,9 @@ It also opens on Android (Chrome) or a computer, but on Android the real app (AP
 | Navigate to a photo (where it was taken) | ✅ | ✅ |
 | Choose the phone voice, male / female ElevenLabs voices | ✅ | — |
 | Glass style (blur, dark / frosted) and liquid glass | ✅ | — |
+| Map options (map type with preview, tilt, 3D buildings, relief etc.) and «Switches» for every on/off | ✅ | — |
+| Tap a map icon: card with «Get directions», or add stop / new route while navigating | ✅ | — |
+| Long routes across Europe (Valhalla) | ✅ | — |
 | Road closed / new route, skip stop, simulation | ✅ | ✅ |
 | Places for riders, favourites in lists, saved routes | ✅ | ✅ |
 | GPX / KML / GeoJSON (open and export) | ✅ | ✅ (not ITN) |
@@ -129,7 +132,7 @@ Settings → More → **Backup** → «Save backup». On the new phone: «Restor
 - **Whole route with one tap**: tap the compass/speed while it's following you → overview of the remaining route.
 - **Handlebar controller** (Carpe Iter, WunderLINQ, Parrot, Bluetooth remote): zoom, centre, voice, report, search; choose which button does what in Settings → More → Handlebar remote.
 - **In the background and with the screen off** (notification with the next instruction) and in a **small window** (picture-in-picture).
-- **Android Auto**.
+- **Android Auto**: search (voice or keyboard), «Near me», route preview with alternatives, route type, simulation, speed/limit/cameras on the map, lanes, day/night, turn notifications, instrument cluster, «Ok Google, navigate to …».
 
 ### Alerts
 - **Speed limit** next to the speed, red when you exceed it, voice «Speed limit 50».

@@ -11,6 +11,8 @@ import kotlinx.coroutines.CoroutineScope
 object CarBridge {
     @Volatile var phoneSession: NavSession? = null
     private var carSession: NavSession? = null
+    /** Η εφαρμογή μας φαίνεται στην οθόνη του αυτοκινήτου (αλλιώς η στροφή πάει σε ειδοποίηση). */
+    @Volatile var carVisible = true
 
     fun session(context: Context, scope: CoroutineScope): NavSession =
         phoneSession ?: carSession ?: NavSession(context.applicationContext, scope).also { carSession = it }

@@ -75,6 +75,32 @@ object Terrain {
         if (style.getLayer("water") != null) style.addLayerBelow(layer, "water") else style.addLayer(layer)
     }
 
+    /** Πόσο «σηκώνονται» τα βουνά (1 = πραγματικό ύψος). Λίγο παραπάνω για να φαίνονται από τη μηχανή. */
+    var exaggeration = 1.3f
+    private const val DEM_3D = "moto-dem-3d"
+
+    /**
+     * 3D ανάγλυφο ναι/όχι. Δική του πηγή υψομέτρου (όπως προτείνει η MapLibre), ίδια πλακίδια με τη σκίαση.
+     * Το καλεί ο χάρτης μόνο όταν αλλάζει κατάσταση: το άναμμα/σβήσιμο ξαναχτίζει το ανάγλυφο.
+     */
+    fun set3d(style: Style, on: Boolean) {
+        if (!Engine.HAS_3D) return
+        if (!on) {
+            // Πάντα, χωρίς να ρωτάμε: η μηχανή 3D απαντάει «χωρίς 3D» ακόμα κι όταν είναι ανοιχτό.
+            Engine.setTerrain(style, null, exaggeration)
+            return
+        }
+        if (style.getSource(DEM_3D) == null) {
+            val ts = TileSet("2.2.0", DEM_URL).apply {
+                encoding = "terrarium"
+                maxZoom = 14f
+                attribution = "Terrain Tiles: Mapzen, AWS Open Data"
+            }
+            style.addSource(RasterDemSource(DEM_3D, ts, 256))
+        }
+        Engine.setTerrain(style, DEM_3D, exaggeration)
+    }
+
     private fun hillshade(style: Style, dark: Boolean, relief: Boolean) {
         if (!relief) {
             style.getLayer(HILLSHADE)?.let { style.removeLayer(it) }
@@ -90,10 +116,12 @@ object Terrain {
         }
         if (style.getLayer(HILLSHADE) == null) {
             val layer = HillshadeLayer(HILLSHADE, DEM).withProperties(
-                PropertyFactory.hillshadeShadowColor(if (dark) c("#000000") else c("#5A4A3A")),
-                PropertyFactory.hillshadeHighlightColor(if (dark) c("#3A3225") else c("#FFFFFF")),
+                // Η μηχανή 3D θέλει τα χρώματα σκιάς/φωτός ως λίστα· η κανονική ως ένα χρώμα (βλ. Engine).
+                *Engine.hillshadeColors(if (dark) "#000000" else "#5A4A3A", if (dark) "#3A3225" else "#FFFFFF"),
                 PropertyFactory.hillshadeAccentColor(if (dark) c("#1E1912") else c("#6B5B4B")),
-                PropertyFactory.hillshadeExaggeration(if (dark) 0.55f else 0.35f),
+                // Πιο αχνή από μακριά (εκεί η σκίαση «βάφει» μεγάλες περιοχές), κανονική από κοντά.
+                PropertyFactory.hillshadeExaggeration(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                    Expression.stop(8, if (dark) 0.25f else 0.18f), Expression.stop(13, if (dark) 0.55f else 0.35f))),
             )
             // Πάνω από το έδαφος (δάση, γρασίδι), κάτω από ποτάμια, κτίρια, δρόμους και ονόματα.
             val above = listOf("waterway", "building").firstOrNull { style.getLayer(it) != null }

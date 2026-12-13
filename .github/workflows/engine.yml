@@ -1,0 +1,70 @@
+name: Engine (MapLibre 3D)
+
+# Χτίζει τη μηχανή χάρτη από τον κώδικα της MapLibre (branch feature/terrain-3d), σε RELEASE (όχι debug),
+# μόνο για arm64. Αργό (~1 ώρα): τρέχει μόνο όταν αλλάζει αυτό το αρχείο ή με το χέρι.
+# Το αποτέλεσμα (.aar) ανεβαίνει σε pre-release «engine-<renderer>-<commit>», απ' όπου το παίρνει το Streetwolf 3D.
+on:
+  push:
+    branches: [terrain3d]
+    paths: ['.github/workflows/engine.yml', 'engine/**']
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+env:
+  MLN_REF: 93ce7262143afec240666381f34925f59a334446
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        renderer: [opengl, vulkan]
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: app }
+
+      - name: Χώρος στον δίσκο
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/node_modules /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          repository: maplibre/maplibre-native
+          ref: ${{ env.MLN_REF }}
+          submodules: recursive
+          path: mln
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+
+      - name: Δικές μας αλλαγές στη μηχανή
+        run: |
+          cd mln
+          for p in ../app/engine/*.patch; do [ -f "$p" ] && { echo "== $p"; git apply --verbose "$p"; }; done; true
+
+      - name: Χτίσιμο (release, arm64)
+        working-directory: mln/platform/android
+        run: |
+          echo "cmake.dir=$(dirname "$(dirname "$(command -v cmake)")")" >> local.properties
+          R=${{ matrix.renderer }}; T=${R^}
+          ./gradlew --no-daemon -Pmaplibre.abis=arm64-v8a :MapLibreAndroid:assemble${T}Release
+          ls -la MapLibreAndroid/build/outputs/aar/
+          cp MapLibreAndroid/build/outputs/aar/*${R}*release*.aar $GITHUB_WORKSPACE/maplibre-${R}.aar
+          unzip -l $GITHUB_WORKSPACE/maplibre-${R}.aar | grep -E "\.so|classes.jar"
+
+      - name: Ανέβασμα
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: app
+        run: |
+          TAG="engine-${{ matrix.renderer }}-${MLN_REF:0:7}-r${{ github.run_number }}"
+          gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" $GITHUB_WORKSPACE/maplibre-${{ matrix.renderer }}.aar \
+            --title "Μηχανή χάρτη 3D (${{ matrix.renderer }}, release)" \
+            --notes "MapLibre Native feature/terrain-3d @ ${MLN_REF}, release, arm64-v8a." \
+            --prerelease --latest=false --target terrain3d

@@ -284,6 +284,7 @@ class MainActivity : ComponentActivity() {
                             onOpenOnboarding = { showOnboarding = true },
                             page = settingsPage,
                             onPage = { settingsPage = it },
+                            onOpenMapOptions = { showSettings = false; app.motonav.ui.MapOptionsUi.open = true },
                             onBack = { showSettings = false },
                         )
                     }

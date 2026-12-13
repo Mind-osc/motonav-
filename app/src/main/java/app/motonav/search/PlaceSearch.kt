@@ -196,12 +196,20 @@ class PlaceSearch(private val tomtomKey: String = "") {
     suspend fun category(cat: Category, near: LatLon, radiusM: Int = 10_000): List<Place> = withContext(Dispatchers.IO) {
         if (tomtomKey.isNotBlank() && cat.tomtom != null) {
             val found = runCatching {
-                val url = String.format(
-                    Locale.US,
-                    "https://api.tomtom.com/search/2/nearbySearch/.json?lat=%.6f&lon=%.6f&radius=%d&limit=50&categorySet=%s&language=el-GR&key=%s",
-                    near.lat, near.lon, radiusM, cat.tomtom, enc(tomtomKey),
-                )
-                PlaceParsers.tomtom(get(url)).map { if (it.name.isBlank()) it.copy(name = cat.fallbackName) else it }
+                // Σελίδες των 100 (το όριο του TomTom), ως 300: σε πυκνές περιοχές τα 50 πρώτα χωρούσαν σε ~1 km
+                // και μεγαλύτερη ακτίνα δεν έδειχνε τίποτα παραπάνω.
+                val all = ArrayList<Place>()
+                for (ofs in listOf(0, 100, 200)) {
+                    val url = String.format(
+                        Locale.US,
+                        "https://api.tomtom.com/search/2/nearbySearch/.json?lat=%.6f&lon=%.6f&radius=%d&limit=100&ofs=%d&categorySet=%s&language=el-GR&key=%s",
+                        near.lat, near.lon, radiusM, ofs, cat.tomtom, enc(tomtomKey),
+                    )
+                    val page = PlaceParsers.tomtom(get(url)).map { if (it.name.isBlank()) it.copy(name = cat.fallbackName) else it }
+                    all += page
+                    if (page.size < 100) break
+                }
+                all.distinctBy { "${it.name}|${it.lat}|${it.lon}" }
             }.getOrNull()
             if (!found.isNullOrEmpty()) return@withContext found
         }
@@ -211,7 +219,7 @@ class PlaceSearch(private val tomtomKey: String = "") {
         if (offline.size >= 3) return@withContext offline
         val query = String.format(
             Locale.US,
-            "[out:json][timeout:15];nwr(around:%d,%.5f,%.5f)%s;out center 60;",
+            "[out:json][timeout:15];nwr(around:%d,%.5f,%.5f)%s;out center 300;",
             radiusM, near.lat, near.lon, cat.filter,
         )
         // Το πολύ ~35″ συνολικά (μετά δεν δοκιμάζει άλλον server), χωρίς να τρέχει τίποτα μόνο του αν κλείσεις την αναζήτηση.

@@ -1,0 +1,13 @@
+diff --git a/include/mln/map/mode.hpp b/include/mln/map/mode.hpp
+index 28df18e..112b713 100644
+--- a/include/mln/map/mode.hpp
++++ b/include/mln/map/mode.hpp
+@@ -100,7 +100,7 @@ constexpr TerrainLoadBudget terrainLoadBudget(TerrainLoadMode mode) {
+     switch (mode) {
+         case TerrainLoadMode::Balanced:
+             return {
+-                .newTileBuildsPerFrame = 32, .drapeRerendersPerFrame = 16, .maxMeshTiles = 48, .meshTargetZoom = 22};
++                .newTileBuildsPerFrame = 10, .drapeRerendersPerFrame = 6, .maxMeshTiles = 48, .meshTargetZoom = 22};
+         case TerrainLoadMode::Performance:
+             return {.newTileBuildsPerFrame = 8, .drapeRerendersPerFrame = 4, .maxMeshTiles = 24, .meshTargetZoom = 14};
+         case TerrainLoadMode::Quality:

@@ -26,7 +26,7 @@ class CarDestinationsScreen(carContext: CarContext, private val onPick: (Place) 
             repo.work.first()?.let { list += tr("Δουλειά") to it }
             repo.favorites.first().forEach { list += "★ ${it.name}" to it }
             repo.recents.first().forEach { p -> if (list.none { it.second.latLon == p.latLon }) list += p.name to p }
-            items = list.take(MAX)
+            items = list.take(CarLimits.list(carContext))
             invalidate()
         }
     }
@@ -41,17 +41,10 @@ class CarDestinationsScreen(carContext: CarContext, private val onPick: (Place) 
                 Row.Builder()
                     .setTitle(title)
                     .apply { if (place.detail.isNotBlank()) addText(place.detail) }
-                    .setOnClickListener {
-                        onPick(place)
-                        screenManager.pop()
-                    }
+                    .setOnClickListener { onPick(place) }
                     .build(),
             )
         }
         return t.setSingleList(b.build()).build()
-    }
-
-    private companion object {
-        const val MAX = 6
     }
 }

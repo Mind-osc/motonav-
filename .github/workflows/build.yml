@@ -6,6 +6,8 @@ on:
     # Η web έκδοση (iPhone) δεν χτίζει νέο APK.
     paths-ignore:
       - 'web/**'
+      - '.github/workflows/engine.yml'
+      - 'engine/**'
       - '.github/workflows/pages.yml'
       # Κείμενα (README, README.en, σημειώσεις): δεν αλλάζουν την εφαρμογή.
       - '*.md'

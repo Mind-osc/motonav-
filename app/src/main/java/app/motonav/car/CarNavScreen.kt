@@ -1,17 +1,16 @@
 package app.motonav.car
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
+import android.os.SystemClock
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
+import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
@@ -21,38 +20,61 @@ import androidx.car.app.model.Distance
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
+import androidx.car.app.navigation.model.Destination
+import androidx.car.app.navigation.model.Lane
+import androidx.car.app.navigation.model.LaneDirection
 import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.MessageInfo
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.navigation.model.Step
 import androidx.car.app.navigation.model.TravelEstimate
+import androidx.car.app.navigation.model.Trip
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import app.motonav.R
-import app.motonav.nav.NavSession
-import app.motonav.nav.Phrases
-import app.motonav.routing.Turn
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import java.util.TimeZone
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
+import app.motonav.cameras.CameraStore
+import app.motonav.data.ImportedPois
+import app.motonav.data.SettingsRepo
+import app.motonav.geo.Geo
+import app.motonav.geo.LatLon
 import app.motonav.i18n.tr
 import app.motonav.i18n.trf
+import app.motonav.nav.NavSession
+import app.motonav.nav.NavState
+import app.motonav.nav.Phrases
+import app.motonav.nav.Simulator
+import app.motonav.routing.Route
+import app.motonav.routing.Turn
+import app.motonav.search.OfflineGazetteer
+import app.motonav.search.Place
+import app.motonav.search.PlaceSearch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.TimeZone
+import kotlin.math.roundToInt
 
-/** Η κύρια οθόνη στο Android Auto: χάρτης, ταμπέλα στροφής, χρόνος άφιξης, κουμπιά. */
+/**
+ * Η κύρια οθόνη στο Android Auto: χάρτης (με ταχύτητα, όριο, κάμερες), ταμπέλα στροφής με λωρίδες,
+ * χρόνος άφιξης, αναζήτηση, «Κοντά μου», προορισμοί, προσομοίωση. Τα ίδια στοιχεία πάνε και στον
+ * πίνακα οργάνων του αυτοκινήτου (όπου υποστηρίζεται) και σε ειδοποίηση όταν βλέπεις άλλη εφαρμογή.
+ */
 class CarNavScreen(carContext: CarContext) : Screen(carContext) {
     private val session: NavSession = CarBridge.session(carContext, lifecycleScope)
     private val renderer = CarMapRenderer(carContext).also { it.session = session }
     private val navManager = carContext.getCarService(NavigationManager::class.java)
+    private val notifier = CarTurnNotifier(carContext)
     private var started = false
+    private var tomtomKey = ""
 
     private val gps = LocationListener { loc: Location ->
+        if (Simulator.active) return@LocationListener
         // Αν το κινητό στέλνει ήδη στίγματα στην ίδια πλοήγηση, δεν στέλνουμε διπλά.
         if (CarBridge.ownsSession(session) || session.lastFixAgeMs > 2500) session.onLocation(loc)
         renderer.update()
@@ -62,6 +84,7 @@ class CarNavScreen(carContext: CarContext) : Screen(carContext) {
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(renderer)
         navManager.setNavigationManagerCallback(object : NavigationManagerCallback {
             override fun onStopNavigation() {
+                Simulator.active = false
                 session.stop()
                 invalidate()
             }
@@ -69,15 +92,16 @@ class CarNavScreen(carContext: CarContext) : Screen(carContext) {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onCreate(owner: LifecycleOwner) {
                 startGps()
+                loadSettings()
                 // Έλεγχος κάθε δευτερόλεπτο (δουλεύει και χωρίς ανοιχτή την εφαρμογή στο κινητό).
                 lifecycleScope.launch {
                     var last: List<Any?>? = null
                     while (true) {
                         val key = listOf(
                             session.navigating, session.route, session.destination, session.destinationName,
-                            session.planning, session.arrived, session.muted, session.error,
+                            session.planning, session.arrived, session.muted, session.error, Simulator.active, Simulator.speedUp,
                             session.state?.next, session.state?.distToNextM?.let { (it / 10).roundToInt() },
-                            session.state?.remainingS?.let { (it / 60).roundToInt() },
+                            session.state?.remainingS?.let { (it / 60).roundToInt() }, CarBridge.carVisible,
                         )
                         if (key != last) {
                             last = key
@@ -88,15 +112,36 @@ class CarNavScreen(carContext: CarContext) : Screen(carContext) {
                         delay(1000)
                     }
                 }
+                lifecycleScope.launch { simulate() }
             }
 
             override fun onDestroy(owner: LifecycleOwner) {
                 runCatching { carContext.getSystemService(LocationManager::class.java).removeUpdates(gps) }
                 if (started) navManager.navigationEnded()
+                notifier.clear()
                 renderer.release()
                 CarBridge.release()
             }
         })
+    }
+
+    private fun loadSettings() {
+        lifecycleScope.launch {
+            val repo = SettingsRepo(carContext.applicationContext)
+            val display = repo.display.first()
+            tomtomKey = display.tomtomKey
+            if (session.trafficKey.isBlank()) session.trafficKey = display.tomtomKey
+            renderer.showCameras = display.showCameras
+            renderer.glass = repo.theme.first().glass
+            renderer.cameras = withContext(Dispatchers.IO) {
+                runCatching {
+                    ImportedPois.init(carContext.applicationContext)
+                    val store = CameraStore(carContext.applicationContext)
+                    store.merge(store.loadOsm(), store.loadMine(), store.loadBundled() + ImportedPois.cameras())
+                }.getOrDefault(emptyList())
+            }
+            renderer.update()
+        }
     }
 
     private fun startGps() {
@@ -107,7 +152,44 @@ class CarNavScreen(carContext: CarContext) : Screen(carContext) {
         }
     }
 
-    /** Λέμε στο Android Auto πότε πλοηγούμαστε (για να μη μιλάνε δύο εφαρμογές μαζί). */
+    /**
+     * Προσομοίωση από το αυτοκίνητο: «ψεύτικο» GPS πάνω στη διαδρομή με το όριο του δρόμου × 1/2/4.
+     * Αν είναι ανοιχτή η εφαρμογή στο κινητό, την κάνει εκείνη (δεν στέλνουμε διπλά).
+     */
+    private suspend fun simulate() {
+        var current: Route? = null
+        var along = 0.0
+        var pos: LatLon? = null
+        while (true) {
+            delay(1000)
+            if (!session.navigating && Simulator.active && CarBridge.ownsSession(session)) Simulator.active = false
+            val r = session.route
+            if (!Simulator.active || !session.navigating || r == null || r.points.size < 2) { current = null; pos = null; continue }
+            if (!CarBridge.ownsSession(session) && session.lastFixAgeMs <= 2500) continue
+            if (r !== current) {
+                along = pos?.let { app.motonav.routing.OnRoute.project(r, it)?.alongM } ?: 0.0
+                current = r
+            }
+            val kmh = (r.speedLimitAt(along) ?: 50).coerceIn(30, 130).toDouble()
+            along = (along + kmh / 3.6 * Simulator.speedUp).coerceAtMost(r.lengthM)
+            val p = r.pointAt(along)
+            val ahead = r.pointAt((along + 20.0).coerceAtMost(r.lengthM))
+            pos = p
+            val loc = Location("sim").apply {
+                latitude = p.lat
+                longitude = p.lon
+                if (Geo.distance(p, ahead) > 1.0) bearing = Geo.bearing(p, ahead).toFloat()
+                speed = (kmh / 3.6).toFloat()
+                accuracy = 4f
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            }
+            session.onLocation(loc)
+            renderer.update()
+        }
+    }
+
+    /** Λέμε στο Android Auto πότε πλοηγούμαστε (για να μη μιλάνε δύο εφαρμογές μαζί) και του δίνουμε τη στροφή. */
     private fun syncNavigationState() {
         if (session.navigating && !started) {
             started = true
@@ -115,6 +197,45 @@ class CarNavScreen(carContext: CarContext) : Screen(carContext) {
         } else if (!session.navigating && started) {
             started = false
             runCatching { navManager.navigationEnded() }
+        }
+        val st = session.state
+        val next = st?.next
+        if (session.navigating && !session.arrived && st != null && next != null) {
+            runCatching { navManager.updateTrip(trip(st, next)) }
+            notifier.update(CarBridge.carVisible, next, st.distToNextM)
+        } else {
+            notifier.clear()
+        }
+    }
+
+    private fun here(): LatLon? = session.lastLocation?.let { LatLon(it.latitude, it.longitude) }
+
+    /** Νέος προορισμός (από λίστα, αναζήτηση, «Κοντά μου», φωνή): πάμε στην προεπισκόπηση της διαδρομής. */
+    fun goTo(place: Place) {
+        if (session.navigating) {
+            Simulator.active = false
+            session.stop()
+        }
+        session.pick(place.latLon, place.name)
+        screenManager.popToRoot()
+        screenManager.push(CarRoutePreviewScreen(carContext, session) { renderer.update() })
+    }
+
+    /** «Ok Google, πήγαινε στο …» (και άλλες εφαρμογές που ζητάνε πλοήγηση). */
+    fun handleIntent(intent: Intent?) {
+        if (intent?.action != CarContext.ACTION_NAVIGATE) return
+        val req = CarLogic.parseNavigate(intent.dataString) ?: return
+        req.point?.let { p ->
+            goTo(Place(req.label ?: tr("Προορισμός"), "", p.lat, p.lon))
+            return
+        }
+        val q = req.query ?: return
+        lifecycleScope.launch {
+            val near = here()
+            val found = runCatching { PlaceSearch(tomtomKey).text(q, near, thorough = true).firstOrNull() }.getOrNull()
+                ?: runCatching { OfflineGazetteer.search(q, near).firstOrNull() }.getOrNull()
+            if (found == null) CarToast.makeText(carContext, trf("Δεν βρέθηκε: {0}", q), CarToast.LENGTH_LONG).show()
+            else goTo(found)
         }
     }
 
@@ -128,8 +249,14 @@ class CarNavScreen(carContext: CarContext) : Screen(carContext) {
             .setOnClickListener { onClick(); invalidate() }
             .build()
 
-    private fun openDestinations() {
-        screenManager.push(CarDestinationsScreen(carContext) { place -> session.pick(place.latLon, place.name) })
+    private fun openDestinations() = screenManager.push(CarDestinationsScreen(carContext) { goTo(it) })
+    private fun openSearch() = screenManager.push(CarSearchScreen(carContext, ::here, tomtomKey) { goTo(it) })
+    private fun openNearby() = screenManager.push(CarCategoryScreen(carContext, ::here, tomtomKey) { goTo(it) })
+    private fun openPreview() = screenManager.push(CarRoutePreviewScreen(carContext, session) { renderer.update() })
+
+    private fun zoom(delta: Int) {
+        renderer.zoomDelta = CarLogic.zoomStep(renderer.zoomDelta, delta)
+        renderer.update()
     }
 
     override fun onGetTemplate(): Template {
@@ -137,51 +264,96 @@ class CarNavScreen(carContext: CarContext) : Screen(carContext) {
         val route = session.route
         when {
             session.navigating -> {
-                strip.addAction(action(tr("Τέλος")) { session.stop() })
+                strip.addAction(action(tr("Τέλος")) { Simulator.active = false; session.stop() })
                 strip.addAction(iconAction(if (session.muted) R.drawable.ic_car_mute else R.drawable.ic_car_sound) { session.toggleMute() })
+                strip.addAction(iconAction(R.drawable.ic_car_search) { openSearch() })
+                if (Simulator.active) strip.addAction(iconAction(R.drawable.ic_car_fast) {
+                    Simulator.speedUp = when (Simulator.speedUp) { 1 -> 2; 2 -> 4; else -> 1 }
+                    CarToast.makeText(carContext, trf("Προσομοίωση {0}×", Simulator.speedUp), CarToast.LENGTH_SHORT).show()
+                })
+                else strip.addAction(iconAction(R.drawable.ic_car_nearby) { openNearby() })
             }
             route != null -> {
-                strip.addAction(action(tr("Ξεκίνα")) { session.start() })
+                strip.addAction(action(tr("Ξεκίνα")) { Simulator.active = false; session.start() })
+                strip.addAction(iconAction(R.drawable.ic_car_sim) { openPreview() })
                 strip.addAction(iconAction(R.drawable.ic_car_close) { session.clear() })
-                strip.addAction(iconAction(R.drawable.ic_car_place) { openDestinations() })
+                strip.addAction(iconAction(R.drawable.ic_car_search) { openSearch() })
             }
-            else -> strip.addAction(action(tr("Προορισμοί")) { openDestinations() })
+            else -> {
+                strip.addAction(action(tr("Αναζήτηση")) { openSearch() })
+                strip.addAction(iconAction(R.drawable.ic_car_place) { openDestinations() })
+                strip.addAction(iconAction(R.drawable.ic_car_nearby) { openNearby() })
+            }
         }
-        val b = NavigationTemplate.Builder().setActionStrip(strip.build())
+        val mapStrip = ActionStrip.Builder()
+            .addAction(iconAction(R.drawable.ic_car_plus) { zoom(1) })
+            .addAction(iconAction(R.drawable.ic_car_minus) { zoom(-1) })
+            .build()
+        val b = NavigationTemplate.Builder().setActionStrip(strip.build()).setMapActionStrip(mapStrip)
 
         val st = session.state
         val next = st?.next
         when {
             session.navigating && session.arrived -> b.setNavigationInfo(MessageInfo.Builder(tr("Έφτασες!")).build())
             session.navigating && st != null && next != null -> {
-                val road = Phrases.road(next)
-                val step = Step.Builder(listOfNotNull(Phrases.action(next).replaceFirstChar { it.uppercase() }, road).joinToString(" · "))
-                    .setManeuver(maneuver(next))
-                    .apply { road?.let { setRoad(it) } }
-                    .build()
-                b.setNavigationInfo(RoutingInfo.Builder().setCurrentStep(step, distance(st.distToNextM)).build())
-                val remainingS = st.remainingS * session.trafficFactor
-                b.setDestinationTravelEstimate(
-                    TravelEstimate.Builder(
-                        distance(st.remainingM),
-                        DateTimeWithZone.create(System.currentTimeMillis() + (remainingS * 1000).toLong(), TimeZone.getDefault()),
-                    ).setRemainingTimeSeconds(remainingS.toLong()).build(),
-                )
+                b.setNavigationInfo(RoutingInfo.Builder().setCurrentStep(step(st, next), distance(st.distToNextM)).build())
+                b.setDestinationTravelEstimate(destinationEstimate(st))
             }
             session.navigating || session.planning -> b.setNavigationInfo(RoutingInfo.Builder().setLoading(true).build())
             route != null -> {
-                val min = (route.durationS * session.trafficFactor / 60).roundToInt()
-                val time = if (min >= 60) trf("{0} ώ {1} λ", min / 60, min % 60) else trf("{0} λεπτά", min)
                 b.setNavigationInfo(
                     MessageInfo.Builder(session.destinationName ?: tr("Προορισμός"))
-                        .setText(trf("{0} · {1} km — πάτα «Ξεκίνα»", time, String.format(java.util.Locale("el", "GR"), "%.1f", route.lengthM / 1000)))
+                        .setText(trf("{0} · {1} — πάτα «Ξεκίνα»", CarText.time(route.durationS * session.trafficFactor), CarText.km(route.lengthM)))
                         .build(),
                 )
             }
             session.error != null -> b.setNavigationInfo(MessageInfo.Builder(tr("Δεν βγήκε διαδρομή")).setText(session.error?.message ?: "").build())
-            else -> b.setNavigationInfo(MessageInfo.Builder("Streetwolf").setText(tr("Πάτα «Προορισμοί» για να διαλέξεις πού πας")).build())
+            else -> b.setNavigationInfo(MessageInfo.Builder("Streetwolf").setText(tr("Πάτα «Αναζήτηση», τον προορισμό ή «Κοντά μου»")).build())
         }
         return b.build()
+    }
+
+    /** Η επόμενη στροφή, με τις λωρίδες όταν τις ξέρουμε. */
+    private fun step(st: NavState, next: app.motonav.routing.Maneuver): Step {
+        val road = Phrases.road(next)
+        val b = Step.Builder(listOfNotNull(Phrases.action(next).replaceFirstChar { it.uppercase() }, road).joinToString(" · "))
+            .setManeuver(maneuver(next))
+        road?.let { b.setRoad(it) }
+        val lanes = if (session.rerouting) null else session.route?.lanesAt(st.progressM)
+        if (!lanes.isNullOrEmpty()) {
+            lanes.take(MAX_LANES).forEach { lane ->
+                val l = Lane.Builder()
+                val dirs = lane.directions.ifEmpty { listOf("STRAIGHT") }
+                dirs.forEach { d -> l.addDirection(LaneDirection.create(CarLogic.laneShape(d), lane.follow != null && d == lane.follow)) }
+                b.addLane(l.build())
+            }
+            b.setLanesImage(CarIcon.Builder(IconCompat.createWithBitmap(CarArt.lanes(lanes.take(MAX_LANES)))).build())
+        }
+        return b.build()
+    }
+
+    private fun destinationEstimate(st: NavState): TravelEstimate {
+        val remainingS = st.remainingS * session.trafficFactor
+        return TravelEstimate.Builder(
+            distance(st.remainingM),
+            DateTimeWithZone.create(System.currentTimeMillis() + (remainingS * 1000).toLong(), TimeZone.getDefault()),
+        ).setRemainingTimeSeconds(remainingS.toLong()).build()
+    }
+
+    /** Για τον πίνακα οργάνων και τις ειδοποιήσεις του αυτοκινήτου. */
+    private fun trip(st: NavState, next: app.motonav.routing.Maneuver): Trip {
+        val perM = if (st.remainingM > 1) st.remainingS * session.trafficFactor / st.remainingM else 0.0
+        val toNextS = (st.distToNextM * perM).toLong()
+        val stepEstimate = TravelEstimate.Builder(
+            distance(st.distToNextM),
+            DateTimeWithZone.create(System.currentTimeMillis() + toNextS * 1000, TimeZone.getDefault()),
+        ).setRemainingTimeSeconds(toNextS).build()
+        val dest = Destination.Builder().setName(session.destinationName ?: tr("Προορισμός")).build()
+        return Trip.Builder()
+            .addStep(step(st, next), stepEstimate)
+            .addDestination(dest, destinationEstimate(st))
+            .apply { session.route?.streetAt(st.progressM)?.let { setCurrentRoad(it) } }
+            .build()
     }
 
     private fun distance(m: Double): Distance = when {
@@ -209,74 +381,12 @@ class CarNavScreen(carContext: CarContext) : Screen(carContext) {
             Turn.ARRIVE -> Maneuver.TYPE_DESTINATION
         }
         return Maneuver.Builder(type)
-            .setIcon(CarIcon.Builder(IconCompat.createWithBitmap(arrow(m.turn, m.exit))).build())
+            .setIcon(CarIcon.Builder(IconCompat.createWithBitmap(CarArt.arrow(m.turn, m.exit))).build())
             .apply { if (roundabout && m.exit > 0) setRoundaboutExitNumber(m.exit) }
             .build()
     }
 
-    /** Απλό λευκό βέλος για την ταμπέλα του αυτοκινήτου. */
-    private fun arrow(turn: Turn, exit: Int): Bitmap {
-        val size = 128
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            style = Paint.Style.STROKE
-            strokeWidth = 14f
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
-        val cx = size / 2f
-        if (turn == Turn.ARRIVE) {
-            p.style = Paint.Style.FILL
-            cv.drawCircle(cx, cx, 30f, p)
-            return bmp
-        }
-        if (turn == Turn.ROUNDABOUT || turn == Turn.ROUNDABOUT_LEFT) {
-            cv.drawCircle(cx, cx - 6, 26f, p)
-            cv.drawLine(cx, size - 10f, cx, cx + 20, p)
-            if (exit > 0) {
-                p.style = Paint.Style.FILL
-                p.strokeWidth = 0f
-                p.textSize = 34f
-                p.textAlign = Paint.Align.CENTER
-                cv.drawText(exit.toString(), cx, cx + 6, p)
-            }
-            return bmp
-        }
-        val deg = when (turn) {
-            Turn.LEFT -> -90.0; Turn.SLIGHT_LEFT -> -45.0; Turn.SHARP_LEFT -> -135.0
-            Turn.RIGHT -> 90.0; Turn.SLIGHT_RIGHT -> 45.0; Turn.SHARP_RIGHT -> 135.0
-            Turn.KEEP_LEFT -> -20.0; Turn.KEEP_RIGHT -> 20.0
-            Turn.EXIT_LEFT -> -35.0; Turn.EXIT_RIGHT -> 35.0
-            Turn.UTURN -> 180.0
-            else -> 0.0
-        }
-        val midY = 66f
-        val path = Path().apply { moveTo(cx, size - 10f); lineTo(cx, midY) }
-        val rad = Math.toRadians(deg)
-        val len = if (turn == Turn.UTURN) 0f else 46f
-        val ex = cx + (sin(rad) * len).toFloat()
-        val ey = midY - (cos(rad) * len).toFloat()
-        if (turn == Turn.UTURN) {
-            path.quadTo(cx, 18f, cx - 36, 30f)
-            path.lineTo(cx - 36, 70f)
-            cv.drawPath(path, p)
-            drawHead(cv, p, cx - 36, 78f, 180.0)
-        } else {
-            path.lineTo(ex, ey)
-            cv.drawPath(path, p)
-            drawHead(cv, p, ex, ey, deg)
-        }
-        return bmp
-    }
-
-    private fun drawHead(cv: Canvas, p: Paint, x: Float, y: Float, deg: Double) {
-        val rad = Math.toRadians(deg)
-        val back = 26f
-        for (side in listOf(-1, 1)) {
-            val a = rad + side * Math.toRadians(145.0)
-            cv.drawLine(x, y, x + (sin(a) * back).toFloat(), y - (cos(a) * back).toFloat(), p)
-        }
+    private companion object {
+        const val MAX_LANES = 7
     }
 }

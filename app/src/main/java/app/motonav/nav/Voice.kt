@@ -118,8 +118,8 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
         holdUntil = android.os.SystemClock.elapsedRealtime() + holdMs
     }
 
-    fun say(raw: String, interrupt: Boolean = true) {
-        if (muted) return
+    fun say(raw: String, interrupt: Boolean = true, force: Boolean = false) {
+        if (muted && !force) return
         // Οι φωνές «τρώνε» το ε στο «στρίψε δεξιά» («στριψ δεξιά»). Ένα κόμμα (μόνο στη φωνή, όχι στην οθόνη) το κρατάει.
         val text = speakable(raw)
         val cut = interrupt && android.os.SystemClock.elapsedRealtime() >= holdUntil
@@ -135,7 +135,7 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
         worker.execute {
             val res = runCatching { ElevenClient.speech(appContext, s, text) }
             main.post {
-                if (g != generation || muted) return@post
+                if (g != generation || (muted && !force)) return@post
                 res.fold(
                     onSuccess = { f ->
                         ElevenStatus.lastOkAt = System.currentTimeMillis()

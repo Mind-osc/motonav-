@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,53 +74,72 @@ private fun hms(s: Double): String {
 }
 
 /**
- * Μετρητής ταξιδιού A/B (στυλ ταμπλό): ετικέτες αριστερά με μικρά γκρι κεφαλαία, τιμές δεξιά με έντονα νούμερα,
- * λεπτές γραμμές ανάμεσα, και από κάτω τρία στρογγυλά κουμπιά: παύση, μηδενισμός, A↔B.
- * Σειρά: απόσταση → χρόνοι (συνολικός = ταξιδιού + στάσης) → ταχύτητες → υψομετρικά.
+ * Μετρητής ταξιδιού A/B, μικρός: τα 4 βασικά σε 2×2, τα κουμπιά (παύση, μηδενισμός, A↔B) δίπλα στον τίτλο,
+ * και «Περισσότερα» για τα υπόλοιπα (χρόνοι στάσης, μέσες, ανάβαση/κατάβαση).
  */
 @Composable
 fun TripMeterCard(modifier: Modifier = Modifier) {
     val c = LocalAppColors.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    var more by remember { mutableStateOf(false) }
     val useB = TripMeter.showB
     val m: TripMeterData = if (useB) TripMeter.b else TripMeter.a
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.md)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             Text(if (useB) "Trip B" else "Trip A", style = MotoType.title.copy(fontWeight = FontWeight.Bold), color = c.base.text)
-            Text(
-                if (useB) tr("μηδενίζεται μόνο από σένα") else tr("η τωρινή διαδρομή · ξεκινά μόνο του με το «Ξεκίνα»"),
-                style = MotoType.label.copy(fontWeight = FontWeight.Normal), color = c.base.textMuted,
-                modifier = Modifier.weight(1f),
-            )
             if (m.paused) Text(tr("ΠΑΥΣΗ"), style = MotoType.label, color = ORANGE)
+            Spacer(Modifier.weight(1f))
+            SmallRound(if (m.paused) Glyph.PLAY else Glyph.PAUSE, ORANGE) { TripMeter.togglePause() }
+            SmallRound(Glyph.RESET, BLUE) { TripMeter.reset() }
+            SmallRound(Glyph.SWAP, BLUE) { TripMeter.swap() }
         }
-        Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface2) {
-            Column(Modifier.padding(horizontal = Space.lg, vertical = Space.sm)) {
-                val rows = listOf(
-                    tr("ΑΠΟΣΤΑΣΗ") to String.format(Locale("el", "GR"), "%.2f km", m.distanceM / 1000),
-                    tr("ΣΥΝΟΛΙΚΟΣ ΧΡΟΝΟΣ") to hms(m.totalS(now)),
-                    tr("ΧΡΟΝΟΣ ΤΑΞΙΔΙΟΥ") to hms(m.movingS),
-                    tr("ΔΙΑΡΚΕΙΑ ΣΤΑΣΗΣ") to hms(m.stoppedS(now)),
-                    tr("ΜΕΣΗ ΚΙΝΗΣΗΣ") to "${m.avgMovingKmh.toInt()} km/h",
-                    tr("ΣΥΝΟΛΙΚΗ ΜΕΣΗ") to "${m.avgTotalKmh(now).toInt()} km/h",
-                    tr("ΜΕΓ. ΤΑΧΥΤΗΤΑ") to "${m.maxKmh.toInt()} km/h",
-                    tr("ΑΝΟΔΟΣ") to "${m.ascentM.toInt()} m",
-                    tr("ΚΑΤΑΒΑΣΗ") to "${m.descentM.toInt()} m",
-                )
-                rows.forEachIndexed { i, (label, value) ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, style = MotoType.label.copy(letterSpacing = 1.5.sp), color = c.base.textMuted, modifier = Modifier.weight(1f))
-                        Text(value, style = MotoType.title.copy(fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"), color = c.base.text)
-                    }
-                    if (i < rows.lastIndex) HorizontalDivider(color = c.outline.copy(alpha = 0.5f), thickness = 1.dp)
-                }
+        val main = listOf(
+            tr("ΑΠΟΣΤΑΣΗ") to String.format(Locale("el", "GR"), "%.1f km", m.distanceM / 1000),
+            tr("ΧΡΟΝΟΣ ΤΑΞΙΔΙΟΥ") to hms(m.movingS),
+            tr("ΜΕΣΗ ΚΙΝΗΣΗΣ") to "${m.avgMovingKmh.toInt()} km/h",
+            tr("ΜΕΓ. ΤΑΧΥΤΗΤΑ") to "${m.maxKmh.toInt()} km/h",
+        )
+        main.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                row.forEach { (label, value) -> StatCell(label, value, Modifier.weight(1f)) }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            RoundAction(if (m.paused) Glyph.PLAY else Glyph.PAUSE, if (m.paused) tr("Συνέχεια") else tr("Παύση"), ORANGE) { TripMeter.togglePause() }
-            RoundAction(Glyph.RESET, tr("Μηδενισμός"), BLUE) { TripMeter.reset() }
-            RoundAction(Glyph.SWAP, if (useB) "Trip A" else "Trip B", BLUE) { TripMeter.swap() }
+        if (more) {
+            val rest = listOf(
+                tr("ΣΥΝΟΛΙΚΟΣ ΧΡΟΝΟΣ") to hms(m.totalS(now)),
+                tr("ΔΙΑΡΚΕΙΑ ΣΤΑΣΗΣ") to hms(m.stoppedS(now)),
+                tr("ΣΥΝΟΛΙΚΗ ΜΕΣΗ") to "${m.avgTotalKmh(now).toInt()} km/h",
+                tr("ΑΝΟΔΟΣ") to "${m.ascentM.toInt()} m",
+                tr("ΚΑΤΑΒΑΣΗ") to "${m.descentM.toInt()} m",
+            )
+            rest.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    row.forEach { (label, value) -> StatCell(label, value, Modifier.weight(1f)) }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            Text(
+                if (useB) tr("Το Trip B μηδενίζεται μόνο από σένα.") else tr("Το Trip A είναι η τωρινή διαδρομή· ξεκινά μόνο του με το «Ξεκίνα»."),
+                style = MotoType.label.copy(fontWeight = FontWeight.Normal), color = c.base.textMuted,
+            )
+        }
+        Text(
+            if (more) tr("Λιγότερα ▴") else tr("Περισσότερα ▾"),
+            style = MotoType.label, color = c.accent,
+            modifier = Modifier.fillMaxWidth().clickable { more = !more }.padding(vertical = Space.xs),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun StatCell(label: String, value: String, modifier: Modifier = Modifier) {
+    val c = LocalAppColors.current
+    Surface(shape = RoundedCornerShape(Radius.md), color = c.base.surface2, modifier = modifier) {
+        Column(Modifier.padding(horizontal = Space.md, vertical = Space.sm)) {
+            Text(label, style = MotoType.label.copy(letterSpacing = 1.sp, fontSize = 11.sp, fontWeight = FontWeight.Normal), color = c.base.textMuted, maxLines = 1)
+            Text(value, style = MotoType.title.copy(fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum"), color = c.base.text, maxLines = 1)
         }
     }
 }
@@ -159,42 +179,58 @@ private fun GlyphIcon(g: Glyph, color: Color, size: androidx.compose.ui.unit.Dp 
 }
 
 @Composable
-private fun RoundAction(glyph: Glyph, label: String, color: Color, onClick: () -> Unit) {
+private fun SmallRound(glyph: Glyph, color: Color, onClick: () -> Unit) {
     val c = LocalAppColors.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-        Surface(
-            shape = CircleShape,
-            color = c.base.surface2,
-            border = BorderStroke(1.dp, c.outline),
-            onClick = onClick,
-            modifier = Modifier.size(60.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) { GlyphIcon(glyph, color, 26.dp) }
-        }
-        Text(label, style = MotoType.label.copy(fontWeight = FontWeight.Normal, fontSize = 13.sp), color = c.base.textMuted)
+    Surface(shape = CircleShape, color = c.base.surface2, border = BorderStroke(1.dp, c.outline), onClick = onClick, modifier = Modifier.size(40.dp)) {
+        Box(contentAlignment = Alignment.Center) { GlyphIcon(glyph, color, 18.dp) }
     }
 }
 
-/** Μικρό, ήρεμο πλακίδιο: ουδέτερο φόντο, μόνο το εικονίδιο έχει χρώμα. */
+/** Τετράγωνο ενέργειας: εικονίδιο και μία λέξη. Όλα ίδιο μέγεθος, ίδιο κενό (πλέγμα 3×2). */
 @Composable
-private fun ActionTile(icon: @Composable () -> Unit, title: String, subtitle: String?, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun QuickTile(icon: @Composable () -> Unit, label: String, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = LocalAppColors.current
     Surface(
         shape = RoundedCornerShape(Radius.md),
         color = c.base.surface2,
         border = BorderStroke(1.dp, c.outline.copy(alpha = 0.6f)),
         onClick = onClick,
-        modifier = modifier.heightIn(min = 60.dp),
+        modifier = modifier.height(76.dp),
     ) {
-        Row(Modifier.padding(horizontal = Space.sm, vertical = Space.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Column(Modifier.padding(Space.xs), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterVertically)) {
             Box(Modifier.size(36.dp).background(tint.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides tint) { icon() }
             }
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MotoType.label.copy(fontWeight = FontWeight.SemiBold), color = c.base.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                if (subtitle != null) Text(subtitle, style = MotoType.label.copy(fontWeight = FontWeight.Normal, fontSize = 12.sp), color = c.base.textMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            }
+            Text(label, style = MotoType.label.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp), color = c.base.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** Κουμπί με μονόχρωμο εικονίδιο και κείμενο (στο χρώμα του κειμένου, όχι έγχρωμο). */
+@Composable
+private fun IconTextButton(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = LocalAppColors.current
+    Surface(
+        shape = RoundedCornerShape(Radius.md),
+        color = c.base.surface2,
+        border = BorderStroke(1.dp, c.outline),
+        onClick = onClick,
+        modifier = modifier.height(48.dp),
+    ) {
+        Row(Modifier.padding(horizontal = Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), contentDescription = null, tint = c.base.text, modifier = Modifier.size(20.dp))
+            Text(label, style = MotoType.label, color = c.base.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Ομάδα: μικρός τίτλος και από κάτω μία σειρά επιλογών. */
+@Composable
+private fun Labeled(title: String, content: @Composable () -> Unit) {
+    val c = LocalAppColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+        Text(title.uppercase(Locale("el", "GR")), style = MotoType.label.copy(letterSpacing = 1.5.sp, fontWeight = FontWeight.Normal, fontSize = 11.sp), color = c.base.textMuted)
+        content()
     }
 }
 
@@ -229,6 +265,7 @@ fun QuickActionsPanel(
     themeMode: app.motonav.ui.theme.ThemeMode = app.motonav.ui.theme.ThemeMode.DARK,
     onTheme: (app.motonav.ui.theme.ThemeMode) -> Unit = {},
     onToggleNorth: () -> Unit = {},
+    onShareHere: () -> Unit = {},
 ) {
     val c = LocalAppColors.current
     val backdrop = if (landscape) Modifier else Modifier
@@ -251,80 +288,28 @@ fun QuickActionsPanel(
                     Surface(shape = CircleShape, color = c.base.surface2, onClick = onClose, modifier = Modifier.size(52.dp)) {
                         Box(contentAlignment = Alignment.Center) { Text("‹", fontSize = 34.sp, color = c.base.text, fontWeight = FontWeight.Bold) }
                     }
-                    Text(tr("Γρήγορες ενέργειες"), style = MotoType.title.copy(fontWeight = FontWeight.Bold), color = c.base.text)
+                    Text(tr("Γρήγορες ενέργειες"), style = MotoType.title.copy(fontWeight = FontWeight.Bold), color = c.base.text, modifier = Modifier.weight(1f))
+                    // Αλλαγή διάταξης: κλείνει το μενού και τα στοιχεία της οθόνης σέρνονται με το δάχτυλο.
+                    TextChoice(tr("✥ Διάταξη"), false, {
+                        app.motonav.ui.LayoutPrefs.editing = true
+                        app.motonav.ui.LayoutPrefs.selected = null
+                        onClose()
+                    })
                 }
                 HorizontalDivider(color = c.outline.copy(alpha = 0.6f))
                 Column(
                     Modifier.verticalScroll(rememberScrollState()).padding(Space.md),
                     verticalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
+                    // Τύπος χάρτη, εμφάνιση, κλίση, 3D κτίρια/έδαφος κ.λπ.: στο φύλλο «Επιλογές χάρτη».
+                    // Δύο μισά κουμπιά, ίδιο ύψος, ίδιο κενό: Επιλογές χάρτη · Διακόπτες (όλα τα on/off της εφαρμογής).
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        IconTextButton(app.motonav.R.drawable.ic_md_map, tr("Επιλογές χάρτη"), Modifier.weight(1f)) { onClose(); MapOptionsUi.open = true }
+                        IconTextButton(app.motonav.R.drawable.ic_md_toggle_on, tr("Διακόπτες"), Modifier.weight(1f)) { onClose(); QuickSwitchesUi.open = true }
+                    }
+                    // Μετρητής ταξιδιού (μικρός· τα υπόλοιπα με «Περισσότερα»).
+                    HorizontalDivider(color = c.outline.copy(alpha = 0.6f))
                     TripMeterCard()
-                    SectionTitle(tr("Ενέργειες"))
-                    val red = Color(0xFFE5534B); val green = Color(0xFF4CAF50); val amber = Color(0xFFE0A23A); val orange = Color(0xFFEF7D32)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        ActionTile({ GlyphIcon(if (recording && !recordingPaused) Glyph.PAUSE else Glyph.DOT, red, 18.dp) }, tr("Καταγραφή"),
-                            when { !recording -> tr("Έναρξη"); recordingPaused -> tr("Σε παύση"); else -> tr("Γράφει…") }, red, Modifier.weight(1f), onRecord)
-                        ActionTile({ MIcon(androidx.compose.material.icons.Icons.Filled.Place, green) }, tr("Αποθήκευση θέσης"), tr("Στα Αγαπημένα"), green, Modifier.weight(1f), onSaveHere)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        ActionTile({ MIcon(androidx.compose.material.icons.Icons.Filled.Edit, amber) }, tr("Αναφορά χάρτη"), tr("Λείπει δρόμος…"), amber, Modifier.weight(1f), onMapReport)
-                        ActionTile({ MIcon(androidx.compose.material.icons.Icons.Filled.Warning, orange) }, tr("Κίνδυνος / κάμερα"), tr("Για όλους"), orange, Modifier.weight(1f), onHazard)
-                    }
-                    // Αλλαγή διάταξης: κλείνει το μενού και τα στοιχεία της οθόνης σέρνονται με το δάχτυλο.
-                    TextChoice(tr("✥ Αλλαγή διάταξης οθόνης"), false, {
-                        app.motonav.ui.LayoutPrefs.editing = true
-                        app.motonav.ui.LayoutPrefs.selected = null
-                        onClose()
-                    }, Modifier.fillMaxWidth())
-                    SectionTitle(tr("Θέμα"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        listOf(app.motonav.ui.theme.ThemeMode.DARK to tr("Σκούρο"), app.motonav.ui.theme.ThemeMode.LIGHT to tr("Φωτεινό"), app.motonav.ui.theme.ThemeMode.AUTO to tr("Αυτόματο")).forEach { (mode, label) ->
-                            TextChoice(label, themeMode == mode || (mode == app.motonav.ui.theme.ThemeMode.DARK && themeMode == app.motonav.ui.theme.ThemeMode.AMOLED), { onTheme(mode) }, Modifier.weight(1f))
-                        }
-                    }
-                    SectionTitle(tr("Γρήγοροι διακόπτες"))
-                    Surface(shape = RoundedCornerShape(Radius.lg), color = c.base.surface) {
-                        Column {
-                            SwitchRow(tr("Φωνή πλοήγησης"), null, !muted, compact = true) { onMute() }
-                            SwitchRow(tr("Φωνή για κάμερες"), null, display.cameraVoice, compact = true) { onDisplayChange(display.copy(cameraVoice = it)) }
-                            SwitchRow(tr("Βορράς πάνω"), tr("Αλλιώς η κατεύθυνσή σου πάνω"), CameraPrefs.northUp, compact = true) { if (it != CameraPrefs.northUp) onToggleNorth() }
-                            // Χάρτης στην πλοήγηση: 2D (επίπεδος, από πάνω) ή 3D (με κλίση).
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.xs),
-                                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(tr("Χάρτης"), style = MotoType.body, color = LocalAppColors.current.base.text, modifier = Modifier.weight(1f))
-                                TextChoice("2D", selected = display.navTilt == 0, onClick = { onDisplayChange(display.copy(navTilt = 0)) })
-                                TextChoice(tr("3D λίγη"), selected = display.navTilt in 1..49, onClick = { onDisplayChange(display.copy(navTilt = 40)) })
-                                TextChoice("3D", selected = display.navTilt >= 50, onClick = { onDisplayChange(display.copy(navTilt = 56)) })
-                            }
-                            SwitchRow(tr("Χρώμα κλίσης στη γραμμή"), tr("Κίτρινο 4–7 %, πορτοκαλί 7–10 %, κόκκινο > 10 %"), display.slopeColors, compact = true) {
-                                onDisplayChange(display.copy(slopeColors = it))
-                            }
-                            SwitchRow(tr("Φωτισμός όταν περνάς το όριο"), null, display.overspeedGlow, compact = true) { onDisplayChange(display.copy(overspeedGlow = it)) }
-                            SwitchRow(tr("Μέρη για μηχανόβιους"), null, display.showSpots, compact = true) { onDisplayChange(display.copy(showSpots = it)) }
-                            SwitchRow(tr("Κουμπιά zoom ＋ / −"), null, display.zoomButtons, compact = true) { onDisplayChange(display.copy(zoomButtons = it)) }
-                            if (display.tomtomKey.isNotBlank()) SwitchRow(tr("Κίνηση σε όλους τους δρόμους"), null, display.trafficAllRoads, compact = true) { onDisplayChange(display.copy(trafficAllRoads = it)) }
-                            SwitchRow(tr("Ανάγλυφο βουνών"), null, display.showRelief, compact = true) { onDisplayChange(display.copy(showRelief = it)) }
-                            SwitchRow(tr("Εξοικονόμηση ενέργειας"), null, display.powerSave, compact = true) { onDisplayChange(display.copy(powerSave = it)) }
-                            SwitchRow(tr("Αυτοκίνητο"), tr("Διαδρομές για αυτοκίνητο"), display.car, compact = true) { onDisplayChange(display.copy(car = it)) }
-                        }
-                    }
-                    SectionTitle(tr("Επόμενα στη διαδρομή"))
-                    Text(tr("Τι να δείχνει στην πλοήγηση, με την απόσταση ως το επόμενο (και χωρίς internet)."), style = MotoType.label.copy(fontWeight = FontWeight.Normal), color = c.base.textMuted)
-                    RoutePoiKind.entries.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                            row.forEach { k ->
-                                val on = k.name in display.nextPois
-                                TextChoice("${k.emoji} ${k.label}", on, {
-                                    onDisplayChange(display.copy(nextPois = if (on) display.nextPois - k.name else display.nextPois + k.name))
-                                }, Modifier.weight(1f))
-                            }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                    Spacer(Modifier.heightIn(min = Space.lg))
                 }
             }
         }

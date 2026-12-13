@@ -79,6 +79,8 @@ fun SettingsScreen(
     /** Ποια σελίδα: "main", "look", "map", "gauges", "cameras", "about". */
     page: String = "main",
     onPage: (String) -> Unit = {},
+    /** «Επιλογές χάρτη»: κλείνουν οι Ρυθμίσεις και ανοίγει το φύλλο πάνω στον χάρτη (βλέπεις τις αλλαγές αμέσως). */
+    onOpenMapOptions: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val c = LocalAppColors.current
@@ -139,7 +141,7 @@ fun SettingsScreen(
                         },
                         SettingsSection("map", tr("Χάρτης"), tr("Στυλ χάρτη, δορυφορικός, χωρίς internet, ανάγλυφο, ισοϋψείς"),
                             tr("Στυλ χάρτη Δορυφορικός MapTiler Streets Outdoor Topo Winter Σημεία ενδιαφέροντος Φαγητό Καφέ Μαγαζιά Φαρμακεία ATM Πάρκινγκ Τουαλέτες Χάρτες χωρίς internet Ονόματα και με λατινικά Εξοικονόμηση ενέργειας Κλίση χάρτη Χωματόδρομοι Μέρη για μηχανόβιους Ανάγλυφο Ισοϋψείς MapTiler Δικά σου σημεία Κτίρια")) {
-                            MapSection(display, onDisplayChange, onOpenOffline)
+                            MapSection(display, onDisplayChange, onOpenOffline, onOpenMapOptions)
                         },
                         SettingsSection("routes", tr("Διαδρομές"), tr("Εναλλακτικές, στροφές, αποφυγές, σχεδίαση"),
                             tr("Σχεδίαση διαδρομής Ετικέτες στα εικονίδια διαδρομής Εναλλακτικές διαδρομές Αυτοκίνητο Πολλές στροφές Αποφυγή πλοίων κύριων στενών χωματόδρομων Περιοχές αποφυγής")) {
@@ -292,12 +294,21 @@ private fun LookSection(
         InnerSwitch(tr("Πληκτρολόγιο με το άνοιγμα αναζήτησης"), tr("Ανοιχτό: βγαίνει αμέσως · Κλειστό: μόνο όταν πατήσεις εκεί που γράφεις"), display.searchKeyboard) {
             onDisplayChange(display.copy(searchKeyboard = it))
         }
+        InnerSwitch(tr("Κουμπιά zoom ＋ / −"), tr("Πάνω στον χάρτη, για ζουμ χωρίς δύο δάχτυλα"), display.zoomButtons) {
+            onDisplayChange(display.copy(zoomButtons = it))
+        }
+        InnerSwitch(tr("Χρώμα κλίσης στη γραμμή"), tr("Κίτρινο 4–7 %, πορτοκαλί 7–10 %, κόκκινο > 10 %"), display.slopeColors) {
+            onDisplayChange(display.copy(slopeColors = it))
+        }
     }
 }
 
 @Composable
-private fun MapSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) -> Unit, onOpenOffline: () -> Unit) {
+private fun MapSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) -> Unit, onOpenOffline: () -> Unit, onOpenMapOptions: () -> Unit = {}) {
     val c = LocalAppColors.current
+                    Group {
+                        LinkRow(tr("Επιλογές χάρτη"), tr("Τύπος χάρτη με προεπισκόπηση, κλίση, 3D κτίρια, 3D έδαφος"), onOpenMapOptions)
+                    }
                     MapStylePicker(display, onDisplayChange)
                     Group {
                         LinkRow(tr("Χάρτες χωρίς internet"), tr("Κατέβασε χάρτες και δεδομένα διαδρομών"), onOpenOffline)
@@ -369,6 +380,20 @@ private fun MapSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs) ->
                     Group {
                         SwitchRow(tr("Ανάγλυφο βουνών"), tr("Σκίαση στα βουνά και κορυφές με υψόμετρο"), display.showRelief) {
                             onDisplayChange(display.copy(showRelief = it))
+                        }
+                        if (Engine.HAS_3D) SwitchRow(tr("3D έδαφος"), tr("Βουνά με ύψος όταν γέρνει ο χάρτης· κλείσ' το αν δεις πρόβλημα"), display.terrain3d) {
+                            onDisplayChange(display.copy(terrain3d = it))
+                        }
+                        if (Engine.HAS_3D && display.terrain3d) Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md)) {
+                            Text(trf("Ύψος βουνών (3D): ×{0}", String.format(java.util.Locale.US, "%.2f", display.terrainHeight).trimEnd('0').trimEnd('.')), style = MotoType.body, color = c.base.text)
+                            Text(tr("Φαίνεται όταν γέρνει ο χάρτης. ×1 = πραγματικό ύψος."), style = MotoType.label, color = c.base.textMuted)
+                            androidx.compose.material3.Slider(
+                                value = display.terrainHeight,
+                                onValueChange = { onDisplayChange(display.copy(terrainHeight = (it * 4).toInt() / 4f)) },
+                                valueRange = 1f..3f,
+                                steps = 7,
+                                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent, inactiveTrackColor = c.base.surface3),
+                            )
                         }
                     }
             Group {
@@ -515,6 +540,24 @@ private fun AlertsSection(display: DisplayPrefs, onDisplayChange: (DisplayPrefs)
                 }
                 SwitchRow(tr("Βενζινάδικα στη διαδρομή"), tr("Επόμενο βενζινάδικο στην πλοήγηση και μεγαλύτερο κενό χωρίς βενζίνη"), display.showFuel) {
                     onDisplayChange(display.copy(showFuel = it))
+                }
+            }
+            Group {
+                // Μεταφέρθηκε από τις Γρήγορες ενέργειες: το ρυθμίζεις μία φορά.
+                Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Text(tr("Επόμενα στη διαδρομή"), style = MotoType.body, color = LocalAppColors.current.base.text)
+                    Text(tr("Τι να δείχνει στην πλοήγηση, με την απόσταση ως το επόμενο (και χωρίς internet)."), style = MotoType.label, color = LocalAppColors.current.base.textMuted)
+                    app.motonav.routing.RoutePoiKind.entries.chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            row.forEach { k ->
+                                val on = k.name in display.nextPois
+                                TextChoice("${k.emoji} ${k.label}", on, {
+                                    onDisplayChange(display.copy(nextPois = if (on) display.nextPois - k.name else display.nextPois + k.name))
+                                }, Modifier.weight(1f))
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
             Group {

@@ -156,6 +156,8 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
             try {
                 val raw = if (routeType == RouteType.TRAFFIC) {
                     TomTomClient(trafficKey).routes(from, dest, heading, avoidTolls, avoidMotorways, via, 3).drop(1)
+                } else if (main.source == "Valhalla") {
+                    app.motonav.routing.ValhallaClient().routes(listOf(from) + via + dest, heading, avoidTolls, avoidMotorways, alternates = 2).drop(1)
                 } else {
                     router.alternatives(listOf(from) + via + dest, heading, avoidMotorways, routeType, avoidTolls)
                 }
@@ -705,6 +707,12 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
 
     data class HistoryEntry(val name: String?, val dest: LatLon, val stops: List<Stop>, val type: RouteType, val at: Long)
 
+    /** «Εκκαθάριση» στις πρόσφατες διαδρομές. */
+    fun clearHistory() {
+        history = emptyList()
+        prefs.edit().putString("history", "[]").apply()
+    }
+
     var history by mutableStateOf(loadHistory())
         private set
 
@@ -940,7 +948,27 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
                 router.route(listOf(from) + via + dest, heading, avoidMotorways, RouteType.FASTEST, avoidTolls)
             }
         }
-        return router.route(listOf(from) + via + dest, heading, avoidMotorways, routeType, avoidTolls)
+        val all = listOf(from) + via + dest
+        if (app.motonav.routing.ValhallaClient.longLeg(all)) {
+            // Πολύ μακριά για το BRouter (ο server κόβει τόσο μεγάλους υπολογισμούς).
+            if (routeType != RouteType.FASTEST) {
+                throw RoutingException(
+                    tr("Πολύ μακρινή διαδρομή για «Στροφές» ή «Χώμα». Βάλε στάσεις ανά λιγότερο από 600 km, ή διάλεξε «Γρήγορη»."),
+                    RoutingException.Kind.OTHER,
+                )
+            }
+            try {
+                return app.motonav.routing.ValhallaClient().routes(all, heading, avoidTolls, avoidMotorways).first()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (trafficKey.isNotBlank()) {
+                    runCatching { return TomTomClient(trafficKey).route(from, dest, heading, avoidTolls, avoidMotorways, via) }
+                }
+                // τελευταία προσπάθεια: BRouter
+            }
+        }
+        return router.route(all, heading, avoidMotorways, routeType, avoidTolls)
     }
 
     private fun resetTraffic() {
@@ -1037,6 +1065,11 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
     /** Σύντομη φωνητική ειδοποίηση (π.χ. κάμερα), και εκτός πλοήγησης. Σέβεται τη σίγαση. */
     fun announce(text: String) {
         voice.say(text, interrupt = false)
+    }
+
+    /** Ειδοποίηση κάμερας: ακούγεται και με σβηστή τη φωνή πλοήγησης (ήχος «Κάμερες»). */
+    fun announceAlert(text: String) {
+        voice.say(text, interrupt = false, force = true)
     }
 
     fun dispose() {

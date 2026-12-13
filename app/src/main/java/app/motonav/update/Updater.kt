@@ -67,6 +67,8 @@ object Updater {
     suspend fun check(context: Context, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences("update", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
+        // Δοκιμή 3D: δεν ψάχνει ενημερώσεις (θα κατέβαζε την κανονική εφαρμογή).
+        if (BuildConfig.APPLICATION_ID.endsWith(".terrain")) return@withContext false
         if (!force && now - prefs.getLong("checked", 0L) < 6 * 3600_000L) return@withContext available != null
         runCatching {
             val tok = token

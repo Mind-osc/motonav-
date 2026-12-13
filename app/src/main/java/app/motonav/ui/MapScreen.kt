@@ -23,6 +23,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalClipboardManager
 import app.motonav.routing.Turn
 import app.motonav.routing.Lane
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.layout.onSizeChanged
 import app.motonav.search.Place
@@ -392,7 +393,6 @@ fun MapScreen(
         riding -> 30
         else -> screenHz
     }
-    LaunchedEffect(mapFps) { mapView.setMaximumFps(mapFps) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     // Ονόματα δρόμων κατευθείαν από τα πλακίδια του χάρτη (αμέσως, χωρίς internet): ο δρόμος όπου είσαι
     // και, αν δεν το ξέρουμε ήδη, ο δρόμος όπου θα μπεις στην επόμενη στροφή.
@@ -467,6 +467,7 @@ fun MapScreen(
 
     val repo = remember { SettingsRepo(context.applicationContext) }
     val recents by repo.recents.collectAsStateWithLifecycle(initialValue = emptyList())
+    val shortcuts by repo.shortcuts.collectAsStateWithLifecycle(initialValue = emptyList())
     val homePlace by repo.home.collectAsStateWithLifecycle(initialValue = null)
     val markerPrefs by repo.marker.collectAsStateWithLifecycle(initialValue = MarkerPrefs())
     val workPlace by repo.work.collectAsStateWithLifecycle(initialValue = null)
@@ -491,6 +492,20 @@ fun MapScreen(
     var cameraMarkedAt by remember { mutableStateOf(0L) }
     var hasMoved by remember { mutableStateOf(false) }
     var cameraTilt by remember { mutableStateOf(0) }
+    // 3D ανάγλυφο μόνο όταν ο χάρτης είναι γερμένος (από ψηλά δεν φαίνεται και τρώει άδικα).
+    // Με υστέρηση: ανάβει από 15°, σβήνει κάτω από 5°, για να μην αναβοσβήνει.
+    var terrainTilted by remember { mutableStateOf(false) }
+    LaunchedEffect(cameraTilt) {
+        if (cameraTilt >= 15) terrainTilted = true else if (cameraTilt <= 5) terrainTilted = false
+    }
+    // Με 3D, το πολύ 60 καρέ: σταθερά 60 κυλάνε πιο ομαλά από 120 που πέφτουν, και τρώνε πολύ λιγότερο.
+    // 3D αναμμένο τώρα (γερμένος χάρτης, όχι εξοικονόμηση, όχι ζέστη).
+    val terrain3dOn = Engine.HAS_3D && display.terrain3d && terrainTilted && !display.powerSave && !hot
+    // Σέρνεις τον χάρτη με το δάχτυλο (ως να σταματήσει).
+    var mapDragging by remember { mutableStateOf(false) }
+    // Γυαλί: χωρίς θόλωμα όσο δουλεύει το 3D έδαφος (τα πάνελ γίνονται σκούρα συμπαγή), για να μην κολλάει.
+    LaunchedEffect(terrain3dOn) { app.motonav.ui.theme.Glass.paused = terrain3dOn }
+    LaunchedEffect(mapFps, terrain3dOn) { mapView.setMaximumFps(if (terrain3dOn) minOf(mapFps, 60) else mapFps) }
     // Ορατή περιοχή (νότος, δύση, βορράς, ανατολή, ζουμ) μετά από κάθε μετακίνηση, για τα μέρη μηχανόβιων.
     var visibleArea by remember { mutableStateOf<DoubleArray?>(null) }
     val spotCache = remember { app.motonav.spots.SpotCache(java.io.File(context.filesDir, "spots")) }
@@ -501,6 +516,12 @@ fun MapScreen(
     var weatherOpen by remember { mutableStateOf(false) }
     // Παρέα: ποιον πάτησες στον χάρτη, και αν ηχογραφείς τώρα.
     var selectedFriend by remember { mutableStateOf<String?>(null) }
+    // Σημείο του χάρτη που πάτησες (καφέ, φαρμακείο, βενζινάδικο…): κάρτα από κάτω.
+    var tappedPoi by remember { mutableStateOf<TappedPoi?>(null) }
+    // «Αρχή νέας διαδρομής» από την κάρτα: ξεκινάει μόνη της μόλις βγει η διαδρομή.
+    var autoStart by remember { mutableStateOf(false) }
+    // Αναζήτηση κατηγορίας: ανοιχτή λίστα (ο χάρτης κρατάει περισσότερο χώρο κάτω) ή μόνο το βελάκι.
+    var catListOpen by remember { mutableStateOf(false) }
     var recording by remember { mutableStateOf(false) }
     // Ύψος της κάρτας προορισμού στην όρθια προβολή, για να χωράει η διαδρομή στον χάρτη που μένει ελεύθερος.
     var bottomPanelPx by remember { mutableStateOf(0) }
@@ -641,6 +662,16 @@ fun MapScreen(
                                     return@addOnMapClickListener true
                                 }
                             }
+                            // Πάτημα σε εικονίδιο του χάρτη (καφέ, φαρμακείο, βενζινάδικο…): κάρτα με τι είναι και «Λήψη οδηγιών».
+                            val poi = PoiTap.hit(m, android.graphics.RectF(pt.x - r, pt.y - r, pt.x + r, pt.y + r))
+                            if (poi != null) {
+                                tappedPoi = poi
+                                return@addOnMapClickListener true
+                            }
+                            if (tappedPoi != null) {
+                                tappedPoi = null
+                                return@addOnMapClickListener true
+                            }
                             // Πάτημα σε δικό σου σημείο (εισαγμένο αρχείο): γίνεται προορισμός.
                             if (!session.navigating) {
                                 val f = m.queryRenderedFeatures(
@@ -701,7 +732,11 @@ fun MapScreen(
                             cameraToDelete = hit?.getStringProperty("id")
                             hit != null
                         }
+                        m.addOnCameraMoveStartedListener { reason ->
+                            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) mapDragging = true
+                        }
                         m.addOnCameraIdleListener {
+                            mapDragging = false
                             // κλίση κάμερας ανά 5°, για το τέντωμα του βελακιού
                             cameraTilt = (Math.round(m.cameraPosition.tilt / 5.0) * 5).toInt()
                             val b = m.projection.visibleRegion.latLngBounds
@@ -722,23 +757,28 @@ fun MapScreen(
         LaunchedEffect(map, styleUrl) {
             val m = map ?: return@LaunchedEffect
             style = null
+            // 3D: «Balanced» = ίδια ευκρίνεια κοντά σου με το «Quality» (1024 px), αλλά χωρίς απότομες
+            // κορυφώσεις φόρτου ανά καρέ και με λίγο λιγότερη απόσταση στον ορίζοντα: λιγότερη μπαταρία.
+            Engine.setLoadMode(m)
             m.setStyle(Style.Builder().fromUri(styleUrl)) { loaded ->
                 if (c.map.isDark && ownStyle) {
                     MapContrast.apply(loaded)
                     // 3D κτίρια και στον σκούρο, όπως στο φωτεινό.
                     runCatching { MapStyles.addDarkBuildings3d(loaded) }
                 }
-                Terrain.apply(loaded, c.map.isDark, display.showRelief && !display.powerSave, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
+                Terrain.apply(loaded, c.map.isDark, display.showRelief && !display.powerSave && !terrain3dOn, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
                 style = loaded
             }
         }
-        LaunchedEffect(style, display.showRelief, display.maptilerKey, display.showContours, display.showDirt, display.powerSave, display.navTilt, display.mapBuildings) {
+        // Με αναμμένο 3D, χωρίς σκίαση βουνών: το ανάγλυφο φαίνεται ήδη, και έτσι δεν διαβάζονται δύο φορές τα υψόμετρα.
+        LaunchedEffect(style, display.showRelief, display.maptilerKey, display.showContours, display.showDirt, display.powerSave, display.navTilt, display.mapBuildings, terrain3dOn) {
             CameraPrefs.powerSave = display.powerSave
             CameraPrefs.navTilt = display.navTilt.toDouble()
             val s = style ?: return@LaunchedEffect
             // Κτίρια: κρυφά / επίπεδα / 3D. Στην εξοικονόμηση χωρίς 3D (βαρύ σχέδιο στην κάρτα γραφικών).
             runCatching { MapStyles.applyBuildings(s, display.mapBuildings, display.powerSave) }
-            Terrain.apply(s, c.map.isDark, display.showRelief && !display.powerSave, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
+            runCatching { MapStyles.hideSeaBorders(s) }
+            Terrain.apply(s, c.map.isDark, display.showRelief && !display.powerSave && !terrain3dOn, display.maptilerKey, display.showContours && !display.powerSave, display.showDirt)
         }
         // Σημεία ενδιαφέροντος του χάρτη (φαγητό, καφέ, μαγαζιά…), ανά κατηγορία· κρυμμένα στην πλοήγηση.
         LaunchedEffect(style, display.mapPoiCats, session.navigating, c.map.isDark) {
@@ -752,6 +792,12 @@ fun MapScreen(
         }
         LaunchedEffect(style, display.mapLatinNames, app.motonav.i18n.Lang.english) {
             style?.let { MapLabels.apply(it, display.mapLatinNames, app.motonav.i18n.Lang.english) }
+        }
+        // 3D ανάγλυφο: γερμένος χάρτης, όχι εξοικονόμηση, όχι όταν ζεσταίνεται το κινητό.
+        LaunchedEffect(style, terrain3dOn, display.terrainHeight) {
+            val s = style ?: return@LaunchedEffect
+            Terrain.exaggeration = display.terrainHeight
+            runCatching { Terrain.set3d(s, terrain3dOn) }
         }
         LaunchedEffect(style, hasLocation, c, markerPrefs) {
             val m = map ?: return@LaunchedEffect
@@ -896,7 +942,7 @@ fun MapScreen(
             spotsLoading = false
             if (found == null) spotCache.failed(missing, now) else spots = spotCache.all
         }
-        LaunchedEffect(style, shownPins, c, radiusOn, SearchRadius.meters, SearchRadius.center) {
+        LaunchedEffect(style, shownPins, c, radiusOn, SearchRadius.meters, SearchRadius.center, catListOpen) {
             val s = style ?: return@LaunchedEffect
             val m = map ?: return@LaunchedEffect
             runCatching { CategoryPins.set(s, shownPins, c.accent.toArgb(), c.onAccent.toArgb(), c.map.bg.toArgb(), c.map.text.toArgb()) }
@@ -907,13 +953,13 @@ fun MapScreen(
                 if (m.locationComponent.isLocationComponentActivated) m.locationComponent.cameraMode = CameraMode.NONE
                 val b = LatLngBounds.Builder().apply { SearchRadius.ring(center, SearchRadius.meters, 16).forEach { include(LatLng(it.latitude(), it.longitude())) } }
                 runCatching {
-                    val update = if (landscape) {
-                        CameraUpdateFactory.newLatLngBounds(b.build(), (60 * density).toInt(), (70 * density).toInt(), (60 * density).toInt(), (40 * density).toInt())
+                    val pads = if (landscape) {
+                        intArrayOf((60 * density).toInt(), (70 * density).toInt(), (60 * density).toInt(), (40 * density).toInt())
                     } else {
-                        val bottom = if (showSearch) (m.height * 0.58f).toInt() else (150 * density).toInt()
-                        CameraUpdateFactory.newLatLngBounds(b.build(), (40 * density).toInt(), (110 * density).toInt(), (40 * density).toInt(), bottom)
+                        val bottom = if (showSearch && catListOpen) (m.height * 0.58f).toInt() else if (showSearch) (360 * density).toInt() else (150 * density).toInt()
+                        intArrayOf((40 * density).toInt(), (110 * density).toInt(), (40 * density).toInt(), bottom)
                     }
-                    m.animateCamera(update, 700)
+                    smoothFit(m, b.build(), pads, 900)
                 }
                 return@LaunchedEffect
             }
@@ -925,12 +971,12 @@ fun MapScreen(
                 val p = shownPins[0]
                 val bottomPad = if (landscape) 40.0 * density else m.height * 0.45
                 runCatching {
-                    m.animateCamera(CameraUpdateFactory.newCameraPosition(
+                    smoothTo(m,
                         org.maplibre.android.camera.CameraPosition.Builder()
-                            .target(LatLng(p.lat, p.lon)).zoom(16.0).tilt(0.0)
+                            .target(LatLng(p.lat, p.lon)).zoom(16.0).tilt(0.0).bearing(0.0)
                             .padding(0.0, 100.0 * density, 0.0, bottomPad)
                             .build(),
-                    ), 700)
+                    )
                 }
                 return@LaunchedEffect
             }
@@ -940,13 +986,17 @@ fun MapScreen(
                 me?.let { include(LatLng(it.latitude, it.longitude)) }
             }
             runCatching {
-                val update = if (landscape) {
-                    CameraUpdateFactory.newLatLngBounds(b.build(), (60 * density).toInt(), (70 * density).toInt(), (60 * density).toInt(), (40 * density).toInt())
+                val pads = if (landscape) {
+                    intArrayOf((60 * density).toInt(), (70 * density).toInt(), (60 * density).toInt(), (40 * density).toInt())
                 } else {
-                    val bottom = if (categoryPins.isNotEmpty()) (m.height * 0.58f).toInt() else (140 * density).toInt()
-                    CameraUpdateFactory.newLatLngBounds(b.build(), (50 * density).toInt(), (120 * density).toInt(), (50 * density).toInt(), bottom)
+                    val bottom = when {
+                        categoryPins.isNotEmpty() && catListOpen -> (m.height * 0.58f).toInt()
+                        categoryPins.isNotEmpty() -> (360 * density).toInt()
+                        else -> (140 * density).toInt()
+                    }
+                    intArrayOf((50 * density).toInt(), (120 * density).toInt(), (50 * density).toInt(), bottom)
                 }
-                m.animateCamera(update, 700)
+                smoothFit(m, b.build(), pads, 1000)
             }
         }
         // Χρώμα κλίσης πάνω στη γραμμή της διαδρομής
@@ -990,7 +1040,9 @@ fun MapScreen(
             lastCompassPush = now
             m.locationComponent.forceLocationUpdate(withCompassWhenStopped(loc, instruments.headingDeg))
         }
-        LaunchedEffect(style, session.route) {
+        // Και όταν ξεκινάει/σταματάει η πλοήγηση: η γραμμή ξαναζωγραφίζεται ολόκληρη (δεν μένει κομμένη
+        // εκεί που σταμάτησε η προσομοίωση).
+        LaunchedEffect(style, session.route, session.navigating) {
             val s = style ?: return@LaunchedEffect
             RouteLayers.setRoute(s, session.route)
             val r = session.route
@@ -1012,8 +1064,8 @@ fun MapScreen(
             if (t != null && t.size >= 2) {
                 if (m.locationComponent.isLocationComponentActivated) m.locationComponent.cameraMode = CameraMode.NONE
                 val b = LatLngBounds.Builder().apply { t.forEach { include(LatLng(it.lat, it.lon)) } }.build()
-                m.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0))
-                m.animateCamera(CameraUpdateFactory.newLatLngBounds(b, (40 * density).toInt()))
+                val pad = (40 * density).toInt()
+                smoothFit(m, b, intArrayOf(pad, pad, pad, pad))
             }
         }
         LaunchedEffect(session.arrived) {
@@ -1226,7 +1278,7 @@ fun MapScreen(
             if (a != null && a.first.id !in announcedCams) {
                 announcedCams += a.first.id
                 if (display.cameraVoice) {
-                    session.announce(Phrases.L("${a.first.title} σε ", "${a.first.titleEn} in ") + Phrases.distance(a.second) + (a.first.maxspeed?.let { Phrases.L(", όριο $it", ", limit $it") } ?: ""))
+                    session.announceAlert(Phrases.L("${a.first.title} σε ", "${a.first.titleEn} in ") + Phrases.distance(a.second) + (a.first.maxspeed?.let { Phrases.L(", όριο $it", ", limit $it") } ?: ""))
                 }
             }
             announcedCams.retainAll { id ->
@@ -1546,11 +1598,7 @@ fun MapScreen(
                         val d = density
                         val pads = if (landscape) intArrayOf((440 * d).toInt(), (40 * d).toInt(), (150 * d).toInt(), (40 * d).toInt())
                         else intArrayOf((40 * d).toInt(), (210 * d).toInt(), (40 * d).toInt(), (190 * d).toInt())
-                        runCatching {
-                            m.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0))
-                            val cam = m.getCameraForLatLngBounds(b.build(), pads, 0.0, 0.0)
-                            if (cam != null) m.animateCamera(CameraUpdateFactory.newCameraPosition(cam), 900)
-                        }
+                        runCatching { smoothFit(m, b.build(), pads) }
                     } else centerOnMe(m, true)
                 } else {
                     centerOnMe(m, session.navigating)
@@ -2021,9 +2069,81 @@ fun MapScreen(
                     android.widget.Toast.makeText(context, trf("Αποθηκεύτηκε στα Αγαπημένα: {0}", name), android.widget.Toast.LENGTH_SHORT).show()
                 }
             },
+            onShareHere = {
+                val l = gps.value.location ?: gps.value.lastKnown
+                if (l == null) {
+                    android.widget.Toast.makeText(context, tr("Χρειάζεται στίγμα GPS."), android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    val link = String.format(java.util.Locale.US, "https://maps.google.com/?q=%.6f,%.6f", l.latitude, l.longitude)
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(android.content.Intent.EXTRA_TEXT, trf("Είμαι εδώ: {0}", link))
+                    runCatching { context.startActivity(android.content.Intent.createChooser(send, tr("Κοινοποίηση θέσης")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+            },
             onClose = { quickOpen = false },
         ) }
         BackHandler(enabled = quickOpen) { quickOpen = false }
+        if (MapOptionsUi.open && !pip) {
+            val themeOpt by repo.theme.collectAsState(app.motonav.ui.theme.ThemeSettings())
+            GlassSheet {
+                MapOptionsSheet(
+                    display = display,
+                    onDisplayChange = { d -> scope.launch { repo.saveDisplay(d) } },
+                    themeMode = themeOpt.mode,
+                    onTheme = { mode -> scope.launch { repo.save(themeOpt.copy(mode = mode)) } },
+                    here = (gps.value.location ?: gps.value.lastKnown)?.let { LatLon(it.latitude, it.longitude) },
+                    dark = c.map.isDark,
+                    ownDark = STYLE_DARK,
+                    ownLight = STYLE_LIGHT,
+                    landscape = landscape,
+                    onClose = { MapOptionsUi.open = false },
+                )
+            }
+            BackHandler { MapOptionsUi.open = false }
+        }
+        if (QuickSwitchesUi.open && !pip) {
+            GlassSheet {
+                QuickSwitchesSheet(
+                    display = display,
+                    onDisplayChange = { d -> scope.launch { repo.saveDisplay(d) } },
+                    muted = session.muted,
+                    onMute = session::toggleMute,
+                    landscape = landscape,
+                    onClose = { QuickSwitchesUi.open = false },
+                )
+            }
+            BackHandler { QuickSwitchesUi.open = false }
+        }
+        LaunchedEffect(style, tappedPoi) { style?.let { runCatching { PoiTap.highlight(it, tappedPoi, density) } } }
+        LaunchedEffect(autoStart, session.route, session.planning, session.error) {
+            if (!autoStart) return@LaunchedEffect
+            if (session.error != null) { autoStart = false; return@LaunchedEffect }
+            if (session.route != null && !session.planning && !session.navigating) { autoStart = false; session.start() }
+        }
+        tappedPoi?.let { poi ->
+            if (!pip && !quickOpen && !showSearch) GlassSheet { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                PoiCard(
+                    poi = poi,
+                    here = (gps.value.location ?: gps.value.lastKnown)?.let { LatLon(it.latitude, it.longitude) },
+                    navigating = session.navigating,
+                    onDirections = { tappedPoi = null; session.pick(poi.latLon, poi.name) },
+                    onAddStop = { tappedPoi = null; session.addStopNow(poi.latLon, poi.name) },
+                    onNewRoute = {
+                        tappedPoi = null
+                        session.stop()
+                        session.pick(poi.latLon, poi.name)
+                        autoStart = true
+                    },
+                    onSave = {
+                        scope.launch { repo.saveFavorite(app.motonav.search.Place(poi.name, "", poi.latLon.lat, poi.latLon.lon, "saved")) }
+                        android.widget.Toast.makeText(context, trf("Αποθηκεύτηκε στα Αγαπημένα: {0}", poi.name), android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                    onClose = { tappedPoi = null },
+                    modifier = Modifier.widthIn(max = 560.dp).navigationBarsPadding(),
+                )
+            } }
+            BackHandler { tappedPoi = null }
+        }
         if (mapReportOpen && !pip) {
             val l = gps.value.location ?: gps.value.lastKnown
             GlassSheet { MapReportSheet(l?.latitude, l?.longitude, onClose = { mapReportOpen = false }) }
@@ -2042,6 +2162,7 @@ fun MapScreen(
                 autoKeyboard = display.searchKeyboard,
                 onMapResults = { categoryPins = it },
                 onBrowseMap = { label, places -> browse = label to places; showSearch = false },
+                onCategoryList = { catListOpen = it },
                 onPick = { place ->
                     showSearch = false
                     scope.launch { repo.addRecent(place) }
@@ -2055,6 +2176,11 @@ fun MapScreen(
                 onSetWork = { scope.launch { repo.setWork(it) } },
                 onClearHome = { scope.launch { repo.clearHome() } },
                 onClearWork = { scope.launch { repo.clearWork() } },
+                shortcuts = shortcuts,
+                onAddShortcut = { scope.launch { repo.addShortcut(it) } },
+                onRemoveShortcut = { scope.launch { repo.removeShortcut(it) } },
+                onClearHistory = { session.clearHistory() },
+                onClearRecents = { scope.launch { repo.clearRecents() } },
                 onToggleFavorite = { scope.launch { repo.toggleFavorite(it) } },
                 stopMode = session.addingStop,
                 onLoop = { hours ->
@@ -2607,6 +2733,13 @@ private fun DestinationCard(
                     if (session.keptRoute) CardChip(tr("📌 Κρατημένη ✕"), selected = true) { session.unkeepRoute() }
                     else CardChip(tr("📌 Κράτα")) { session.keepRoute() }
                 }
+                // Κοινοποίηση του σημείου (σύνδεσμος χάρτη) σε Viber, Messenger κ.λπ.
+                CardChip(tr("↗ Κοινοποίηση")) {
+                    val link = String.format(java.util.Locale.US, "https://maps.google.com/?q=%.6f,%.6f", dest.lat, dest.lon)
+                    val text = listOfNotNull(session.destinationName, link).joinToString("\n")
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                    runCatching { context.startActivity(Intent.createChooser(send, tr("Κοινοποίηση θέσης")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
                 // Έτοιμη διαδρομή (αποθηκευμένη/GPX): ανάποδα, από το τέλος προς την αρχή.
                 if (session.followingTrack && !session.keptRoute && !session.navigating) {
                     CardChip(tr("⇅ Ανάποδα")) { session.reverseTrack() }
@@ -2975,12 +3108,13 @@ private fun CardChip(text: String, enabled: Boolean = true, selected: Boolean = 
             Modifier
                 .height(20.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (selected) c.accentFill else c.accent.copy(alpha = 0.12f))
-                .border(1.dp, c.accent.copy(alpha = 0.6f), RoundedCornerShape(50))
+                .background(if (selected) c.accentFill else c.base.surface2)
+                .border(1.dp, c.accent.copy(alpha = 0.7f), RoundedCornerShape(50))
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(text, style = MotoType.label.copy(fontWeight = FontWeight.SemiBold), color = if (selected) c.onAccent else c.accent, maxLines = 1)
+            // Λευκά (χρώμα κειμένου) γράμματα: τα κόκκινα πάνω σε σκούρο κόκκινο δεν διαβάζονταν με το γυαλί.
+            Text(text, style = MotoType.label.copy(fontWeight = FontWeight.SemiBold), color = if (selected) c.onAccent else c.base.text, maxLines = 1)
         }
     }
 }
@@ -3572,6 +3706,29 @@ private fun centerOnMe(map: MapLibreMap, navigating: Boolean) {
     )
 }
 
+/**
+ * Ομαλή μετάβαση του χάρτη (όπως στο Sygic): ο στόχος υπολογίζεται με μηδενικά περιθώρια, αλλά ο χάρτης
+ * ξαναγυρίζει αμέσως (πριν ζωγραφιστεί καρέ) στη θέση που ήταν, και μετά «πετάει» ως εκεί.
+ * Πριν, η αλλαγή των περιθωρίων γινόταν απότομα και φαινόταν ένα τίναγμα πριν από την κίνηση.
+ */
+internal fun smoothFit(map: MapLibreMap, bounds: LatLngBounds, pads: IntArray, durationMs: Int = 1000) {
+    val old = map.cameraPosition
+    map.moveCamera(CameraUpdateFactory.paddingTo(0.0, 0.0, 0.0, 0.0))
+    val cam = runCatching { map.getCameraForLatLngBounds(bounds, pads, 0.0, 0.0) }.getOrNull()
+    map.moveCamera(CameraUpdateFactory.newCameraPosition(old))
+    if (cam == null) return
+    // Κρατάμε τα περιθώρια του στόχου (χώρος για κάρτες/πάνελ): αλλάζουν μαζί με την κίνηση, χωρίς άλμα.
+    val target = CameraPosition.Builder(cam).bearing(0.0).tilt(0.0).build()
+    // Μία κίνηση: ισιώνει, γυρίζει και βγαίνει έξω μαζί (ease, όχι «πέταγμα» ψηλά): χωρίς μπαλώματα
+    // και χωρίς το ψεύτικο ζουμ που έβγαζε το ίσιωμα σε ξεχωριστό βήμα.
+    map.easeCamera(CameraUpdateFactory.newCameraPosition(target), durationMs)
+}
+
+/** Ομαλή μετάβαση σε μία θέση (με τα δικά της περιθώρια, που αλλάζουν μαζί με την κίνηση). */
+internal fun smoothTo(map: MapLibreMap, target: CameraPosition, durationMs: Int = 900) {
+    map.easeCamera(CameraUpdateFactory.newCameraPosition(target), durationMs)
+}
+
 private fun fitRoute(map: MapLibreMap, route: Route, landscape: Boolean, density: Float, bottomPanelPx: Int = 0, extra: List<Route> = emptyList()) {
     if (route.points.size < 2) return
     if (map.locationComponent.isLocationComponentActivated) map.locationComponent.cameraMode = CameraMode.NONE
@@ -3580,16 +3737,16 @@ private fun fitRoute(map: MapLibreMap, route: Route, landscape: Boolean, density
         extra.forEach { r -> r.points.forEach { include(LatLng(it.lat, it.lon)) } }
     }.build()
     // Αφήνουμε χώρο για τα πάνελ: αριστερά στην πλάγια, κάτω στην όρθια.
-    val update = if (landscape) {
-        CameraUpdateFactory.newLatLngBounds(bounds, (450 * density).toInt(), (30 * density).toInt(), (110 * density).toInt(), (30 * density).toInt())
+    val pads = if (landscape) {
+        intArrayOf((450 * density).toInt(), (30 * density).toInt(), (110 * density).toInt(), (30 * density).toInt())
     } else {
         // Κάτω: όσο πιάνει η κάρτα (+ λίγο αέρα), αλλά να μένει τουλάχιστον το 35% της οθόνης για τον χάρτη.
         val top = (110 * density).toInt()
         val wanted = if (bottomPanelPx > 0) bottomPanelPx + (70 * density).toInt() else (340 * density).toInt()
         val bottom = wanted.coerceAtMost((map.height * 0.65f).toInt() - top).coerceAtLeast((120 * density).toInt())
-        CameraUpdateFactory.newLatLngBounds(bounds, (40 * density).toInt(), top, (40 * density).toInt(), bottom)
+        intArrayOf((40 * density).toInt(), top, (40 * density).toInt(), bottom)
     }
-    map.animateCamera(update)
+    smoothFit(map, bounds, pads)
 }
 
 @SuppressLint("MissingPermission")

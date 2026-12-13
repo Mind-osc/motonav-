@@ -84,6 +84,21 @@ object MapStyles {
     }
 
     /**
+     * Όρια (δήμων, περιφερειών, χωρών) μόνο στη στεριά: τα κομμάτια μέσα στη θάλασσα (maritime = 1)
+     * κρύβονται, γιατί στην οδήγηση δεν λένε τίποτα και γεμίζουν τη θάλασσα με γραμμές γύρω από τα νησιά.
+     */
+    fun hideSeaBorders(style: Style) {
+        val land = Expression.neq(Expression.get("maritime"), Expression.literal(1))
+        style.layers.forEach { l ->
+            if (l !is org.maplibre.android.style.layers.LineLayer || l.sourceLayer != "boundary") return@forEach
+            val old = l.filter
+            if (old?.toString()?.contains("maritime") == true) return@forEach
+            runCatching { l.setFilter(if (old == null) land else Expression.all(old, land)) }
+                .onFailure { runCatching { l.setProperties(PropertyFactory.lineOpacity(Expression.switchCase(Expression.eq(Expression.get("maritime"), Expression.literal(1)), Expression.literal(0f), Expression.literal(1f)))) } }
+        }
+    }
+
+    /**
      * Κτίρια σε κάθε στυλ: 0 κρυφά, 1 επίπεδα (χωρίς ύψος), 2 όπως τα έχει το στυλ (+ 3D).
      * Πιάνει όσα στρώματα διαβάζουν το source-layer "building".
      */

@@ -24,10 +24,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.LocationOn
@@ -132,6 +138,14 @@ fun SearchScreen(
     onMapResults: (List<Place>) -> Unit = {},
     /** Πάτημα στον χάρτη με αποτελέσματα κατηγορίας: κλείνει το φύλλο και μένουν τα σημεία στον χάρτη (όνομα, λίστα). */
     onBrowseMap: (String, List<Place>) -> Unit = { _, _ -> },
+    /** Η λίστα της κατηγορίας άνοιξε (true) ή έμεινε μόνο το βελάκι (false): ο χάρτης κρατάει χώρο ανάλογα. */
+    onCategoryList: (Boolean) -> Unit = {},
+    /** Δικές σου συντομεύσεις (όνομα + εικονίδιο) στην κάτω σειρά, μετά το Σπίτι / Δουλειά. */
+    shortcuts: List<Place> = emptyList(),
+    onAddShortcut: (Place) -> Unit = {},
+    onRemoveShortcut: (Place) -> Unit = {},
+    onClearHistory: () -> Unit = {},
+    onClearRecents: () -> Unit = {},
 ) {
     val c = LocalAppColors.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -162,6 +176,11 @@ fun SearchScreen(
     var selectedText by remember { mutableStateOf("") }
     var voiceError by remember { mutableStateOf<String?>(null) }
     var editSaved by remember { mutableStateOf<String?>(null) }
+    var editShortcut by remember { mutableStateOf<Place?>(null) }
+    var addShortcutFor by remember { mutableStateOf<Place?>(null) }
+    var loopOpen by remember { mutableStateOf(false) }
+    // Κατηγορία (π.χ. Βενζίνη): πρώτα ο χάρτης με τον κύκλο και τις καρφίτσες· η λίστα ανοίγει με το βελάκι.
+    var catListOpen by remember { mutableStateOf(false) }
     val fieldInteraction = remember { MutableInteractionSource() }
 
     val choose: (Place) -> Unit = { place ->
@@ -360,11 +379,14 @@ fun SearchScreen(
 
                 // ---- Πάνω μέρος: αποτελέσματα / επιλογή / πρόσφατα (με όριο ύψους, για να φαίνεται ο χάρτης)
                 val maxList = if (imeOpen) screenH * 0.32f else screenH * 0.5f
-                selected?.let { place -> SelectedCard(place, near, stopMode, home, work, favorites, onPick, onSetHome, onSetWork, onToggleFavorite) {
+                selected?.let { place -> SelectedCard(place, near, stopMode, home, work, favorites, onPick, onSetHome, onSetWork, onToggleFavorite, onShortcut = { addShortcutFor = place }) {
                     selected = null
                     if (!moving) { runCatching { focus.requestFocus() }; keyboard?.show() }
                 } }
                 voiceError?.let { Hint(it) }
+                addShortcutFor?.let { p ->
+                    AddShortcutDialog(p, onSave = { onAddShortcut(it); addShortcutFor = null; selected = null }, onDismiss = { addShortcutFor = null })
+                }
                 if (stopMode) Hint(tr("Διάλεξε ενδιάμεση στάση."))
                 when {
                     loading -> Hint(tr("Ψάχνω…"))
@@ -393,7 +415,25 @@ fun SearchScreen(
                             app.motonav.search.PlaceParsers.normalize(p.name + " " + p.detail).contains(nq)
                     }.take(2)
                 } else emptyList()
-                if (selected == null && !idle && (results.isNotEmpty() || past.isNotEmpty())) {
+                LaunchedEffect(category) { catListOpen = false }
+                LaunchedEffect(catListOpen, category) { onCategoryList(category != null && catListOpen) }
+                if (selected == null && category != null && results.isNotEmpty()) {
+                    // Βελάκι: ανοίγει / κλείνει τη λίστα (ο χάρτης με τον κύκλο μένει ορατός από πάνω).
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).clickable { catListOpen = !catListOpen }.padding(vertical = Space.sm),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            if (catListOpen) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                            contentDescription = if (catListOpen) tr("Κρύψε τη λίστα") else tr("Δείξε τη λίστα"),
+                            tint = c.accent,
+                            modifier = Modifier.size(28.dp),
+                        )
+                        Text(trf("{0} αποτελέσματα", results.size), style = MotoType.label, color = c.base.textMuted)
+                    }
+                }
+                if (selected == null && !idle && (results.isNotEmpty() || past.isNotEmpty()) && (category == null || catListOpen)) {
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = maxList)) {
                         items(past, key = { "past|${it.lat}|${it.lon}" }) { place ->
                             PlaceRow(place, near, modifier = Modifier.animateItem(), icon = ImageVector.vectorResource(R.drawable.ic_history)) { onPick(place) }
@@ -407,18 +447,7 @@ fun SearchScreen(
                 // Χωρίς πληκτρολόγιο: βόλτα, κατηγορίες, αγαπημένα, πρόσφατα.
                 if (idle && !imeOpen) {
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = maxList)) {
-                        if (!stopMode) item {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs), contentPadding = PaddingValues(vertical = Space.xs)) {
-                                item { Text(tr("Βόλτα"), style = MotoType.label, color = c.base.textMuted, modifier = Modifier.padding(end = Space.xs, top = 10.dp)) }
-                                items(listOf(1, 2, 3, 4)) { h -> Chip(if (h == 1) tr("1 ώρα") else trf("{0} ώρες", h), onClick = { onLoop(h) }) }
-                            }
-                        }
-                        item {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs), contentPadding = PaddingValues(vertical = Space.xs)) {
-                                item { Chip(if (photoBusy) tr("📷 …") else tr("📷 Από φωτογραφία"), onClick = pickPhoto) }
-                                items(Category.entries) { cat -> Chip(cat.label, selected = category == cat, onClick = { query = ""; category = cat }) }
-                            }
-                        }
+                        // Βόλτα, φωτογραφία και κατηγορίες είναι πια μικρά κουμπιά στην κάτω σειρά (πιο καθαρό εδώ πάνω).
                         if (!stopMode && savedRoutes.isNotEmpty()) {
                             item { Section(tr("Αποθηκευμένες διαδρομές")) }
                             items(savedRoutes, key = { "saved|${it.id}" }) { r ->
@@ -430,7 +459,7 @@ fun SearchScreen(
                             }
                         }
                         if (!stopMode && history.isNotEmpty()) {
-                            item { Section(tr("Πρόσφατες διαδρομές")) }
+                            item { Section(tr("Πρόσφατες διαδρομές"), onClear = onClearHistory) }
                             items(history.take(5)) { h ->
                                 val label = h.name ?: String.format(java.util.Locale.US, "%.4f, %.4f", h.dest.lat, h.dest.lon)
                                 val type = when (h.type) {
@@ -458,7 +487,7 @@ fun SearchScreen(
                             }
                         }
                         if (recents.isNotEmpty()) {
-                            item { Section(tr("Πρόσφατα")) }
+                            item { Section(tr("Πρόσφατα"), onClear = onClearRecents) }
                             // Πρόσφατο: ένα πάτημα και βγαίνει κατευθείαν η διαδρομή (χωρίς «Πάμε»).
                             items(recents) { place -> PlaceRow(place, near) { onPick(place) } }
                         }
@@ -466,11 +495,7 @@ fun SearchScreen(
                 }
                 // Κατηγορία ανοιχτή: οι κατηγορίες μένουν για να αλλάξεις.
                 if (category != null) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        items(Category.entries) { cat ->
-                            Chip(cat.label, selected = category == cat, onClick = { query = ""; category = if (category == cat) null else cat })
-                        }
-                    }
+                    Hint(category!!.label)
                     RadiusSlider(Modifier.fillMaxWidth())
                 }
 
@@ -541,20 +566,59 @@ fun SearchScreen(
                     }
                 }
                 if (selected == null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.fillMaxWidth()) {
-                        listOf(Triple(tr("Σπίτι"), home, Icons.Filled.Home), Triple(tr("Δουλειά"), work, Icons.Filled.Place)).forEach { (label, place, icon) ->
-                            Chip(
-                                text = label,
-                                icon = icon,
-                                dim = place == null,
-                                onClick = {
-                                    if (place != null) onPick(place.copy(name = label))
-                                    else voiceError = trf("Για να ορίσεις «{0}»: ψάξε τη διεύθυνση, πάτα την και μετά «{1}».", label, label)
-                                },
-                                // Παρατεταμένο πάτημα: αλλαγή ή σβήσιμο.
-                                onLongClick = { if (place != null) editSaved = label },
-                                modifier = Modifier.weight(1f),
-                            )
+                    // Βόλτα: οι ώρες βγαίνουν μόνο όταν πατήσεις το κουμπί της.
+                    if (loopOpen && !stopMode) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.fillMaxWidth()) {
+                            listOf(1, 2, 3, 4).forEach { h ->
+                                Chip(if (h == 1) tr("1 ώρα") else trf("{0} ώρες", h), onClick = { loopOpen = false; onLoop(h) }, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    // Κάτω σειρά: μόνο εικονίδια, από αριστερά· το «＋» πάντα δεξιά.
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.weight(1f)) {
+                            listOf(Triple(tr("Σπίτι"), home, Icons.Filled.Home), Triple(tr("Δουλειά"), work, Icons.Filled.Place)).forEach { (label, place, icon) ->
+                                item(key = "fixed|$label") {
+                                    IconSquare(
+                                        label = label,
+                                        icon = { Icon(icon, contentDescription = label, tint = if (place == null) c.base.textMuted else c.accent, modifier = Modifier.size(22.dp)) },
+                                        onClick = {
+                                            if (place != null) onPick(place.copy(name = label))
+                                            else voiceError = trf("Για να ορίσεις «{0}»: ψάξε τη διεύθυνση, πάτα την και μετά «{1}».", label, label)
+                                        },
+                                        // Παρατεταμένο πάτημα: αλλαγή ή σβήσιμο.
+                                        onLongClick = { if (place != null) editSaved = label else voiceError = label },
+                                    )
+                                }
+                            }
+                            if (!stopMode) items(shortcuts, key = { "sc|${it.name}|${it.lat}|${it.lon}" }) { sc ->
+                                IconSquare(
+                                    label = sc.name,
+                                    icon = { ShortcutIcon(sc.kind) },
+                                    onClick = { onPick(sc.copy(kind = "")) },
+                                    onLongClick = { editShortcut = sc },
+                                )
+                            }
+                            if (!stopMode) item(key = "loop") {
+                                IconSquare(tr("Βόλτα"), { SquareIcon(R.drawable.ic_md_loop) }, selected = loopOpen, onClick = { loopOpen = !loopOpen }, onLongClick = { voiceError = tr("Βόλτα: κυκλική διαδρομή από εδώ") })
+                            }
+                            item(key = "photo") {
+                                IconSquare(tr("Από φωτογραφία"), { if (photoBusy) Text("…", fontSize = 20.sp, color = c.accent) else SquareIcon(R.drawable.ic_md_photo_camera) }, onClick = pickPhoto, onLongClick = { voiceError = tr("Από φωτογραφία") })
+                            }
+                            items(Category.entries, key = { "cat|${it.name}" }) { cat ->
+                                IconSquare(cat.label, { SquareIcon(categoryIcon(cat)) }, selected = category == cat,
+                                    onClick = { query = ""; category = if (category == cat) null else cat },
+                                    onLongClick = { voiceError = cat.label })
+                            }
+                        }
+                        if (!stopMode) IconSquare(tr("Νέα συντόμευση"), { Icon(Icons.Filled.Add, contentDescription = null, tint = c.accent, modifier = Modifier.size(22.dp)) },
+                            onClick = { voiceError = tr("Νέα συντόμευση: ψάξε τη διεύθυνση, πάτα την και μετά «＋».") })
+                    }
+                    editShortcut?.let { sc ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                            Text(sc.name, style = MotoType.label, color = c.base.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Chip(tr("Σβήσε"), onClick = { onRemoveShortcut(sc); editShortcut = null })
+                            Chip(tr("Άκυρο"), onClick = { editShortcut = null })
                         }
                     }
                     editSaved?.let { label ->
@@ -587,6 +651,7 @@ private fun SelectedCard(
     onSetHome: (Place) -> Unit,
     onSetWork: (Place) -> Unit,
     onToggleFavorite: (Place) -> Unit,
+    onShortcut: () -> Unit = {},
     onEdit: () -> Unit,
 ) {
     val c = LocalAppColors.current
@@ -603,6 +668,7 @@ private fun SelectedCard(
             Chip(tr("Σπίτι"), selected = home?.latLon == place.latLon, onClick = { onSetHome(place) })
             Chip(tr("Δουλειά"), selected = work?.latLon == place.latLon, onClick = { onSetWork(place) })
             Chip(if (isFav) "★" else "☆", selected = isFav, onClick = { onToggleFavorite(place) })
+            if (!stopMode) Chip("＋", onClick = onShortcut)
             Spacer(Modifier.weight(1f))
             Chip(tr("Διόρθωση"), onClick = onEdit)
         }
@@ -651,10 +717,108 @@ private fun Chip(
 }
 
 @Composable
-private fun Section(text: String) {
+private fun Section(text: String, onClear: (() -> Unit)? = null) {
     val c = LocalAppColors.current
-    Text(text, style = MotoType.label, color = c.base.textMuted, modifier = Modifier.padding(top = Space.sm, bottom = 2.dp))
+    Row(Modifier.fillMaxWidth().padding(top = Space.sm, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MotoType.label, color = c.base.textMuted, modifier = Modifier.weight(1f))
+        // Μικρό «Εκκαθάριση»: δεύτερο πάτημα για επιβεβαίωση (να μη σβηστούν κατά λάθος).
+        if (onClear != null) {
+            var armed by remember { mutableStateOf(false) }
+            LaunchedEffect(armed) { if (armed) { kotlinx.coroutines.delay(3000); armed = false } }
+            Text(
+                if (armed) tr("Σίγουρα;") else tr("Εκκαθάριση"),
+                style = MotoType.label.copy(fontSize = 12.sp),
+                color = if (armed) c.base.danger else c.accent,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { if (armed) { armed = false; onClear() } else armed = true }.padding(horizontal = Space.sm, vertical = 2.dp),
+            )
+        }
+    }
 }
+
+/** Τετράγωνο κουμπί μόνο με εικονίδιο (ίδιο μέγεθος όλα, ίδιο κενό). Κράτημα: το όνομα ή επεξεργασία. */
+@Composable
+private fun IconSquare(
+    label: String,
+    icon: @Composable () -> Unit,
+    onClick: () -> Unit,
+    selected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val c = LocalAppColors.current
+    val shape = RoundedCornerShape(Radius.md)
+    Surface(
+        shape = shape,
+        color = if (selected) c.accent.copy(alpha = 0.18f) else c.base.surface2,
+        border = BorderStroke(1.dp, if (selected) c.accent else c.outline.copy(alpha = 0.5f)),
+        modifier = Modifier.size(48.dp).clip(shape)
+            .semantics { contentDescription = label }
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        Box(contentAlignment = Alignment.Center) { icon() }
+    }
+}
+
+/** Μονόχρωμα εικονίδια (Material, γεμάτα) για τις κατηγορίες: ίδια οικογένεια με Σπίτι / Δουλειά. */
+internal fun categoryIcon(cat: Category): Int = when (cat) {
+    Category.FUEL -> R.drawable.ic_md_local_gas_station
+    Category.FOOD -> R.drawable.ic_md_restaurant
+    Category.CAFE -> R.drawable.ic_md_local_cafe
+    Category.GARAGE -> R.drawable.ic_md_build
+    Category.LODGING -> R.drawable.ic_md_hotel
+    Category.VIEW -> R.drawable.ic_md_landscape
+    Category.WATER -> R.drawable.ic_md_water_drop
+    Category.MOTO -> R.drawable.ic_md_two_wheeler
+    Category.WASH -> R.drawable.ic_md_local_car_wash
+}
+
+/** Εικονίδιο της κάτω σειράς: 22dp, στο χρώμα της εφαρμογής (όπως Σπίτι / Δουλειά). */
+@Composable
+private fun SquareIcon(res: Int, tint: androidx.compose.ui.graphics.Color = LocalAppColors.current.accent) =
+    Icon(ImageVector.vectorResource(res), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+
+/** Εικονίδιο συντόμευσης: όνομα από τη λίστα, ή (παλιές συντομεύσεις) emoji. */
+@Composable
+private fun ShortcutIcon(kind: String) {
+    val res = SHORTCUT_ICONS.firstOrNull { it.first == kind }?.second
+    if (res != null) SquareIcon(res) else Text(kind.ifBlank { "⭐" }, fontSize = 20.sp)
+}
+
+/** Νέα συντόμευση: όνομα και εικονίδιο για το σημείο που διάλεξες. */
+@Composable
+private fun AddShortcutDialog(place: Place, onSave: (Place) -> Unit, onDismiss: () -> Unit) {
+    val c = LocalAppColors.current
+    var title by remember { mutableStateOf(place.name.take(24)) }
+    var emoji by remember { mutableStateOf(SHORTCUT_ICONS.first().first) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Νέα συντόμευση")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                androidx.compose.material3.OutlinedTextField(value = title, onValueChange = { title = it.take(24) }, singleLine = true, label = { Text(tr("Όνομα")) })
+                SHORTCUT_ICONS.chunked(6).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        row.forEach { e ->
+                            IconSquare(e.first, { SquareIcon(e.second) }, selected = emoji == e.first, onClick = { emoji = e.first })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onSave(place.copy(name = title.ifBlank { place.name }, kind = emoji, detail = "")) }, enabled = title.isNotBlank()) {
+                Text(tr("Αποθήκευση"), color = c.accent)
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr("Άκυρο"), color = c.base.textMuted) } },
+    )
+}
+
+private val SHORTCUT_ICONS = listOf(
+    "star" to R.drawable.ic_md_star, "moto" to R.drawable.ic_md_two_wheeler, "fuel" to R.drawable.ic_md_local_gas_station,
+    "cafe" to R.drawable.ic_md_local_cafe, "food" to R.drawable.ic_md_restaurant, "mountain" to R.drawable.ic_md_landscape,
+    "beach" to R.drawable.ic_md_beach_access, "garage" to R.drawable.ic_md_build, "friends" to R.drawable.ic_md_groups,
+    "party" to R.drawable.ic_md_celebration, "shop" to R.drawable.ic_md_shopping_cart, "gym" to R.drawable.ic_md_fitness_center,
+)
 
 @Composable
 private fun ListSection(name: String, color: Int) {

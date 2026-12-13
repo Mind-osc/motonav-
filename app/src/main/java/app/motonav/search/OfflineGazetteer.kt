@@ -108,7 +108,7 @@ object OfflineGazetteer {
             .map { it to Geo.distance(near, LatLon(it.lat, it.lon)) }
             .filter { it.second <= radiusM }
             .sortedBy { it.second }
-            .take(60)
+            .take(300)
             .map { (p, _) -> Place(p.name.ifBlank { cat.fallbackName }, if (p.name.isBlank()) "" else cat.fallbackName, p.lat, p.lon, p.kind) }
             .toList()
     }

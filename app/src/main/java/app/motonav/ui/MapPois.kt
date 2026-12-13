@@ -94,7 +94,8 @@ object MapPois {
                 if (style.getLayer(below) != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
             }
             style.getLayer(id)?.setProperties(
-                PropertyFactory.visibility(if (cat.id in shown && !navigating) Property.VISIBLE else Property.NONE),
+                // Και στην πλοήγηση (όπως στο Sygic): πατιούνται για στάση ή νέα διαδρομή.
+                PropertyFactory.visibility(if (cat.id in shown) Property.VISIBLE else Property.NONE),
                 PropertyFactory.textColor(textColor),
                 PropertyFactory.textHaloColor(haloColor),
             )

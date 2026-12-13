@@ -18,6 +18,9 @@ android {
 
     defaultConfig {
         applicationId = "app.motonav"
+        manifestPlaceholders["appLabel"] = "Streetwolf"
+        // Η μηχανή χάρτη με 3D έδαφος υπάρχει μόνο για arm64 (η κανονική για όλα τα κινητά).
+        if (file("libs/maplibre.aar").exists()) ndk { abiFilters += "arm64-v8a" }
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
@@ -84,9 +87,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    // Ό,τι διαφέρει ανάμεσα στις δύο μηχανές χάρτη (3D έδαφος κ.λπ.): app/src/engine3d ή app/src/engineClassic.
+    sourceSets["main"].java.srcDir(if (file("libs/maplibre.aar").exists()) "src/engine3d/java" else "src/engineClassic/java")
     buildFeatures {
         compose = true
         aidl = true
@@ -114,7 +116,24 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
-    implementation("org.maplibre.gl:android-sdk:11.8.0")
+    // Μηχανή χάρτη: η κανονική, σταθερή MapLibre. Μόνο η δοκιμαστική «Streetwolf 3D» (branch terrain3d) βάζει
+    // τη δική μας μηχανή με 3D έδαφος στο app/libs/maplibre.aar (βλ. .github/workflows/engine.yml).
+    val engineAar = file("libs/maplibre.aar")
+    if (engineAar.exists()) {
+        implementation(files(engineAar))
+        // Ό,τι τραβάει μαζί της η MapLibre (το .aar δεν τα φέρνει μόνο του).
+        implementation("org.maplibre.gl:android-sdk-geojson:6.0.1")
+        implementation("org.maplibre.gl:maplibre-android-gestures:0.0.4")
+        implementation("org.maplibre.gl:android-sdk-turf:6.0.1")
+        implementation("androidx.annotation:annotation:1.8.2")
+        implementation("androidx.fragment:fragment:1.8.9")
+        implementation("androidx.interpolator:interpolator:1.0.0")
+        implementation("com.squareup.okhttp3:okhttp:4.12.0")
+        implementation("com.jakewharton.timber:timber:5.0.1")
+        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    } else {
+        implementation("org.maplibre.gl:android-sdk:11.8.0")
+    }
     // Android Auto (Car App Library): app για τα πρότυπα, app-projected για την προβολή από το κινητό.
     implementation("androidx.car.app:app:1.4.0")
     implementation("androidx.car.app:app-projected:1.4.0")
@@ -130,4 +149,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Το org.json του Android είναι «άδειο» στα unit tests. Αυτή είναι η κανονική υλοποίηση.
     testImplementation("org.json:json:20240303")
+}
+
+// Kotlin 2.3 (όπως η μηχανή χάρτη 3D).
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
