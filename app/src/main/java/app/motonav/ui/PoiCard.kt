@@ -86,7 +86,7 @@ object PoiTap {
     private const val LAYER = "moto-poi-selected-layer"
     private const val IMG = "moto-poi-selected-img"
 
-    /** Το σημείο που διάλεξες μεγαλώνει πάνω στον χάρτη (σκούρο τετράγωνο με το εικονίδιο, όπως στο Sygic). */
+    /** Το σημείο που διάλεξες μεγαλώνει πάνω στον χάρτη (σκούρο τετράγωνο με το εικονίδιο). */
     fun highlight(style: Style, poi: TappedPoi?, density: Float) {
         if (style.getSource(SRC) == null) style.addSource(GeoJsonSource(SRC))
         if (style.getLayer(LAYER) == null) {
