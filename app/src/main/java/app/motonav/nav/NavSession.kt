@@ -616,6 +616,7 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
         tripDoneM = 0.0
         announcer.reset()
         arrived = false
+        arrivedAt = null
         navigating = true
         app.motonav.CrashLog.note("πλοήγηση start")
         NavBus.navigating.value = true
@@ -791,6 +792,8 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
         state = s
         if (s.arrived) {
             announcer.arrived()
+            arrivedAt = destination
+            arrivedName = destinationName
             stop()
             arrived = true
             route = null
@@ -1051,6 +1054,10 @@ class NavSession(context: Context, private val scope: CoroutineScope) {
         val gain = nowS - best.durationS
         if (route === r && gain >= 180.0 && overlap(best, remainingPts) < 0.8) offer(best to gain)
     }
+
+    /** Ο προορισμός που μόλις έφτασες (για τη διεύθυνση κάτω από την κουκκίδα). null όταν ξεκινήσεις/φύγεις. */
+    var arrivedAt by mutableStateOf<LatLon?>(null)
+    var arrivedName by mutableStateOf<String?>(null)
 
     /** Το «Έφτασες!» φεύγει μετά από λίγο. */
     fun clearArrived() {

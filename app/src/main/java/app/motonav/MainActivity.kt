@@ -268,7 +268,7 @@ class MainActivity : ComponentActivity() {
                     // Γυάλινο στυλ: οι οθόνες πάνω από τον χάρτη παίρνουν θολό, κορεσμένο χάρτη από πίσω.
                     Box(Modifier.fillMaxSize().then(with(app.motonav.ui.theme.Glass) { Modifier.glassHost(drawMap = false, hasContent = !inPip && (showSettings || showGroup || showBookmarks || showPlanner || showOffline || showTrips || showOnboarding || offlineNext != null), level = 1) })) {
                     androidx.compose.runtime.CompositionLocalProvider(app.motonav.ui.theme.Glass.LocalLevel provides 1) {
-                    if (showSettings && !inPip) {
+                    if (showSettings && !inPip) { app.motonav.ui.Covered(showGroup || showBookmarks || showPlanner || showOffline || showTrips || showOnboarding || offlineNext != null) {
                         SettingsScreen(
                             display = display,
                             onDisplayChange = { d -> scope.launch { repo.saveDisplay(d) } },
@@ -287,8 +287,8 @@ class MainActivity : ComponentActivity() {
                             onOpenMapOptions = { showSettings = false; app.motonav.ui.MapOptionsUi.open = true },
                             onBack = { showSettings = false },
                         )
-                    }
-                    if (showGroup && !inPip) {
+                    } }
+                    if (showGroup && !inPip) { app.motonav.ui.Covered(showBookmarks || showPlanner || showOffline || showTrips || showOnboarding || offlineNext != null) {
                         val ctx = this@MainActivity
                         app.motonav.ui.GroupScreen(
                             onScan = {
@@ -302,8 +302,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { showGroup = false },
                         )
-                    }
-                    if (showBookmarks && !inPip) {
+                    } }
+                    if (showBookmarks && !inPip) { app.motonav.ui.Covered(showPlanner || showOffline || showTrips || showOnboarding || offlineNext != null) {
                         app.motonav.ui.BookmarksScreen(
                             onGo = { p ->
                                 app.motonav.car.CarBridge.phoneSession?.pick(p.latLon, p.name)
@@ -319,8 +319,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onEditRoute = { r -> plannerEdit = r.id; showPlanner = true; showBookmarks = false },
                         )
-                    }
-                    if (showPlanner && !inPip) {
+                    } }
+                    if (showPlanner && !inPip) { app.motonav.ui.Covered(showOffline || showTrips || showOnboarding || offlineNext != null) {
                         androidx.compose.runtime.key(plannerEdit) {
                             app.motonav.ui.PlannerScreen(
                                 tomtomKey = display.tomtomKey,
@@ -334,11 +334,11 @@ class MainActivity : ComponentActivity() {
                                 onBack = { showPlanner = false },
                             )
                         }
-                    }
-                    if (showOffline && !inPip) {
+                    } }
+                    if (showOffline && !inPip) { app.motonav.ui.Covered(showTrips || showOnboarding || offlineNext != null) {
                         app.motonav.ui.OfflineMapsScreen(onBack = { showOffline = false })
-                    }
-                    if (showTrips && !inPip) {
+                    } }
+                    if (showTrips && !inPip) { app.motonav.ui.Covered(showOnboarding || offlineNext != null) {
                         TripLogScreen(
                             onShowOnMap = { pts ->
                                 shownTrack = pts
@@ -347,9 +347,9 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { showTrips = false },
                         )
-                    }
+                    } }
                     // Οδηγός πρώτης χρήσης (νέα εγκατάσταση ή από τις Ρυθμίσεις).
-                    if (showOnboarding && !inPip) {
+                    if (showOnboarding && !inPip) { app.motonav.ui.Covered(offlineNext != null) {
                         BackHandler { showOnboarding = false; app.motonav.ui.Onboarding.markDone(ctxApp) }
                         app.motonav.ui.OnboardingScreen(
                             display = display,
@@ -359,7 +359,7 @@ class MainActivity : ComponentActivity() {
                             onOpenOffline = { next -> offlineNext = next },
                             onDone = { showOnboarding = false; app.motonav.ui.Onboarding.markDone(ctxApp) },
                         )
-                    }
+                    } }
                     // Χάρτες ανοιγμένοι από τον οδηγό: από πάνω του, με «Επόμενο» που συνεχίζει τον οδηγό.
                     offlineNext?.let { next ->
                         BackHandler { offlineNext = null }

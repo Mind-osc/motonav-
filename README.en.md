@@ -189,7 +189,7 @@ Settings → More → **Backup** → «Save backup». On the new phone: «Restor
 ### Ride log and backup
 - Every ride is recorded: kilometres, time, average/top speed, max lean left/right, elevation, climb. Show on the map, share GPX.
 - **Recording without navigation too**, with **pause** (e.g. at the café).
-- **Saved routes**: at the end of every ride «Save?» with a name (the whole track from the start). Ride them again from search → «Saved routes», on exactly the same roads, **from wherever you are**: it takes you to its nearest point (ahead) and brings you back onto it if you leave. Rename/delete: Settings → My stuff → Bookmarks and routes.
+- **Saved routes**: at the end of every ride «Save?» with a name (the whole track from the start). When you arrive, the destination's address (e.g. «Syngrou 256») shows under your dot. Ride them again from search → «Saved routes», on exactly the same roads, **from wherever you are**: it takes you to its nearest point (ahead) and brings you back onto it if you leave. Rename/delete: Settings → My stuff → Bookmarks and routes.
 - **Backup** of everything in one file, restore with one tap.
 
 ## Buy me a coffee ☕

@@ -2,6 +2,7 @@ package app.motonav.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -93,6 +94,7 @@ fun SaveRoutePrompt(session: NavSession, modifier: Modifier = Modifier) {
     val c = LocalAppColors.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var name by androidx.compose.runtime.remember(p) { androidx.compose.runtime.mutableStateOf(p.suggested) }
+    // Μαζεμένη κάρτα (αριστερά, στη μέση της οθόνης): τίτλος, όνομα σε μία γραμμή, ✓ / ✕. Ίδιο κενό (Space.sm) παντού.
     Surface(
         shape = RoundedCornerShape(Radius.lg),
         color = c.base.surface,
@@ -100,27 +102,35 @@ fun SaveRoutePrompt(session: NavSession, modifier: Modifier = Modifier) {
         modifier = modifier,
     ) {
         androidx.compose.foundation.layout.Column(
-            Modifier.padding(Space.md),
+            Modifier.padding(Space.sm),
             verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             Text(
-                tr("Αποθήκευση της διαδρομής που έκανες; (") + String.format(java.util.Locale("el", "GR"), "%.1f km", p.lengthM / 1000) + ")",
-                style = MotoType.body,
+                tr("Αποθήκευση διαδρομής;") + " · " + String.format(java.util.Locale("el", "GR"), "%.1f km", p.lengthM / 1000),
+                style = MotoType.label,
                 color = c.base.text,
             )
-            androidx.compose.material3.OutlinedTextField(
+            androidx.compose.foundation.text.BasicTextField(
                 value = name,
                 onValueChange = { name = it.take(40) },
                 singleLine = true,
-                shape = RoundedCornerShape(Radius.md),
+                textStyle = MotoType.label.copy(color = c.base.text),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
                 modifier = Modifier.fillMaxWidth(),
+                decorationBox = { inner ->
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .border(1.dp, c.base.borderInput, RoundedCornerShape(Radius.md))
+                            .padding(horizontal = Space.sm, vertical = Space.sm),
+                    ) { inner() }
+                },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.fillMaxWidth()) {
-                TextChoice(tr("Αποθήκευση"), selected = true, onClick = {
+                TextChoice("✓", selected = true, onClick = {
                     app.motonav.trips.SavedRoutes.saveFromGpx(context, p.gpx, name, p.lengthM)
                     session.savePrompt = null
                 }, modifier = Modifier.weight(1f))
-                TextChoice(tr("Όχι"), selected = false, onClick = { session.savePrompt = null }, modifier = Modifier.weight(1f))
+                TextChoice("✕", selected = false, onClick = { session.savePrompt = null }, modifier = Modifier.weight(1f))
             }
         }
     }

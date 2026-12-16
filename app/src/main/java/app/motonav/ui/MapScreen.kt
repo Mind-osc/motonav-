@@ -1074,6 +1074,30 @@ fun MapScreen(
                 session.clearArrived()
             }
         }
+        // Μόλις φτάσεις: η διεύθυνση του προορισμού κάτω από την κουκκίδα (π.χ. «Συγγρού 256»), για να ξέρεις ποιο νούμερο είναι.
+        // Μένει ώσπου να απομακρυνθείς ~80 m ή να ξεκινήσεις νέα πλοήγηση.
+        var arrivalText by remember { mutableStateOf<String?>(null) }
+        var arrivalPos by remember { mutableStateOf<Location?>(null) }
+        LaunchedEffect(session.arrivedAt) {
+            val dest = session.arrivedAt
+            if (dest == null) { arrivalText = null; arrivalPos = null; return@LaunchedEffect }
+            arrivalPos = shownLoc?.let { Location(it) }
+            val name = session.arrivedName?.trim()?.takeIf { it.isNotBlank() }
+            arrivalText = name
+            val addr = runCatching { app.motonav.search.PlaceSearch().reverse(dest) }.getOrNull()?.trim()
+            arrivalText = listOfNotNull(name, addr?.takeIf { it.isNotBlank() && (name == null || !name.contains(it.substringBefore(","))) })
+                .joinToString("\n").ifBlank { null }
+        }
+        LaunchedEffect(shownLoc) {
+            val at = arrivalPos ?: return@LaunchedEffect
+            val now = shownLoc ?: return@LaunchedEffect
+            if (at.distanceTo(now) > 80f) session.arrivedAt = null
+        }
+        LaunchedEffect(style, arrivalText, arrivalPos, c) {
+            val s = style ?: return@LaunchedEffect
+            val pos = arrivalPos
+            runCatching { ArrivalLabel.set(s, pos?.latitude, pos?.longitude, arrivalText, c.map.text.toArgb(), c.map.bg.toArgb()) }
+        }
         // Κλίση στο ημερολόγιο (μέγιστα).
         LaunchedEffect(instruments.leanDeg) {
             if (session.recording && !session.recordingPaused) session.recordLean(instruments.leanDeg)
@@ -1941,8 +1965,16 @@ fun MapScreen(
                             }
                         }
                     }
-                    if (!session.navigating) SaveRoutePrompt(session, Modifier.widthIn(max = 420.dp).padding(horizontal = Space.md))
                     if (!session.navigating) UpdatePill()
+                }
+            }
+            // «Αποθήκευση διαδρομής;»: μαζεμένη, αριστερά στη μέση της οθόνης (όχι πάνω στην ταμπέλα/στα κουμπιά πάνω).
+            if (!session.navigating && session.savePrompt != null && !pip) {
+                Box(
+                    Modifier.fillMaxSize().safeDrawingPadding().padding(start = Space.md),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    SaveRoutePrompt(session, Modifier.width(220.dp))
                 }
             }
             // Οι χάρτες MapTiler θέλουν ορατή αναφορά (όρος της δωρεάν χρήσης).
@@ -3766,6 +3798,8 @@ private fun showMyLocation(context: Context, map: MapLibreMap, style: Style, c: 
         .backgroundDrawable(R.drawable.puck_shadow)
         .backgroundTintColor(c.base.bg.copy(alpha = 0.55f).toArgb())
         .accuracyAlpha(0f)
+        // Χωρίς «παλιά θέση» (stale): σταματημένος, χωρίς νέα στίγματα, το βελάκι γινόταν γκρι/αόρατο.
+        .enableStaleState(false)
         .minZoomIconScale(0.75f)
         .maxZoomIconScale(1f)
         .elevation(0f)

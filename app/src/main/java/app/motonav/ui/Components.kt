@@ -1,5 +1,7 @@
 package app.motonav.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -125,4 +127,26 @@ fun ColorSwatch(
         contentAlignment = Alignment.Center,
         content = content,
     )
+}
+
+/**
+ * Οθόνη που έχει από πάνω της άλλη οθόνη: μένει ανοιχτή (κρατά κύλιση/σελίδα), αλλά δεν
+ * ζωγραφίζεται και δεν παίρνει αγγίγματα. Χωρίς αυτό, με το γυαλί (ημιδιάφανο φόντο)
+ * φαινόταν από κάτω, π.χ. οι Ρυθμίσεις πίσω από τους Σελιδοδείκτες.
+ */
+@androidx.compose.runtime.Composable
+fun Covered(covered: Boolean, content: @androidx.compose.runtime.Composable () -> Unit) {
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier
+            .graphicsLayer { alpha = if (covered) 0f else 1f }
+            .then(
+                if (covered) androidx.compose.ui.Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() }
+                    }
+                } else androidx.compose.ui.Modifier
+            ),
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(app.motonav.ui.theme.Glass.LocalHidden provides covered) { content() }
+    }
 }

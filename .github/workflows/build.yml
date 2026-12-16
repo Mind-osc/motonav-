@@ -113,9 +113,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Σημειώσεις: στα ελληνικά από το docs/release-notes.md (αν υπάρχει), αλλιώς το μήνυμα του commit.
+          # Σημειώσεις: το docs/release-notes.md ΜΟΝΟ αν άλλαξε σε αυτό το push (αλλιώς είναι παλιό κείμενο).
+          # Αυτόματη ενημέρωση δεδομένων (commit "data: …") → σταθερό κείμενο. Αλλιώς το μήνυμα του commit.
           # Χωρίς τις γραμμές υπογραφής (Co-Authored-By, Claude-Session).
-          if [ -s docs/release-notes.md ]; then cp docs/release-notes.md notes.txt; else git log -1 --pretty=%B > notes.txt; fi
+          MSG="$(git log -1 --pretty=%B)"
+          CHANGED=""
+          BEFORE="${{ github.event.before }}"
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            CHANGED="$(gh api "repos/${{ github.repository }}/compare/$BEFORE...${{ github.sha }}" -q '.files[].filename' 2>/dev/null | grep -x 'docs/release-notes.md' || true)"
+          fi
+          if [ -n "$CHANGED" ] && [ -s docs/release-notes.md ]; then cp docs/release-notes.md notes.txt
+          elif printf '%s' "$MSG" | head -1 | grep -q '^data:'; then
+            echo "• Ενημέρωση δεδομένων αναζήτησης χωρίς internet (σημεία, διασταυρώσεις, ταχυδρομικοί κώδικες). Καμία αλλαγή στην εφαρμογή." > notes.txt
+          else printf '%s\n' "$MSG" > notes.txt; fi
           grep -v -i -E '^(Co-Authored-By|Claude-Session):' notes.txt > notes2.txt || true
           mv notes2.txt notes.txt
           gh release create "build-${{ github.run_number }}" moto-nav.apk $(ls moto-nav-public.apk moto-nav-old-key.apk 2>/dev/null) \

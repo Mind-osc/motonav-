@@ -55,6 +55,12 @@ jobs:
           git commit -m "data: σημεία και διασταυρώσεις Ελλάδας για offline αναζήτηση"
           git pull --rebase origin main
           git push
+          # Το ίδιο και στο dev (αν υπάρχει), για να μη χωρίζουν οι κλάδοι.
+          if git ls-remote --exit-code --heads origin dev >/dev/null; then
+            R="+refs/heads/dev:refs/remotes/origin/dev +refs/heads/main:refs/remotes/origin/main"; git fetch -q --unshallow origin $R 2>/dev/null || git fetch -q origin $R
+            git checkout -q -B dev origin/dev && git merge -q --no-edit origin/main && git push origin dev || echo "dev: δεν ενημερώθηκε"
+            git checkout -q main || true
+          fi
           gh workflow run build.yml --ref main
         env:
           GH_TOKEN: ${{ github.token }}

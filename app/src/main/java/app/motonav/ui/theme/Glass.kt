@@ -86,6 +86,8 @@ object Glass {
      */
     val LocalLevel = androidx.compose.runtime.staticCompositionLocalOf { 0 }
     const val MAX_RECTS = 24
+    /** Οθόνη κρυμμένη κάτω από άλλη (βλ. Covered): τα γυαλιά της δεν λυγίζουν τον χάρτη, αλλιώς αφήνουν «σκιές». */
+    val LocalHidden = androidx.compose.runtime.compositionLocalOf { false }
 
     /** Σε κουμπιά/πάνελ: «εδώ είναι γυαλί με αυτή τη γωνία». */
     fun Modifier.liquid(corner: Dp): Modifier = composed {
@@ -94,6 +96,10 @@ object Glass {
         val r = with(LocalDensity.current) { corner.toPx() }
         val level = LocalLevel.current
         DisposableEffect(key) { onDispose { rects.remove(key) } }
+        if (LocalHidden.current) {
+            androidx.compose.runtime.SideEffect { rects.remove(key) }
+            return@composed this
+        }
         onGloballyPositioned { lc -> rects[key] = Triple(lc.boundsInRoot(), r, level) }
     }
 
