@@ -5819,7 +5819,6 @@ Zed	38.00668	23.72734	cafe
 	38.00683	23.71719	cafe
 Coffee Break	38.00685	23.7877	cafe
 	38.00686	23.73328	cafe
-Posto	38.00689	23.72788	cafe
 Dream team coffee	38.00692	23.73495	cafe
 Telescope	38.00695	23.65631	cafe
 Coffee Lab	38.00697	23.67447	cafe
@@ -5844,6 +5843,7 @@ Il Toto	38.00745	23.72211	cafe
 Coffee Lab	38.00754	23.71603	cafe
 Unite	38.00757	23.73597	cafe
 Smile Cafe bar	38.00771	23.78331	cafe
+Η Πλατεία	38.00782	23.72865	cafe
 Coffee Island	38.00782	23.73495	cafe
 L' Espresso	38.00784	23.73525	cafe
 Mango	38.00792	23.73524	cafe
@@ -5870,9 +5870,11 @@ Chain coffee company	38.00918	23.8533	cafe
 Hi Tea	38.00919	23.85885	cafe
 Ειρήνη	38.00929	23.73616	cafe
 Coffee Berry	38.00933	23.80679	cafe
+Casablanca	38.0094	23.73274	cafe
 Coffee Island	38.00951	23.85202	cafe
 Natives Psychiko	38.00956	23.78216	cafe
 Mon Post	38.00957	23.73597	cafe
+Nour	38.00967	23.7318	cafe
 Christine's Coffee	38.00969	23.73765	cafe
 	38.00973	21.33843	cafe
 Il Toto	38.00977	23.71235	cafe
@@ -6769,6 +6771,7 @@ Booksteps	38.08164	23.73921	cafe
 Si	38.08445	23.73559	cafe
 	38.08456	23.83153	cafe
 Ruca Casa Autentica	38.08554	23.98472	cafe
+Il Toto	38.08556	23.74829	cafe
 Χώρος Cafe	38.08577	23.98458	cafe
 Coffee Factory	38.0865	23.75045	cafe
 Cafe 17	38.08681	23.7455	cafe
@@ -11841,10 +11844,10 @@ Colazione	40.85095	25.87543	cafe
 Ο Σάκης	40.85159	25.82765	cafe
 	40.85165	25.88342	cafe
 Funky Cafe	40.85186	25.83105	cafe
-Bohème	40.85187	25.83009	cafe
 Ελενίδη	40.85189	25.82993	cafe
 Γεύση & Υγεία	40.85192	25.82962	cafe
 Coffee Island	40.85198	25.82937	cafe
+Bohème	40.8522	25.82895	cafe
 	40.85231	25.87796	cafe
 Joe	40.85277	25.87001	cafe
 Coco	40.85383	24.69671	cafe
@@ -12598,6 +12601,7 @@ Palouki	37.75333	21.30523	camp_site
 Camping Paradise	37.75766	21.30464	camp_site
 Kourouta	37.76505	21.29859	camp_site
 Κατασκήνωση Χριστιανικής Ένωσης Πύργου	37.7883	21.76289	camp_site
+Camping Evelina	37.7941	23.99541	camp_site
 Camping Βάρκιζας	37.80557	23.79948	camp_site
 	37.80688	21.23461	camp_site
 Camping Zante	37.8245	20.85042	camp_site
@@ -12645,6 +12649,7 @@ Kinderland	38.27961	23.8801	camp_site
 Tsolis Camp	38.32091	21.97211	camp_site
 Delphicamp	38.34406	22.37718	camp_site
 	38.34835	20.68503	camp_site
+Camping Milos	38.3913	23.77527	camp_site
 Ayannis	38.42312	22.4598	camp_site
 Δρω	38.43822	21.72446	camp_site
 Rafting	38.45392	21.70878	camp_site
@@ -12842,6 +12847,7 @@ Aigeas Camping	40.31693	23.0439	camp_site
 Αλυκές	40.32036	23.91569	camp_site
 Ouranoupoli	40.3389	23.97055	camp_site
 Ακτή Ρετζίκα	40.38257	22.92695	camp_site
+Camping Delphini	40.38959	23.89436	camp_site
 Hippie Family Camp	40.39639	25.60453	camp_site
 Κατασκηνώση Ζωοδόχου Πηγης	40.39812	22.08726	camp_site
 Προσκοπικό κέντρο Καστανιάς	40.39844	22.1186	camp_site
@@ -16211,6 +16217,7 @@ Platanos	38.27539	20.46365	drinking_water
 	38.28133	21.78789	drinking_water
 	38.2844	21.86197	drinking_water
 	38.28454	21.86061	drinking_water
+	38.28721	20.4572	drinking_water
 Πηγή	38.29565	21.8253	drinking_water
 	38.29844	26.07521	drinking_water
 	38.29924	21.7713	drinking_water
@@ -18832,6 +18839,7 @@ Church	41.26963	26.38249	drinking_water
 	41.30979	23.04777	drinking_water
 	41.30989	23.59276	drinking_water
 	41.31055	24.0631	drinking_water
+	41.31068	25.11664	drinking_water
 Νερό	41.31159	24.70706	drinking_water
 	41.31185	25.64722	drinking_water
 	41.313	25.71291	drinking_water
@@ -18840,6 +18848,7 @@ Church	41.26963	26.38249	drinking_water
 	41.31674	25.72638	drinking_water
 	41.31756	23.07682	drinking_water
 	41.31896	25.71845	drinking_water
+	41.32045	25.12234	drinking_water
 	41.32087	22.80459	drinking_water
 Νερό	41.32455	24.6823	drinking_water
 	41.32568	23.72961	drinking_water
@@ -20772,7 +20781,7 @@ McDonald's	37.99845	23.66557	fast_food
 Χοντρό Αλάτι	37.99907	23.77483	fast_food
 Ο Βαρδάρης	37.99939	23.73885	fast_food
 DL	37.99946	23.72304	fast_food
-Tasis	37.99961	23.73343	fast_food
+Tasis	37.99964	23.73346	fast_food
 Νύχτες Βαγδάτης	37.9998	23.72739	fast_food
 The Rolling Ume	37.99982	23.74279	fast_food
 Everest	38.00004	23.73314	fast_food
@@ -24960,7 +24969,7 @@ Shell	38.01006	23.71252	fuel
 AEGEAN	38.01013	23.74796	fuel
 BP	38.01013	23.75744	fuel
 AVIN	38.01015	23.8008	fuel
-REVOIL	38.01022	23.72922	fuel
+Revoil	38.01022	23.72922	fuel
 EKO	38.01068	23.80964	fuel
 BP	38.01071	21.33924	fuel
 AEGEAN	38.01081	23.33099	fuel
@@ -29741,6 +29750,7 @@ Anemos Tinos	37.5359	25.21127	guest_house
 	37.53989	25.16437	guest_house
 Stelios Cave House	37.54286	25.21979	guest_house
 Seaside Tinos	37.55274	25.13879	guest_house
+ξενώνας Μίγλαρη	37.55523	22.08008	guest_house
 Pension Aggesina	37.56493	22.80034	guest_house
 Aethra Boutique Rooms	37.56498	22.79764	guest_house
 Porto Bello	37.56499	22.79752	guest_house
@@ -30696,6 +30706,7 @@ Salty Olive Cabana	40.29364	23.6909	guest_house
 Villa Blue House	40.30346	23.09286	guest_house
 Το Αγριολούλουδο του Γράμμου	40.30569	20.77125	guest_house
 Ξενώνας Αετομιλίτσας	40.30935	20.85355	guest_house
+Άνω Δροσιά	40.31873	23.10253	guest_house
 ΑΡΚΩ	40.32053	22.26336	guest_house
 Prosforio Rooms	40.32759	23.98076	guest_house
 	40.33102	23.70479	guest_house
@@ -35380,6 +35391,7 @@ Tinos Beach	37.55322	25.13801	hotel
 Ξενώνας Στεμνίτσα	37.55395	22.0797	hotel
 Studio Ioanna	37.55441	25.13731	hotel
 Βιδάλης	37.55472	25.13797	hotel
+Trikolonion	37.55547	22.08234	hotel
 Panorama apartements	37.55585	25.14132	hotel
 Paesino	37.55608	25.14123	hotel
 Villa Ioanna	37.55622	25.13066	hotel
@@ -35589,6 +35601,7 @@ Marily	37.67578	21.43611	hotel
 Λετρινα	37.6774	21.43044	hotel
 Keri Village & Spa by Zante Plaza (Adults Only)	37.67892	20.80784	hotel
 Hotel Aura	37.67952	23.1512	hotel
+	37.68133	22.02858	hotel
 Παραδοσιακός ξενώνας Άρτεμις	37.68139	22.2977	hotel
 Villa Phoenix Apartments & Studios	37.68148	20.83497	hotel
 Lagadia 4 Seasons Hotel	37.68167	22.02954	hotel
@@ -40076,12 +40089,12 @@ Athina	40.84536	25.8715	hotel
 Marianna Hotel	40.84613	25.87874	hotel
 Olive Hill Guesthouse and Organic Farm	40.84714	24.24976	hotel
 	40.84761	25.72915	hotel
-Alexander Beach Hotel & Spa	40.84843	25.83661	hotel
+Alexander Beach Hotel & Spa	40.84855	25.83652	hotel
 Plaza	40.84891	25.84227	hotel
 Thrassa	40.84892	25.8412	hotel
 Leventis Art Suites	40.84911	21.84595	hotel
 Θάλασσα	40.85011	25.84778	hotel
-Hili Hotel	40.85176	25.8245	hotel
+Hili Hotel	40.85176	25.82451	hotel
 Ramada Plaza Thraki	40.85185	25.81182	hotel
 Ramada Plaza Thraki	40.85237	25.81327	hotel
 Nefeli	40.85472	25.80657	hotel
@@ -47897,7 +47910,8 @@ Zaxos	37.8212	23.80341	restaurant
 Avgoustis	37.82131	20.86379	restaurant
 	37.82144	23.95903	restaurant
 Γιωργοπρίφτης	37.8218	23.9592	restaurant
-Πηγες Καρυδιές	37.82259	24.89603	restaurant
+Πηγες Καρυδιές	37.82257	24.89607	restaurant
+	37.82266	24.89602	restaurant
 Δροσιά	37.82281	24.89576	restaurant
 Bavaria	37.82287	23.80031	restaurant
 Gevsis Me Thea	37.82355	24.92808	restaurant
@@ -47965,8 +47979,8 @@ Lilhi	37.83785	24.93976	restaurant
 Potami	37.83795	20.77412	restaurant
 	37.83797	21.52352	restaurant
 	37.83801	21.12866	restaurant
-	37.8382	24.93796	restaurant
 The Cosy Corner	37.83824	20.77578	restaurant
+	37.83832	24.93804	restaurant
 Taverna Psarou	37.83856	20.81551	restaurant
 To Paradosiako	37.83892	20.77227	restaurant
 ΤΟΜ	37.83899	24.04863	restaurant
@@ -50076,6 +50090,7 @@ Juicy Grill Athens	37.99982	23.79809	restaurant
 Έναστρον	38.0	22.47033	restaurant
 	38.00006	23.73302	restaurant
 The Oscar	38.00007	23.72739	restaurant
+Maison Bruja	38.00024	23.73453	restaurant
 pizzaiolo	38.00027	23.79272	restaurant
 Σκορπίνα	38.00034	23.77722	restaurant
 	38.00036	23.41918	restaurant
@@ -50204,7 +50219,7 @@ OPA souvlaki & grill	38.00707	23.78812	restaurant
 Da Vinci	38.00734	23.73706	restaurant
 Αθηνά Κέντρο Πιλάφι	38.00737	23.7286	restaurant
 Big Brother	38.00738	23.72986	restaurant
-Ashiana	38.00742	23.72827	restaurant
+Ashiana	38.00739	23.72836	restaurant
 Ο Θανάσης	38.00768	23.73821	restaurant
 	38.00784	23.73151	restaurant
 	38.00802	23.7537	restaurant
@@ -52104,7 +52119,6 @@ Gargantuas	38.47969	22.4913	restaurant
 Η Αράχωβα	38.48006	22.5845	restaurant
 Καρμάνης	38.48018	22.58462	restaurant
 ΦΤΕΡΟΛΑΚΚΑ	38.48029	22.58453	restaurant
-	38.48036	22.58465	restaurant
 Δασαργύρης	38.4804	22.58471	restaurant
 Pomodori	38.48052	22.58496	restaurant
 Αρχοντικό	38.48133	22.58764	restaurant
@@ -53052,6 +53066,7 @@ Umami	39.10788	26.55788	restaurant
 Blo	39.10931	23.66414	restaurant
 Κουτσομύτη	39.10948	26.55274	restaurant
 Του Χοντρού	39.11017	26.09531	restaurant
+	39.11018	26.5577	restaurant
 To Delfini	39.11101	23.66417	restaurant
 38000 Γεύσεις	39.11125	26.55187	restaurant
 ΚΑΣΤΡΟ	39.11155	26.55749	restaurant
@@ -60499,7 +60514,9 @@ Panoramic view	41.27815	23.1674	viewpoint
 	41.30309	23.70658	viewpoint
 scenic viewpoint	41.30616	24.8401	viewpoint
 	41.31176	25.65146	viewpoint
+	41.31632	25.1036	viewpoint
 	41.32047	22.82657	viewpoint
+	41.32476	25.11995	viewpoint
 scenic viewpoint	41.32706	24.82034	viewpoint
 	41.33453	24.81477	viewpoint
 	41.33512	24.81421	viewpoint
